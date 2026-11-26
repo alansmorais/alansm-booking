@@ -4,7 +4,7 @@
   function createFirebaseWorkspaceAdapter({ functions = null, httpsCallable = null, authAdapter, apiBaseUrl = "" } = {}) {
     const workerBase = String(apiBaseUrl || window.BOOKING_API_BASE_URL || "").trim().replace(/\/$/, "");
     const useWorker = Boolean(workerBase);
-    if (!authAdapter || authAdapter.mode !== "firebase" ||
+    if (!authAdapter || (authAdapter.mode !== "firebase" && !(useWorker && authAdapter.mode === "demo")) ||
         (!useWorker && (!functions || typeof httpsCallable !== "function"))) {
       throw new TypeError("Configure o Worker API e a autenticação Firebase.");
     }

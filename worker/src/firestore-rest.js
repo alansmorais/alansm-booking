@@ -1,5 +1,6 @@
 const PROJECT_ID = "gen-lang-client-0623364466";
-const ROOT = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents`;
+const DOC_ROOT = `projects/${PROJECT_ID}/databases/(default)/documents`;
+const API_ROOT = `https://firestore.googleapis.com/v1/${DOC_ROOT}`;
 
 export const encodeValue = (value) => {
   if (value instanceof Date) {
@@ -42,7 +43,7 @@ export const decodeDocument = (document) => ({
 export function createFirestoreRest({ getAccessToken, fetchImpl = fetch }) {
   async function request(path, body) {
     const token = await getAccessToken();
-    const endpoint = path.startsWith("https://") ? path : `${ROOT}${path}`;
+    const endpoint = path.startsWith("https://") ? path : `${API_ROOT}${path}`;
     const response = await fetchImpl(endpoint, {
       method: "POST",
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
@@ -50,17 +51,19 @@ export function createFirestoreRest({ getAccessToken, fetchImpl = fetch }) {
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const error = new Error(payload.error?.message || "Firestore REST request failed.");
+      const errObj = Array.isArray(payload) ? payload[0]?.error : payload.error;
+      const error = new Error(errObj?.message || "Firestore REST request failed.");
       error.status = response.status;
-      error.firestoreStatus = payload.error?.status;
+      error.firestoreStatus = errObj?.status;
       throw error;
     }
     return payload;
   }
 
   return {
-    async begin() {
-      const result = await request(":beginTransaction", { options: { readWrite: {} } });
+    async begin({ readOnly = false } = {}) {
+      const options = readOnly ? { readOnly: {} } : { readWrite: {} };
+      const result = await request(":beginTransaction", { options });
       if (!result.transaction) throw new Error("Firestore did not return a transaction ID.");
       return new FirestoreRestTransaction(request, result.transaction);
     }
@@ -86,7 +89,7 @@ export class FirestoreRestTransaction {
   async get(documentPath) {
     this.assertReadable();
     const clean = String(documentPath || "").replace(/^\/+/, "");
-    const fullName = clean.startsWith("projects/") ? clean : `${ROOT}/${clean}`;
+    const fullName = clean.startsWith("projects/") ? clean : `${DOC_ROOT}/${clean}`;
     const rows = await this.request(":batchGet", { documents: [fullName], transaction: this.transactionId });
     const row = rows.find((item) => item.found || item.missing);
     return row?.found ? { exists: true, ...decodeDocument(row.found) } : { exists: false, fields: {} };
@@ -94,14 +97,14 @@ export class FirestoreRestTransaction {
   async query(structuredQuery, parent = "") {
     this.assertReadable();
     const cleanParent = String(parent || "").replace(/^\/+/, "");
-    const parentPath = cleanParent ? (cleanParent.startsWith("projects/") ? cleanParent : `projects/${PROJECT_ID}/databases/(default)/documents/${cleanParent}`) : `projects/${PROJECT_ID}/databases/(default)/documents`;
+    const parentPath = cleanParent ? (cleanParent.startsWith("projects/") ? cleanParent : `${DOC_ROOT}/${cleanParent}`) : DOC_ROOT;
     const rows = await this.request(`https://firestore.googleapis.com/v1/${parentPath}:runQuery`, { structuredQuery, transaction: this.transactionId });
     return rows.map((row) => row.document).filter(Boolean).map(decodeDocument);
   }
   create(documentPath, fields) {
     this.assertWritable();
     const clean = String(documentPath || "").replace(/^\/+/, "");
-    const name = clean.startsWith("projects/") ? clean : `${ROOT}/${clean}`;
+    const name = clean.startsWith("projects/") ? clean : `${DOC_ROOT}/${clean}`;
     const defined = Object.entries(fields).filter(([_,v]) => v !== undefined);
     this.writes.push({ update: { name, fields: Object.fromEntries(defined.map(([k,v]) => [k,encodeValue(v)])) }, currentDocument: { exists: false } });
     return this;
@@ -109,7 +112,7 @@ export class FirestoreRestTransaction {
   set(documentPath, fields, { merge = false } = {}) {
     this.assertWritable();
     const clean = String(documentPath || "").replace(/^\/+/, "");
-    const name = clean.startsWith("projects/") ? clean : `${ROOT}/${clean}`;
+    const name = clean.startsWith("projects/") ? clean : `${DOC_ROOT}/${clean}`;
     const defined = Object.entries(fields).filter(([_,v]) => v !== undefined);
     const update = { name, fields: Object.fromEntries(defined.map(([k,v]) => [k,encodeValue(v)])) };
     this.writes.push({ update, ...(merge ? { updateMask: { fieldPaths: defined.map(([k]) => k) } } : {}) });
@@ -118,14 +121,14 @@ export class FirestoreRestTransaction {
   delete(documentPath) {
     this.assertWritable();
     const clean = String(documentPath || "").replace(/^\/+/, "");
-    const name = clean.startsWith("projects/") ? clean : `${ROOT}/${clean}`;
+    const name = clean.startsWith("projects/") ? clean : `${DOC_ROOT}/${clean}`;
     this.writes.push({ delete: name });
     return this;
   }
   transform(documentPath, fields, timestampFields = []) {
     this.assertWritable();
     const clean = String(documentPath || "").replace(/^\/+/, "");
-    const name = clean.startsWith("projects/") ? clean : `${ROOT}/${clean}`;
+    const name = clean.startsWith("projects/") ? clean : `${DOC_ROOT}/${clean}`;
     const defined = Object.entries(fields).filter(([_,v]) => v !== undefined);
     this.writes.push({
       update: { name, fields: Object.fromEntries(defined.map(([k,v]) => [k,encodeValue(v)])) },

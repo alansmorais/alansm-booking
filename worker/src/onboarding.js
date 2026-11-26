@@ -1,5 +1,6 @@
 const PROJECT_ID = "gen-lang-client-0623364466";
-const DB_ROOT = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents`;
+const DOC_ROOT = `projects/${PROJECT_ID}/databases/(default)/documents`;
+const DB_ROOT = `https://firestore.googleapis.com/v1/${DOC_ROOT}`;
 const TOKEN_ROOT = "https://identitytoolkit.googleapis.com/v1/accounts:lookup";
 
 const text = (value, max) => typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, max) : "";
@@ -80,8 +81,8 @@ export async function createTenant(claims, input, env) {
   if (user.emailVerified !== true) throw fail("failed-precondition", "Confirme o seu e-mail antes de criar uma empresa.", 412);
   const tenantId = crypto.randomUUID().replace(/-/g, "");
   const uid = claims.sub;
-  const tenantName = `${DB_ROOT}/tenants/${tenantId}`;
-  const slugName = `${DB_ROOT}/tenantSlugs/${slug}`;
+  const tenantName = `${DOC_ROOT}/tenants/${tenantId}`;
+  const slugName = `${DOC_ROOT}/tenantSlugs/${slug}`;
   const memberName = `${tenantName}/members/${uid}`;
   const nowFields = { tenantId, name, slug, status: "active", planId: "trial", timezone, currency };
   const memberFields = { uid, tenantId, email: user.email || "", displayName: text(user.displayName || "", 80), role: "owner", status: "active" };

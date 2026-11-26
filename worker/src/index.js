@@ -146,10 +146,14 @@ async function firestoreRequest(env, path, init = {}) {
 
 function isAllowedOrigin(origin, env) {
   if (!origin) return false;
-  const allowed = (env.ALLOWED_ORIGINS || "https://preview.alansm-booking-preview.pages.dev")
+  const configured = (env?.ALLOWED_ORIGINS || "")
     .split(",").map((item) => item.trim()).filter(Boolean);
-  if (allowed.includes(origin) || allowed.includes("*")) return true;
-  if (/^https:\/\/[a-z0-9-]+\.alansm-booking-preview\.pages\.dev$/.test(origin)) return true;
+  const defaultAllowed = [
+    "https://preview.alansm-booking-preview.pages.dev",
+    "https://1b9158c1.alansm-booking-preview.pages.dev"
+  ];
+  const allowed = new Set([...defaultAllowed, ...configured]);
+  if (allowed.has(origin)) return true;
   if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return true;
   return false;
 }

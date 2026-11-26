@@ -12,7 +12,7 @@ function localParts(date,timezone){const parts=new Intl.DateTimeFormat("en-US",{
 function covers(periods,start,end){return Array.isArray(periods)&&periods.some(p=>{const a=minutes(p?.start),b=minutes(p?.end);if(a===null||b===null||a>=b||start<a||end>b)return false;return !(Array.isArray(p.breaks)?p.breaks:[]).some(x=>{const c=minutes(x?.start),d=minutes(x?.end);return c!==null&&d!==null&&c<d&&start<d&&c<end;});});}
 const eq=(field,value)=>({fieldFilter:{field:{fieldPath:field},op:"EQUAL",value:{stringValue:value}}});
 const and=(...filters)=>({compositeFilter:{op:"AND",filters}});
-async function readTx(env,fn){const tx=await createFirestoreRest({getAccessToken:env.getGoogleAccessToken}).begin();try{const result=await fn(tx);await tx.rollback();return result;}catch(e){await tx.rollback();throw e;}}
+async function readTx(env,fn){const tx=await createFirestoreRest({getAccessToken:env.getGoogleAccessToken}).begin({readOnly:true});try{const result=await fn(tx);await tx.rollback();return result;}catch(e){await tx.rollback();throw e;}}
 async function tenantBySlug(tx,slug){const slugDoc=await tx.get("tenantSlugs/"+slug);if(!slugDoc.exists)throw fail("not-found","Empresa não encontrada.",404);const tenantId=clean(f(slugDoc).tenantId,128);if(!validId(tenantId))throw fail("not-found","Empresa não encontrada.",404);const tenant=await tx.get("tenants/"+tenantId);if(!tenant.exists||f(tenant).status!=="active")throw fail("not-found","Empresa não disponível.",404);return{tenantId,tenant:f(tenant)};}
 export async function getPublicBookingPage(input,env){
  const slug=slugify(clean(input?.slug,80));if(slug.length<3||reserved.has(slug))throw fail("invalid-argument","Endereço público inválido.");

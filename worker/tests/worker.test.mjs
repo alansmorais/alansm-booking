@@ -44,6 +44,11 @@ test("unknown origins are not granted cross-origin access", async () => {
     headers: { Origin: "https://attacker.example" }
   }), env);
   assert.equal(response.headers.get("access-control-allow-origin"), "null");
+
+  const arbitrarySubdomainRes = await worker.fetch(new Request("https://api.example/health", {
+    headers: { Origin: "https://arbitrary-subdomain.alansm-booking-preview.pages.dev" }
+  }), env);
+  assert.equal(arbitrarySubdomainRes.headers.get("access-control-allow-origin"), "null");
 });
 
 test("tenant onboarding rejects invalid company names before external access", async () => {
@@ -89,10 +94,12 @@ test("Firestore REST transaction reads documents and commits queued writes atomi
   await tx.commit();
   assert.equal(calls[0].path, ":batchGet");
   assert.equal(calls[0].body.transaction, "transaction-bytes");
+  assert.equal(calls[0].body.documents[0], "projects/gen-lang-client-0623364466/databases/(default)/documents/tenants/t1");
   assert.equal(calls[1].path, ":commit");
   assert.equal(calls[1].body.transaction, "transaction-bytes");
   assert.equal(calls[1].body.writes.length, 1);
   assert.equal(calls[1].body.writes[0].currentDocument.exists, false);
+  assert.equal(calls[1].body.writes[0].update.name, "projects/gen-lang-client-0623364466/databases/(default)/documents/tenants/t1/auditLog/a1");
 });
 
 test("Firestore REST transaction prevents reads after the first write", async () => {
