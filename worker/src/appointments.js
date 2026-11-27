@@ -112,11 +112,7 @@ export async function createAppointment(claims, input, env) {
     if(localStart.date!==localEnd.date || !Number.isInteger(localStart.weekday)) throw fail("failed-precondition","Reservas que atravessam a meia-noite local ainda não são suportadas.",412);
     const date=localStart.date, professionalScheduleId=`professional_${professionalId}`;
     const blocksQuery={from:[{collectionId:"blocks"}],where:queryFilter("date","EQUAL",{stringValue:date})};
-    const appointmentQuery={from:[{collectionId:"appointments"}],where:and(
-      queryFilter("professionalId","EQUAL",{stringValue:professionalId}),
-      queryFilter("startAt","GREATER_THAN_OR_EQUAL",{timestampValue:new Date(startMs-MAX_SERVICE_MINUTES*60000).toISOString()}),
-      queryFilter("startAt","LESS_THAN",{timestampValue:new Date(endMs).toISOString()})
-    )};
+    const appointmentQuery={from:[{collectionId:"appointments"}],where:queryFilter("professionalId","EQUAL",{stringValue:professionalId})};
     const [companySchedule,professionalSchedule,companyException,professionalException,blocks,appointments]=await Promise.all([
       tx.get(`tenants/${tenantId}/scheduleSettings/company`),
       tx.get(`tenants/${tenantId}/scheduleSettings/${professionalScheduleId}`),

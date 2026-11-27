@@ -69,11 +69,15 @@ export async function createPublicAppointment(input,env){
   const slugDoc=await tx.get("tenantSlugs/"+slug);if(!slugDoc.exists)throw fail("not-found","Empresa não encontrada.",404);
   const tenantId=clean(f(slugDoc).tenantId,128);if(!validId(tenantId))throw fail("not-found","Empresa não encontrada.",404);
   const parent="tenants/"+tenantId,idemHash=await hash(idempotencyKey),idemPath=parent+"/idempotencyKeys/"+idemHash;
-  const [tenantSnap,serviceSnap,idemSnap,recent,clients]=await Promise.all([
+  const [tenantSnap,serviceSnap,idemSnap,clientAppts,clients]=await Promise.all([
    tx.get(parent),tx.get(parent+"/services/"+serviceId),tx.get(idemPath),
-   tx.query({from:[{collectionId:"appointments"}],where:and({fieldFilter:{field:{fieldPath:"clientPhone"},op:"EQUAL",value:{stringValue:clientPhone}}},{fieldFilter:{field:{fieldPath:"createdAt"},op:"GREATER_THAN_OR_EQUAL",value:{timestampValue:new Date(Date.now()-86400000).toISOString()}}})},parent),
+   tx.query({from:[{collectionId:"appointments"}],where:eq("clientPhone",clientPhone)},parent),
    tx.query({from:[{collectionId:"clients"}],where:eq("phone",clientPhone),limit:1},parent)
   ]);
+  const recent=clientAppts.filter(d=>{
+    const t=Date.parse(d.fields?.createdAt);
+    return Number.isFinite(t)&&t>=Date.now()-86400000;
+  });
   const tenant=f(tenantSnap),service=f(serviceSnap);
   if(!tenantSnap.exists||tenant.status!=="active")throw fail("failed-precondition","Empresa não disponível.",412);
   if(!serviceSnap.exists||service.status!=="active")throw fail("failed-precondition","Serviço não disponível.",412);
@@ -92,7 +96,7 @@ export async function createPublicAppointment(input,env){
    tx.get(parent+"/professionals/"+chosen),tx.get(parent+"/scheduleSettings/company"),tx.get(parent+"/scheduleSettings/professional_"+chosen),
    tx.get(parent+"/scheduleExceptions/"+startLocal.date),tx.get(parent+"/professionalExceptions/"+chosen+"_"+startLocal.date),
    tx.query({from:[{collectionId:"blocks"}],where:eq("date",startLocal.date)},parent),
-   tx.query({from:[{collectionId:"appointments"}],where:and(eq("professionalId",chosen),{fieldFilter:{field:{fieldPath:"startAt"},op:"GREATER_THAN_OR_EQUAL",value:{timestampValue:new Date(startMs-480*60000).toISOString()}}},{fieldFilter:{field:{fieldPath:"startAt"},op:"LESS_THAN",value:{timestampValue:new Date(endMs).toISOString()}}})},parent),
+   tx.query({from:[{collectionId:"appointments"}],where:eq("professionalId",chosen)},parent),
    Promise.all(guardPaths.map(path=>tx.get(path)))
   ]);
   if(!proSnap.exists||f(proSnap).status!=="active")throw fail("failed-precondition","Profissional não disponível.",412);

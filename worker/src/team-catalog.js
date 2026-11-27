@@ -118,7 +118,7 @@ export async function updateAppointmentStatus(claims,input,env){
   const path="tenants/"+tenantId+"/appointments/"+appointmentId,appt=await tx.get(path);
   if(!appt.exists)throw fail("not-found","Agendamento não encontrado.",404);
   if(fields(appt).status==="cancelled")throw fail("failed-precondition","Um agendamento cancelado não pode ter o estado alterado.",412);
-  tx.transform(path,{status,updatedBy:claims.sub},["updatedAt"]);
+  tx.transform(path,{status,updatedBy:claims.sub},["updatedAt"],{merge:true});
   tx.transform("tenants/"+tenantId+"/auditLog/"+auditId(),{tenantId,actorUid:claims.sub,action:"appointment.status_updated",resourceType:"appointment",resourceId:appointmentId,status},["createdAt"]);
   return {ok:true,appointmentId,status};
  });

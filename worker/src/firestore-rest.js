@@ -125,13 +125,14 @@ export class FirestoreRestTransaction {
     this.writes.push({ delete: name });
     return this;
   }
-  transform(documentPath, fields, timestampFields = []) {
+  transform(documentPath, fields, timestampFields = [], { merge = false } = {}) {
     this.assertWritable();
     const clean = String(documentPath || "").replace(/^\/+/, "");
     const name = clean.startsWith("projects/") ? clean : `${DOC_ROOT}/${clean}`;
     const defined = Object.entries(fields).filter(([_,v]) => v !== undefined);
     this.writes.push({
       update: { name, fields: Object.fromEntries(defined.map(([k,v]) => [k,encodeValue(v)])) },
+      ...(merge ? { updateMask: { fieldPaths: defined.map(([k]) => k) } } : {}),
       ...(timestampFields.length ? { updateTransforms: timestampFields.map(fieldPath => ({ fieldPath, setToServerValue: "REQUEST_TIME" })) } : {})
     });
     return this;

@@ -341,7 +341,20 @@ window.BookingApp=Object.freeze({
  disconnectFirebaseWorkspace(){firebaseMode=false;firebaseWorkspaceAdapter=null;firebaseWorkspaceSession=null;firebaseCatalog=null;workspaceSelect.innerHTML="";document.querySelector(".demo-pill").textContent="MODO DEMONSTRAÇÃO";render();}
 });
 function toast(message){const el=document.getElementById("toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2600);}
-function modal(){const wrap=document.createElement("div");wrap.className="modal-backdrop";wrap.innerHTML=`<form class="modal" id="appointmentForm"><h2>Novo agendamento</h2><p>Registo local de demonstração — não será enviado a nenhum cliente.</p><div class="form-grid"><div class="form-field"><label>Nome do cliente</label><input name="name" required maxlength="80" placeholder="Ex.: João Silva"></div><div class="form-field"><label>Data</label><input name="date" type="date" required value="${isoDate(today)}"></div><div class="form-field"><label>Serviço</label><select name="service">${state.services.map(s=>`<option value="${escapeHTML(s[0])}" data-duration="${s[1]}">${escapeHTML(s[0])} · ${s[1]} min</option>`).join("")}</select></div><div class="form-field"><label>Profissional</label><select name="professional">${state.professionals.map(p=>`<option>${escapeHTML(p[0])}</option>`).join("")}</select></div><div class="form-field"><label>Horário</label><select name="time" id="availableTimes"></select></div></div><p id="availabilityMessage" class="availability-message" aria-live="polite"></p><div class="modal-actions"><button type="button" class="secondary-btn" data-action="close-modal">Cancelar</button><button class="primary-btn" type="submit">Guardar demonstração</button></div></form>`;document.body.append(wrap);const form=wrap.querySelector("form"),date=form.elements.date,service=form.elements.service,pro=form.elements.professional,time=form.elements.time,msg=wrap.querySelector("#availabilityMessage");function refresh(){const duration=Number(service.selectedOptions[0].dataset.duration),slots=availability.slots({date:date.value,duration,professional:pro.value,appointments:workspaceAdapter.getAgenda(),...workspaceAdapter.getSchedule()});time.innerHTML=slots.map(s=>`<option value="${s.time}" ${s.available?"":"disabled"}>${s.time}${s.available?"":" · indisponível"}</option>`).join("");const free=slots.filter(s=>s.available);msg.textContent=free.length?`${free.length} horários disponíveis (intervalos de 30 min).`:"Não há horários disponíveis para esta combinação.";form.querySelector('[type="submit"]').disabled=!free.length;}[date,service,pro].forEach(el=>el.addEventListener("change",refresh));refresh();wrap.addEventListener("click",e=>{if(e.target===wrap||e.target.closest('[data-action="close-modal"]'))wrap.remove();});form.addEventListener("submit",e=>{e.preventDefault();const duration=Number(service.selectedOptions[0].dataset.duration),check=availability.isAvailable({date:date.value,time:time.value,duration,professional:pro.value,appointments:dataAdapter.getAppointments(),...dataAdapter.getScheduleData()});if(!check.ok){msg.textContent=check.reason;refresh();return;}state.appointments.push({date:date.value,time:time.value,duration,name:form.elements.name.value.trim(),service:service.value,professional:pro.value,status:"Pendente"});persistDemoState();wrap.remove();state.view="calendar";render();toast("Agendamento adicionado apenas à demonstração.");});}
+function toTzMs(dateStr, timeStr, tz = "America/Sao_Paulo") {
+ const approx = new Date(`${dateStr}T${timeStr}:00.000Z`).getTime();
+ try {
+  const parts = new Intl.DateTimeFormat("en-US", {
+   timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit",
+   hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
+  }).formatToParts(new Date(approx));
+  const get = k => parts.find(p => p.type === k)?.value || "";
+  const inTz = new Date(`${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}:${get("second")}.000Z`).getTime();
+  return approx + (approx - inTz);
+ } catch {
+  return approx;
+ }
+}
 
 async function openFirebaseAppointmentModal(){
  const tenantId=firebaseWorkspaceAdapter?.getSelectedTenantId();
@@ -395,7 +408,8 @@ async function openFirebaseAppointmentModal(){
     finalClientId=saved.clientId;
    }
    const timeVal=timeSelect.value;if(!timeVal)throw new Error("Selecione um horário.");
-   const startAtMs=new Date(`${dateInput.value}T${timeVal}:00`).getTime();
+   const curTenant=(firebaseWorkspaceSession?.tenants||[]).find(t=>t.tenantId===tenantId);
+   const startAtMs=toTzMs(dateInput.value,timeVal,curTenant?.timezone||"America/Sao_Paulo");
    await firebaseWorkspaceAdapter.createAppointment({
     tenantId,professionalId:proSelect.value,serviceId:serviceSelect.value,clientId:finalClientId,startAtMs,notes:form.elements.notes.value.trim()
    });
@@ -632,7 +646,7 @@ async function initPublicCustomerBooking(slug){
     const opt=slotSelect.selectedOptions[0];
     const timeVal=slotSelect.value;
     const proId=opt?.dataset.pro||form.querySelector('input[name="publicPro"]:checked')?.value||"";
-    const startAtMs=new Date(`${dateEl.value}T${timeVal}:00`).getTime();
+    const startAtMs=toTzMs(dateEl.value,timeVal,tenant.timezone||"America/Sao_Paulo");
     const clientName=form.elements.clientName.value.trim();
     const clientPhone=form.elements.clientPhone.value.trim();
     const clientEmail=form.elements.clientEmail.value.trim();

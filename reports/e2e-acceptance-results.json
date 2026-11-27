@@ -1,0 +1,214 @@
+{
+  "executedAt": "2026-11-27T23:00:35.657Z",
+  "previewWebUrl": "https://preview.alansm-booking-preview.pages.dev",
+  "previewWorkerUrl": "https://alansm-booking-api-preview.alanpkmorais.workers.dev",
+  "total": 29,
+  "passed": 29,
+  "failed": 0,
+  "blocked": 0,
+  "results": [
+    {
+      "category": "Environment",
+      "testName": "Worker Health Check",
+      "status": "PASS",
+      "details": "HTTP 200, stage=foundation",
+      "timestamp": "2026-11-27T22:59:26.537Z"
+    },
+    {
+      "category": "Environment",
+      "testName": "Pages Preview worker-config.js",
+      "status": "PASS",
+      "details": "Connected to Preview Worker",
+      "timestamp": "2026-11-27T22:59:26.726Z"
+    },
+    {
+      "category": "Environment",
+      "testName": "CORS Policy Enforcement",
+      "status": "PASS",
+      "details": "Preview allowed, attacker denied",
+      "timestamp": "2026-11-27T22:59:26.818Z"
+    },
+    {
+      "category": "Security",
+      "testName": "Unauthenticated Request Rejection",
+      "status": "PASS",
+      "details": "HTTP 401 unauthenticated",
+      "timestamp": "2026-11-27T22:59:26.867Z"
+    },
+    {
+      "category": "Security",
+      "testName": "Forged/Malformed Token Rejection",
+      "status": "PASS",
+      "details": "HTTP 401 token invalid",
+      "timestamp": "2026-11-27T22:59:26.925Z"
+    },
+    {
+      "category": "Browser UI",
+      "testName": "Dashboard Page Load & Title",
+      "status": "PASS",
+      "details": "AlanSM Booking · Painel",
+      "timestamp": "2026-11-27T22:59:31.140Z"
+    },
+    {
+      "category": "Browser UI",
+      "testName": "Firebase Web SDK Connection Status",
+      "status": "PASS",
+      "details": "Ligação estabelecida com o Firebase do projeto ASMAutomatedServices.",
+      "timestamp": "2026-11-27T22:59:31.192Z"
+    },
+    {
+      "category": "Browser UI",
+      "testName": "Auth Gate Tab Navigation",
+      "status": "PASS",
+      "details": "Login and Register tabs toggle correctly",
+      "timestamp": "2026-11-27T22:59:31.281Z"
+    },
+    {
+      "category": "Browser UI",
+      "testName": "Invalid Credentials Rejection in UI",
+      "status": "PASS",
+      "details": "Firebase: Error (auth/invalid-credential).",
+      "timestamp": "2026-11-27T22:59:32.878Z"
+    },
+    {
+      "category": "Browser UI",
+      "testName": "Demo Mode Dashboard Entry",
+      "status": "PASS",
+      "details": "Gate hidden, demo-entered active",
+      "timestamp": "2026-11-27T22:59:33.431Z"
+    },
+    {
+      "category": "Browser UI",
+      "testName": "Dashboard Internal Screen Navigation",
+      "status": "PASS",
+      "details": "Navigated across all 8 views",
+      "timestamp": "2026-11-27T22:59:36.253Z"
+    },
+    {
+      "category": "Browser UI",
+      "testName": "Desktop Screenshot Capture",
+      "status": "PASS",
+      "details": "C:\\Users\\alanp\\OneDrive\\Desktop\\alansmsolutions\\saas\\reports\\screenshots\\e2e-desktop-dashboard.png",
+      "timestamp": "2026-11-27T22:59:36.448Z"
+    },
+    {
+      "category": "Responsive UI",
+      "testName": "Mobile Viewport Test (375x667)",
+      "status": "PASS",
+      "details": "C:\\Users\\alanp\\OneDrive\\Desktop\\alansmsolutions\\saas\\reports\\screenshots\\e2e-mobile-dashboard.png",
+      "timestamp": "2026-11-27T22:59:39.736Z"
+    },
+    {
+      "category": "Public Booking",
+      "testName": "Load Public Booking Page",
+      "status": "PASS",
+      "details": "Rendered: \"E2E AutoTest Company\"",
+      "timestamp": "2026-11-27T22:59:49.539Z"
+    },
+    {
+      "category": "Public Booking",
+      "testName": "Service Catalog Selection Render",
+      "status": "PASS",
+      "details": "Services Corte and Barba available",
+      "timestamp": "2026-11-27T22:59:49.546Z"
+    },
+    {
+      "category": "Public Booking",
+      "testName": "Professional Selection Render",
+      "status": "PASS",
+      "details": "Carlos Barbeiro selectable",
+      "timestamp": "2026-11-27T22:59:49.642Z"
+    },
+    {
+      "category": "Public Booking",
+      "testName": "Availability Query Execution",
+      "status": "PASS",
+      "details": "10 horários disponíveis encontrados.",
+      "timestamp": "2026-11-27T22:59:49.704Z"
+    },
+    {
+      "category": "Public Booking",
+      "testName": "Appointment Submission & Confirmation",
+      "status": "PASS",
+      "details": "Created ID: 71e81fdee03b4919bf4a9ec1f852c562",
+      "timestamp": "2026-11-27T22:59:56.201Z"
+    },
+    {
+      "category": "Public Booking",
+      "testName": "Confirmation Screenshot Capture",
+      "status": "PASS",
+      "details": "C:\\Users\\alanp\\OneDrive\\Desktop\\alansmsolutions\\saas\\reports\\screenshots\\e2e-public-booking-confirmed.png",
+      "timestamp": "2026-11-27T22:59:56.264Z"
+    },
+    {
+      "category": "Public Booking",
+      "testName": "Slot Consumption & Double-Booking Prevention",
+      "status": "PASS",
+      "details": "Slot 09:00 successfully occupied and removed",
+      "timestamp": "2026-11-27T23:00:01.619Z"
+    },
+    {
+      "category": "Concurrency",
+      "testName": "Race Condition Protection (Simultaneous Bookings)",
+      "status": "PASS",
+      "details": "One 200, one 409 conflict",
+      "timestamp": "2026-11-27T23:00:09.123Z"
+    },
+    {
+      "category": "Concurrency",
+      "testName": "Idempotency Replay Safety",
+      "status": "PASS",
+      "details": "HTTP 200 with replayed=true, appointmentId=40a0a6e8323041cc8edd0738c71dc142",
+      "timestamp": "2026-11-27T23:00:10.774Z"
+    },
+    {
+      "category": "Concurrency",
+      "testName": "Daily Rate Limiting (5/day per phone)",
+      "status": "PASS",
+      "details": "Rate limit triggered with HTTP 429 after 5 bookings",
+      "timestamp": "2026-11-27T23:00:22.957Z"
+    },
+    {
+      "category": "Admin API",
+      "testName": "getSession with Owner Token",
+      "status": "PASS",
+      "details": "Tenant E2E_AUTOTEST_TENANT_1 found with role=owner",
+      "timestamp": "2026-11-27T23:00:25.068Z"
+    },
+    {
+      "category": "Admin API",
+      "testName": "getAgendaAppointments",
+      "status": "PASS",
+      "details": "Verified booked appointment 71e81fdee03b4919bf4a9ec1f852c562 in agenda",
+      "timestamp": "2026-11-27T23:00:28.478Z"
+    },
+    {
+      "category": "Admin API",
+      "testName": "updateAppointmentStatus",
+      "status": "PASS",
+      "details": "Updated status of 71e81fdee03b4919bf4a9ec1f852c562 to completed",
+      "timestamp": "2026-11-27T23:00:29.802Z"
+    },
+    {
+      "category": "Admin API",
+      "testName": "saveTenantClient",
+      "status": "PASS",
+      "details": "Created client 04d10d6dd1044d6e8eb8ca4d6fd1674f",
+      "timestamp": "2026-11-27T23:00:31.259Z"
+    },
+    {
+      "category": "Admin API",
+      "testName": "getTenantClients",
+      "status": "PASS",
+      "details": "Retrieved 10 clients",
+      "timestamp": "2026-11-27T23:00:33.600Z"
+    },
+    {
+      "category": "Security",
+      "testName": "Cross-Tenant Access Denial (403)",
+      "status": "PASS",
+      "details": "Owner cannot access foreign tenant data",
+      "timestamp": "2026-11-27T23:00:35.656Z"
+    }
+  ]
+}

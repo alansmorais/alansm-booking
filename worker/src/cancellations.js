@@ -38,7 +38,7 @@ export async function cancelAppointment(claims,input,env){
     const auditId=crypto.randomUUID().replace(/-/g,"");
     tx.transform(`tenants/${tenantId}/appointments/${appointmentId}`,{
       status:"cancelled",cancelledBy:claims.sub,cancellationReason:reason
-    },["cancelledAt","updatedAt"]);
+    },["cancelledAt","updatedAt"],{merge:true});
     tx.transform(`tenants/${tenantId}/auditLog/${auditId}`,{
       tenantId,actorUid:claims.sub,action:"appointment.cancelled",
       resourceType:"appointment",resourceId:appointmentId,reason
