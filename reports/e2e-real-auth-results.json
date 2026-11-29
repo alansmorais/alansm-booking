@@ -1,0 +1,230 @@
+{
+  "executedAt": "2026-11-29T18:02:47.492Z",
+  "previewWebUrl": "https://preview.alansm-booking-preview.pages.dev",
+  "previewWorkerUrl": "https://alansm-booking-api-preview.alanpkmorais.workers.dev",
+  "testUser": {
+    "email": "e2e_prodready_1795975277686@alansm-autotest.com",
+    "localId": "cN1wVser8rNx4DBdr8WiJMr0KsI2"
+  },
+  "companyCreated": {
+    "name": "E2E ProdReady Studio MX25B59Y",
+    "slug": "e2e-prodready-mx25b59y"
+  },
+  "bookedAppointmentId": "09e06bd5905141df99a7415acf11cdf8",
+  "total": 30,
+  "passed": 30,
+  "failed": 0,
+  "blocked": 0,
+  "results": [
+    {
+      "category": "Authentication",
+      "testName": "Firebase Auth User Creation",
+      "status": "PASS",
+      "details": "User created: e2e_prodready_1795975277686@alansm-autotest.com (uid: cN1wVser8rNx4DBdr8WiJMr0KsI2)",
+      "timestamp": "2026-11-29T18:01:18.331Z"
+    },
+    {
+      "category": "Authentication",
+      "testName": "Email Verification Enforcement in UI",
+      "status": "PASS",
+      "details": "UI rejected unverified user: \"A conta existe, mas o e-mail ainda não foi confirmado. Abra o link de verificação enviado para o seu e-mail. Depois volte a entrar.\"",
+      "timestamp": "2026-11-29T18:01:21.407Z"
+    },
+    {
+      "category": "Authentication",
+      "testName": "Programmatic Email Verification",
+      "status": "PASS",
+      "details": "Marked emailVerified: true for cN1wVser8rNx4DBdr8WiJMr0KsI2",
+      "timestamp": "2026-11-29T18:01:24.885Z"
+    },
+    {
+      "category": "Authentication",
+      "testName": "Authenticated User First-Time Onboarding Prompt",
+      "status": "PASS",
+      "details": "Prepare o espaço da sua empresa",
+      "timestamp": "2026-11-29T18:01:27.542Z"
+    },
+    {
+      "category": "Onboarding",
+      "testName": "Real Company Creation & Owner Assignment",
+      "status": "PASS",
+      "details": "Created \"E2E ProdReady Studio MX25B59Y\" with role \"Proprietário · Firebase\"",
+      "timestamp": "2026-11-29T18:01:31.560Z"
+    },
+    {
+      "category": "Onboarding",
+      "testName": "Dashboard Screenshot Capture",
+      "status": "PASS",
+      "details": "C:\\Users\\alanp\\OneDrive\\Desktop\\alansmsolutions\\saas\\reports\\screenshots\\e2e-real-auth-dashboard.png",
+      "timestamp": "2026-11-29T18:01:31.645Z"
+    },
+    {
+      "category": "Authentication",
+      "testName": "Session Persistence on Page Reload",
+      "status": "PASS",
+      "details": "Restored tenant \"E2E ProdReady Studio MX25B59Y\" automatically",
+      "timestamp": "2026-11-29T18:01:37.635Z"
+    },
+    {
+      "category": "Authentication",
+      "testName": "Sign Out & Auth Gate Re-appearance",
+      "status": "PASS",
+      "details": "Auth gate displayed after sign out",
+      "timestamp": "2026-11-29T18:01:38.636Z"
+    },
+    {
+      "category": "Authentication",
+      "testName": "Re-Login & Instant Dashboard Connection",
+      "status": "PASS",
+      "details": "Dashboard reconnected after sign in",
+      "timestamp": "2026-11-29T18:01:43.112Z"
+    },
+    {
+      "category": "Company Management",
+      "testName": "Create Service (Massagem Relaxante, 45m, R$ 120,00)",
+      "status": "PASS",
+      "details": "Service rendered in table",
+      "timestamp": "2026-11-29T18:01:49.491Z"
+    },
+    {
+      "category": "Company Management",
+      "testName": "Edit Service (Price updated to R$ 135,00)",
+      "status": "PASS",
+      "details": "Updated price persisted and rendered",
+      "timestamp": "2026-11-29T18:01:53.669Z"
+    },
+    {
+      "category": "Company Management",
+      "testName": "Create Professional (Juliana Terapeuta, #10b981)",
+      "status": "PASS",
+      "details": "Professional rendered in table",
+      "timestamp": "2026-11-29T18:02:00.065Z"
+    },
+    {
+      "category": "Company Management",
+      "testName": "Edit Professional (Renamed to Juliana Silva)",
+      "status": "PASS",
+      "details": "Updated name persisted and rendered",
+      "timestamp": "2026-11-29T18:02:04.112Z"
+    },
+    {
+      "category": "Company Management",
+      "testName": "Configure Company Schedule (Seg-Sex 08-19h, Intervalo 12-13h)",
+      "status": "PASS",
+      "details": "Company schedule saved to Firestore",
+      "timestamp": "2026-11-29T18:02:08.372Z"
+    },
+    {
+      "category": "Company Management",
+      "testName": "Add Company Closure Exception (2026-12-08)",
+      "status": "PASS",
+      "details": "Closure exception saved and rendered",
+      "timestamp": "2026-11-29T18:02:13.079Z"
+    },
+    {
+      "category": "Company Management",
+      "testName": "Add Schedule Block (2026-12-09 14:00-15:00)",
+      "status": "PASS",
+      "details": "Schedule block saved and rendered",
+      "timestamp": "2026-11-29T18:02:20.498Z"
+    },
+    {
+      "category": "Company Management",
+      "testName": "Add Schedule Block (2026-12-09 14:00-15:00)",
+      "status": "PASS",
+      "details": "Schedule block saved and rendered",
+      "timestamp": "2026-11-29T18:02:20.498Z"
+    },
+    {
+      "category": "Company Management",
+      "testName": "Company Settings Screenshot Capture",
+      "status": "PASS",
+      "details": "C:\\Users\\alanp\\OneDrive\\Desktop\\alansmsolutions\\saas\\reports\\screenshots\\e2e-company-management-dashboard.png",
+      "timestamp": "2026-11-29T18:02:20.846Z"
+    },
+    {
+      "category": "Public Booking",
+      "testName": "Load New Tenant Public Page",
+      "status": "PASS",
+      "details": "Rendered: \"E2E ProdReady Studio MX25B59Y\"",
+      "timestamp": "2026-11-29T18:02:28.457Z"
+    },
+    {
+      "category": "Public Booking",
+      "testName": "Catalog Reflection (Service & Price)",
+      "status": "PASS",
+      "details": "Massagem Relaxante 45 min · R$ 135,00 confirmed",
+      "timestamp": "2026-11-29T18:02:28.461Z"
+    },
+    {
+      "category": "Public Booking",
+      "testName": "Professional Reflection (Juliana Silva)",
+      "status": "PASS",
+      "details": "Juliana Silva selectable",
+      "timestamp": "2026-11-29T18:02:28.465Z"
+    },
+    {
+      "category": "Public Booking",
+      "testName": "Closure Exception Availability Enforcement",
+      "status": "PASS",
+      "details": "Correctly closed: \"Sem horários disponíveis para esta data. Escolha outro dia ou profissional.\"",
+      "timestamp": "2026-11-29T18:02:31.914Z"
+    },
+    {
+      "category": "Public Booking",
+      "testName": "Schedule Rules, Breaks & Block Exclusion",
+      "status": "PASS",
+      "details": "14:00 blocked, 12:00 break excluded, 15 valid slots",
+      "timestamp": "2026-11-29T18:02:34.840Z"
+    },
+    {
+      "category": "Public Booking",
+      "testName": "Public Booking Confirmation with Real Tenant",
+      "status": "PASS",
+      "details": "Appointment ID: 09e06bd5905141df99a7415acf11cdf8",
+      "timestamp": "2026-11-29T18:02:37.860Z"
+    },
+    {
+      "category": "Public Booking",
+      "testName": "Public Booking Screenshot Capture",
+      "status": "PASS",
+      "details": "C:\\Users\\alanp\\OneDrive\\Desktop\\alansmsolutions\\saas\\reports\\screenshots\\e2e-prodready-public-booking.png",
+      "timestamp": "2026-11-29T18:02:37.942Z"
+    },
+    {
+      "category": "Dashboard Metrics",
+      "testName": "Real Tenant Operational Metrics",
+      "status": "PASS",
+      "details": "1 appointment, 1 professional, 1 service",
+      "timestamp": "2026-11-29T18:02:40.388Z"
+    },
+    {
+      "category": "Admin Dashboard",
+      "testName": "Agenda Sync & Appointment Display",
+      "status": "PASS",
+      "details": "Verified Mariana Teste in agenda",
+      "timestamp": "2026-11-29T18:02:44.192Z"
+    },
+    {
+      "category": "Admin Dashboard",
+      "testName": "Appointment Status Update to Concluído",
+      "status": "PASS",
+      "details": "Action completed",
+      "timestamp": "2026-11-29T18:02:45.740Z"
+    },
+    {
+      "category": "Admin Dashboard",
+      "testName": "Agenda Completed Screenshot Capture",
+      "status": "PASS",
+      "details": "C:\\Users\\alanp\\OneDrive\\Desktop\\alansmsolutions\\saas\\reports\\screenshots\\e2e-prodready-agenda-completed.png",
+      "timestamp": "2026-11-29T18:02:45.826Z"
+    },
+    {
+      "category": "Data Integrity",
+      "testName": "Zero Production Customer Data Impact",
+      "status": "PASS",
+      "details": "All 6 tenants in database are isolated test fixtures",
+      "timestamp": "2026-11-29T18:02:47.492Z"
+    }
+  ]
+}

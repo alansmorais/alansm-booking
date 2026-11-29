@@ -100,7 +100,7 @@
     }
   }
   function configureLive({ workspaceAdapter, tenantId } = {}) {
-    if (!workspaceAdapter || workspaceAdapter.mode !== "firebase" ||
+    if (!workspaceAdapter || !["firebase", "worker"].includes(workspaceAdapter.mode) ||
         typeof workspaceAdapter.getMembers !== "function" ||
         typeof workspaceAdapter.inviteMember !== "function" ||
         typeof workspaceAdapter.updateMember !== "function" ||
