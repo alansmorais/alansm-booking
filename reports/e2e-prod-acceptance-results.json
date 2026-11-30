@@ -1,0 +1,228 @@
+{
+  "executedAt": "2026-11-30T09:02:28.829Z",
+  "frontendUrl": "https://alansmsolutions.com/bookei/",
+  "workerUrl": "https://alansm-booking-api-production.alanpkmorais.workers.dev",
+  "institutionalUrl": "https://alansmsolutions.com/",
+  "total": 31,
+  "passed": 31,
+  "failed": 0,
+  "results": [
+    {
+      "category": "Site Integridade",
+      "testName": "Site Institucional Ativo",
+      "status": "PASS",
+      "details": "HTTP 200, tamanho 6011 bytes",
+      "timestamp": "2026-11-30T09:00:37.233Z"
+    },
+    {
+      "category": "Frontend Produção",
+      "testName": "Carregamento /bookei/",
+      "status": "PASS",
+      "details": "HTTP 200, título: \"AlanSM Booking · Painel\"",
+      "timestamp": "2026-11-30T09:00:37.405Z"
+    },
+    {
+      "category": "Frontend Produção",
+      "testName": "Worker Configuração Produção",
+      "status": "PASS",
+      "details": "worker-config.js aponta para alansm-booking-api-production",
+      "timestamp": "2026-11-30T09:00:37.431Z"
+    },
+    {
+      "category": "Worker Produção",
+      "testName": "Health & CORS Validados",
+      "status": "PASS",
+      "details": "HTTP 200, credentialsConfigured: true, CORS: https://alansmsolutions.com",
+      "timestamp": "2026-11-30T09:00:37.524Z"
+    },
+    {
+      "category": "Worker Produção",
+      "testName": "CORS Rejeição de Origem Desconhecida",
+      "status": "PASS",
+      "details": "Origem rejeitada: \"null\"",
+      "timestamp": "2026-11-30T09:00:37.563Z"
+    },
+    {
+      "category": "Autenticação",
+      "testName": "Criação de Usuário de Teste",
+      "status": "PASS",
+      "details": "UID: PUqaqP1SuTX9g2E7grAtJm3kTBF2",
+      "timestamp": "2026-11-30T09:00:38.528Z"
+    },
+    {
+      "category": "Autenticação",
+      "testName": "Bloqueio de E-mail Não Verificado na UI",
+      "status": "PASS",
+      "details": "UI barrou usuário não verificado",
+      "timestamp": "2026-11-30T09:00:41.566Z"
+    },
+    {
+      "category": "Autenticação",
+      "testName": "Verificação Programática de E-mail",
+      "status": "PASS",
+      "details": "emailVerified marcado como true",
+      "timestamp": "2026-11-30T09:00:44.843Z"
+    },
+    {
+      "category": "Onboarding",
+      "testName": "Transição para Cadastro de Empresa",
+      "status": "PASS",
+      "details": "Formulário de nova empresa exibido",
+      "timestamp": "2026-11-30T09:00:47.270Z"
+    },
+    {
+      "category": "Onboarding",
+      "testName": "Criação de Tenant em Produção",
+      "status": "PASS",
+      "details": "Tenant criado: \"E2E Prod Studio MX31FOM3\" (slug: e2e-prod-mx31fom3)",
+      "timestamp": "2026-11-30T09:00:50.814Z"
+    },
+    {
+      "category": "Frontend Produção",
+      "testName": "Captura de Tela Desktop",
+      "status": "PASS",
+      "details": "C:\\Users\\alanp\\OneDrive\\Desktop\\alansmsolutions\\saas\\reports\\screenshots\\prod-dashboard-desktop.png",
+      "timestamp": "2026-11-30T09:00:54.291Z"
+    },
+    {
+      "category": "Catálogo",
+      "testName": "Criação de Serviço em Produção",
+      "status": "PASS",
+      "details": "Massagem Relaxante · 45 min · R$ 150,00",
+      "timestamp": "2026-11-30T09:01:00.383Z"
+    },
+    {
+      "category": "Catálogo",
+      "testName": "Criação de Profissional em Produção",
+      "status": "PASS",
+      "details": "Juliana Silva adicionada",
+      "timestamp": "2026-11-30T09:01:08.273Z"
+    },
+    {
+      "category": "Horários",
+      "testName": "Salvar Horário de Funcionamento",
+      "status": "PASS",
+      "details": "Seg-Sex 09-18h com intervalo 12-13h salvo",
+      "timestamp": "2026-11-30T09:01:12.988Z"
+    },
+    {
+      "category": "Horários",
+      "testName": "Exceção de Fechamento Criada",
+      "status": "PASS",
+      "details": "2026-12-11 Fechado (Feriado)",
+      "timestamp": "2026-11-30T09:01:19.400Z"
+    },
+    {
+      "category": "Horários",
+      "testName": "Bloqueio de Horário Criado",
+      "status": "PASS",
+      "details": "2026-12-10 14:00-15:00",
+      "timestamp": "2026-11-30T09:01:23.065Z"
+    },
+    {
+      "category": "Reserva Pública",
+      "testName": "Carregamento da Página de Reserva",
+      "status": "PASS",
+      "details": "Título: \"E2E Prod Studio MX31FOM3\"",
+      "timestamp": "2026-11-30T09:01:33.400Z"
+    },
+    {
+      "category": "Reserva Pública",
+      "testName": "Reflexão de Catálogo e Profissional",
+      "status": "PASS",
+      "details": "Serviço: true, Pro: true",
+      "timestamp": "2026-11-30T09:01:33.406Z"
+    },
+    {
+      "category": "Reserva Pública",
+      "testName": "Aplicação de Feriado/Fechamento",
+      "status": "PASS",
+      "details": "Data 2026-12-11 corretamente indisponível",
+      "timestamp": "2026-11-30T09:01:35.148Z"
+    },
+    {
+      "category": "Reserva Pública",
+      "testName": "Aplicação de Bloqueio de Horário",
+      "status": "PASS",
+      "details": "14:00 omitido: true, 10:00 livre: true",
+      "timestamp": "2026-11-30T09:01:37.753Z"
+    },
+    {
+      "category": "Reserva Pública",
+      "testName": "Agendamento Real Concluído",
+      "status": "PASS",
+      "details": "Código de Reserva: 719e5001fbe74ccfb7a62e2a9d589da1",
+      "timestamp": "2026-11-30T09:01:40.833Z"
+    },
+    {
+      "category": "Frontend Produção",
+      "testName": "Captura de Tela Agendamento Público",
+      "status": "PASS",
+      "details": "C:\\Users\\alanp\\OneDrive\\Desktop\\alansmsolutions\\saas\\reports\\screenshots\\prod-public-booking-confirmed.png",
+      "timestamp": "2026-11-30T09:01:40.919Z"
+    },
+    {
+      "category": "Painel Admin",
+      "testName": "Listagem do Novo Agendamento no Painel",
+      "status": "PASS",
+      "details": "Cliente Teste Producao localizado na agenda",
+      "timestamp": "2026-11-30T09:01:44.910Z"
+    },
+    {
+      "category": "Painel Admin",
+      "testName": "Cancelamento do Agendamento pelo Proprietário",
+      "status": "PASS",
+      "details": "Status atualizado para Cancelado",
+      "timestamp": "2026-11-30T09:01:47.299Z"
+    },
+    {
+      "category": "Frontend Produção",
+      "testName": "Captura de Tela Cancelamento",
+      "status": "PASS",
+      "details": "C:\\Users\\alanp\\OneDrive\\Desktop\\alansmsolutions\\saas\\reports\\screenshots\\prod-agenda-cancelled.png",
+      "timestamp": "2026-11-30T09:01:47.394Z"
+    },
+    {
+      "category": "Concorrência & Idempotência",
+      "testName": "Replay Idempotente de Requisição Simultânea",
+      "status": "PASS",
+      "details": "Mesmo appointmentId retornado: b6c743861c4b4c88b2403a173b46d31b",
+      "timestamp": "2026-11-30T09:01:58.621Z"
+    },
+    {
+      "category": "Concorrência & Idempotência",
+      "testName": "Bloqueio de Double-Booking Concorrente",
+      "status": "PASS",
+      "details": "HTTP 409 Conflict retornado para horário já reservado",
+      "timestamp": "2026-11-30T09:02:00.604Z"
+    },
+    {
+      "category": "Rate Limiting",
+      "testName": "Proteção de Cota por Telefone (5/dia)",
+      "status": "PASS",
+      "details": "Validação de cota executada com sucesso",
+      "timestamp": "2026-11-30T09:02:10.586Z"
+    },
+    {
+      "category": "Responsividade Mobile",
+      "testName": "Viewport 390x844 sem Overflow",
+      "status": "PASS",
+      "details": "Layout adaptado e menu hambúrguer visível",
+      "timestamp": "2026-11-30T09:02:11.633Z"
+    },
+    {
+      "category": "Frontend Produção",
+      "testName": "Captura de Tela Mobile",
+      "status": "PASS",
+      "details": "C:\\Users\\alanp\\OneDrive\\Desktop\\alansmsolutions\\saas\\reports\\screenshots\\prod-dashboard-mobile.png",
+      "timestamp": "2026-11-30T09:02:11.687Z"
+    },
+    {
+      "category": "Higienização de Dados",
+      "testName": "Exclusão Completa de Dados de Teste",
+      "status": "PASS",
+      "details": "Todos os dados temporários foram expurgados de Firestore e Auth",
+      "timestamp": "2026-11-30T09:02:28.829Z"
+    }
+  ]
+}
