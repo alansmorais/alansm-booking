@@ -353,6 +353,10 @@ window.BookingApp=Object.freeze({
   }
   document.querySelector(".demo-pill").textContent=window.BookingFirebaseRuntime?.mode==="firebase-emulator"?"FIREBASE EMULATOR":"FIREBASE CONECTADO";
   const profile=document.querySelector(".profile");if(profile){profile.querySelector("strong").textContent=session.user?.displayName||session.user?.email||"Utilizador";profile.querySelector("small").textContent="Conta autenticada";}
+  // Public booking URLs are a standalone customer experience. Auth restoration may
+  // still connect the Firebase workspace, but must never render the admin dashboard
+  // into the same #content element and overwrite the public landing page.
+  if(publicSlugParam)return;
   state.view="overview";state.query="";render();
  },
  disconnectFirebaseWorkspace(){firebaseMode=false;firebaseWorkspaceAdapter=null;firebaseWorkspaceSession=null;firebaseCatalog=null;workspaceSelect.innerHTML="";document.querySelector(".demo-pill").textContent="MODO DEMONSTRAÇÃO";render();}
@@ -631,6 +635,7 @@ document.addEventListener("click",e=>{const b=e.target.closest('[data-action="re
 document.getElementById("menuToggle").addEventListener("click",()=>document.getElementById("sidebar").classList.toggle("open"));
 
 async function initPublicCustomerBooking(slug){
+ document.body.classList.add("public-booking-mode");
  const gate=document.getElementById("authGate");if(gate)gate.hidden=true;
  const sidebar=document.getElementById("sidebar");if(sidebar)sidebar.style.display="none";
  const main=document.querySelector(".main-area");if(main)main.style.marginLeft="0";

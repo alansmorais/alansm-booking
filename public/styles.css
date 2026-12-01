@@ -102,3 +102,15 @@
 .public-site.layout-minimal .site-hero{box-shadow:none;border:0;padding-left:0;padding-right:0}
 .public-site.layout-minimal .site-card{border-radius:8px;box-shadow:none}
 @media(max-width:700px){.public-slug-form{grid-template-columns:1fr}.slug-input-wrap span{font-size:8px;padding:10px 6px}.public-branding-form .form-grid{grid-template-columns:1fr}.branding-logo-field{grid-template-columns:1fr}.branding-controls{gap:12px}.public-site .site-wrap{padding:20px 14px 48px}.public-site .site-hero{grid-template-columns:1fr;padding:26px 20px}.public-site .site-hero-art{min-height:110px}.public-site .site-hero h1{font-size:32px}}
+
+
+/* Customer-facing public booking route must never display admin chrome. */
+body.public-booking-mode{background:#f7f8fb;min-height:100vh}
+body.public-booking-mode .auth-gate,
+body.public-booking-mode .sidebar,
+body.public-booking-mode .topbar,
+body.public-booking-mode .footer,
+body.public-booking-mode .toast{display:none!important}
+body.public-booking-mode .app-shell{display:block;min-height:100vh}
+body.public-booking-mode .main-area{display:block;width:100%;min-height:100vh;margin:0!important}
+body.public-booking-mode .content{width:100%;max-width:none;min-height:100vh;margin:0;padding:0;flex:none}
