@@ -1,4 +1,4 @@
-import { createTenant, getSession } from "./onboarding.js";
+import { createTenant, getSession, updateTenantSlug, updateTenantBranding } from "./onboarding.js";
 import { createAppointment } from "./appointments.js";
 import { cancelAppointment } from "./cancellations.js";
 import { saveScheduleSettings, saveScheduleException, saveScheduleBlock, getScheduleSettings } from "./schedules.js";
@@ -215,6 +215,8 @@ export default {
           ...env,
           getGoogleAccessToken: () => getGoogleAccessToken(env)
         });
+        else if (url.pathname === "/api/updateTenantSlug") result = await updateTenantSlug(authClaims, body, { ...env, getGoogleAccessToken: () => getGoogleAccessToken(env) });
+        else if (url.pathname === "/api/updateTenantBranding") result = await updateTenantBranding(authClaims, body, { ...env, getGoogleAccessToken: () => getGoogleAccessToken(env) });
         else if (url.pathname === "/api/getSession") result = await getSession(authClaims, {
           ...env,
           getGoogleAccessToken: () => getGoogleAccessToken(env)

@@ -3,6 +3,8 @@ const DOC_ROOT = `projects/${PROJECT_ID}/databases/(default)/documents`;
 const DB_ROOT = `https://firestore.googleapis.com/v1/${DOC_ROOT}`;
 const TOKEN_ROOT = "https://identitytoolkit.googleapis.com/v1/accounts:lookup";
 
+import { createFirestoreRest } from "./firestore-rest.js";
+
 const text = (value, max) => typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, max) : "";
 const slugify = (value) => value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
 const RESERVED = new Set(["admin","administrator","api","app","assets","auth","booking","dashboard","help","login","logout","public","register","root","settings","support","www"]);
@@ -124,8 +126,99 @@ export async function getSession(claims, env) {
       const doc = await firestore(env, `tenants/${encodeURIComponent(tenantId)}`);
       const t = decodeDoc(doc);
       if (t.status !== "active") return null;
-      return { tenantId, name: text(t.name,80), slug: text(t.slug,40), timezone: text(t.timezone,80), currency: text(t.currency,3), role: text(member.data.role,20) };
+      return { tenantId, name: text(t.name,80), slug: text(t.slug,40), timezone: text(t.timezone,80), currency: text(t.currency,3), role: text(member.data.role,20), branding: t.publicBranding && typeof t.publicBranding === "object" ? t.publicBranding : {} };
     } catch (e) { if (e.status === 404) return null; throw e; }
   }));
   return { ok: true, user: { uid: claims.sub, email: user.email || null, displayName: user.displayName || null, emailVerified: user.emailVerified === true }, tenants: tenants.filter(Boolean) };
+}
+
+
+export async function updateTenantSlug(claims, input, env) {
+  const tenantId = text(input?.tenantId, 128);
+  const slug = slugify(text(input?.slug, 80));
+  if (!tenantId || tenantId.includes("/") || slug.length < 3 || RESERVED.has(slug) ||
+      !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+    throw fail("invalid-argument", "Escolha um endereço válido com pelo menos 3 caracteres.");
+  }
+  const user = await lookupFirebaseUser(claims, env);
+  if (user.emailVerified !== true) throw fail("failed-precondition", "Confirme o seu e-mail antes de alterar o endereço.", 412);
+  const tx = await createFirestoreRest({ getAccessToken: env.getGoogleAccessToken }).begin();
+  try {
+    const [tenantSnap, memberSnap] = await Promise.all([
+      tx.get("tenants/" + tenantId),
+      tx.get("tenants/" + tenantId + "/members/" + claims.sub)
+    ]);
+    const tenant = decodeDoc({ fields: tenantSnap.fields || {} });
+    const member = decodeDoc({ fields: memberSnap.fields || {} });
+    if (!tenantSnap.exists || tenant.status !== "active" || !memberSnap.exists ||
+        member.status !== "active" || !["owner", "admin"].includes(member.role)) {
+      throw fail("permission-denied", "Apenas o proprietário ou administrador pode alterar o endereço.", 403);
+    }
+    const oldSlug = text(tenant.slug, 40);
+    if (oldSlug === slug) { await tx.rollback(); return { ok: true, tenantId, slug, unchanged: true }; }
+    const newSlugSnap = await tx.get("tenantSlugs/" + slug);
+    if (newSlugSnap.exists && text(decodeDoc({ fields: newSlugSnap.fields || {} }).tenantId, 128) !== tenantId) {
+      throw fail("already-exists", "Este endereço já está em utilização. Escolha outro.", 409);
+    }
+    if (!newSlugSnap.exists) tx.create("tenantSlugs/" + slug, { tenantId, createdBy: claims.sub });
+    tx.transform("tenants/" + tenantId, { slug, updatedBy: claims.sub }, ["updatedAt"], { merge: true });
+    // Keep the old slug document as an alias so previously shared links keep working.
+    tx.transform("tenants/" + tenantId + "/auditLog/" + crypto.randomUUID().replace(/-/g, ""), {
+      tenantId, actorUid: claims.sub, action: "tenant.public_slug_updated",
+      resourceType: "tenant", resourceId: tenantId, oldSlug, newSlug: slug
+    }, ["createdAt"]);
+    await tx.commit();
+    return { ok: true, tenantId, slug, previousSlug: oldSlug };
+  } catch (error) {
+    await tx.rollback();
+    if (error.firestoreStatus === "ALREADY_EXISTS" || error.status === 409) {
+      throw fail("already-exists", "Este endereço já está em utilização. Escolha outro.", 409);
+    }
+    throw error;
+  }
+}
+
+
+export async function updateTenantBranding(claims, input, env) {
+  const tenantId = text(input?.tenantId, 128);
+  const source = input?.branding && typeof input.branding === "object" ? input.branding : {};
+  const name = text(source.name, 80);
+  const description = text(source.description, 400);
+  const location = text(source.location, 160);
+  const phone = text(source.phone, 40);
+  const logoDataUrl = typeof source.logoDataUrl === "string" && source.logoDataUrl.length <= 240000 ? source.logoDataUrl : "";
+  const primaryColor = text(source.primaryColor, 7);
+  const accentColor = text(source.accentColor, 7);
+  const layout = ["classic", "editorial", "minimal"].includes(source.layout) ? source.layout : "classic";
+  if (!tenantId || tenantId.includes("/") || (source.logoDataUrl && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(logoDataUrl)) ||
+      !/^#[0-9a-fA-F]{6}$/.test(primaryColor) || !/^#[0-9a-fA-F]{6}$/.test(accentColor)) {
+    throw fail("invalid-argument", "Confira o logotipo e as cores escolhidas.");
+  }
+  if (source.logoDataUrl && logoDataUrl.length > 240000) throw fail("invalid-argument", "O logotipo deve ter no máximo 180 KB.");
+  const user = await lookupFirebaseUser(claims, env);
+  if (user.emailVerified !== true) throw fail("failed-precondition", "Confirme o seu e-mail antes de personalizar a página.", 412);
+  const tx = await createFirestoreRest({ getAccessToken: env.getGoogleAccessToken }).begin();
+  try {
+    const [tenantSnap, memberSnap] = await Promise.all([
+      tx.get("tenants/" + tenantId),
+      tx.get("tenants/" + tenantId + "/members/" + claims.sub)
+    ]);
+    const tenant = decodeDoc({ fields: tenantSnap.fields || {} });
+    const member = decodeDoc({ fields: memberSnap.fields || {} });
+    if (!tenantSnap.exists || tenant.status !== "active" || !memberSnap.exists ||
+        member.status !== "active" || !["owner", "admin"].includes(member.role)) {
+      throw fail("permission-denied", "Apenas o proprietário ou administrador pode personalizar a página.", 403);
+    }
+    const branding = { name, description, location, phone, logoDataUrl, primaryColor, accentColor, layout };
+    tx.transform("tenants/" + tenantId, { publicBranding: branding, updatedBy: claims.sub }, ["updatedAt"], { merge: true });
+    tx.transform("tenants/" + tenantId + "/auditLog/" + crypto.randomUUID().replace(/-/g, ""), {
+      tenantId, actorUid: claims.sub, action: "tenant.public_branding_updated",
+      resourceType: "tenant", resourceId: tenantId, layout, hasLogo: Boolean(logoDataUrl)
+    }, ["createdAt"]);
+    await tx.commit();
+    return { ok: true, branding };
+  } catch (error) {
+    await tx.rollback();
+    throw error;
+  }
 }
