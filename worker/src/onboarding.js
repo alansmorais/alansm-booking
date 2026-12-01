@@ -86,7 +86,14 @@ export async function createTenant(claims, input, env) {
   const tenantName = `${DOC_ROOT}/tenants/${tenantId}`;
   const slugName = `${DOC_ROOT}/tenantSlugs/${slug}`;
   const memberName = `${tenantName}/members/${uid}`;
-  const nowFields = { tenantId, name, slug, status: "active", planId: "trial", timezone, currency };
+  const trialStartedAt = new Date();
+  const trialEndsAt = new Date(trialStartedAt.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const nowFields = {
+    tenantId, name, slug, status: "active", planId: "trial",
+    subscriptionStatus: "trialing", trialDays: 7,
+    trialStartedAt: trialStartedAt.toISOString(), trialEndsAt: trialEndsAt.toISOString(),
+    timezone, currency
+  };
   const memberFields = { uid, tenantId, email: user.email || "", displayName: text(user.displayName || "", 80), role: "owner", status: "active" };
   try {
     await firestore(env, ":commit", {
@@ -126,7 +133,19 @@ export async function getSession(claims, env) {
       const doc = await firestore(env, `tenants/${encodeURIComponent(tenantId)}`);
       const t = decodeDoc(doc);
       if (t.status !== "active") return null;
-      return { tenantId, name: text(t.name,80), slug: text(t.slug,40), timezone: text(t.timezone,80), currency: text(t.currency,3), role: text(member.data.role,20), branding: t.publicBranding && typeof t.publicBranding === "object" ? t.publicBranding : {} };
+      const trialEndsAt = typeof t.trialEndsAt === "string" ? t.trialEndsAt : null;
+      const trialRemainingMs = trialEndsAt ? Date.parse(trialEndsAt) - Date.now() : null;
+      return {
+        tenantId, name: text(t.name,80), slug: text(t.slug,40),
+        timezone: text(t.timezone,80), currency: text(t.currency,3),
+        role: text(member.data.role,20), planId: text(t.planId,40),
+        subscriptionStatus: text(t.subscriptionStatus,40),
+        trialDays: Number.isInteger(t.trialDays) ? t.trialDays : null,
+        trialStartedAt: typeof t.trialStartedAt === "string" ? t.trialStartedAt : null,
+        trialEndsAt,
+        trialDaysRemaining: trialRemainingMs === null ? null : Math.max(0, Math.ceil(trialRemainingMs / 86400000)),
+        branding: t.publicBranding && typeof t.publicBranding === "object" ? t.publicBranding : {}
+      };
     } catch (e) { if (e.status === 404) return null; throw e; }
   }));
   return { ok: true, user: { uid: claims.sub, email: user.email || null, displayName: user.displayName || null, emailVerified: user.emailVerified === true }, tenants: tenants.filter(Boolean) };

@@ -207,6 +207,18 @@ export default {
         let result;
         if (request.method !== "POST") return json({ error: { code: "method-not-allowed", message: "Método não permitido." } }, 405, cors);
         const body = await request.json().catch(() => ({}));
+        if (!["/api/createTenant", "/api/getSession"].includes(url.pathname) && typeof body.tenantId === "string" && body.tenantId.trim() && !body.tenantId.includes("/")) {
+          const tenantDoc = await firestoreRequest(env, "tenants/" + encodeURIComponent(body.tenantId.trim()));
+          const subscriptionStatus = tenantDoc.fields?.subscriptionStatus?.stringValue || "";
+          const trialEndsAt = tenantDoc.fields?.trialEndsAt?.stringValue || "";
+          const trialExpired = subscriptionStatus === "trialing" && trialEndsAt && Date.parse(trialEndsAt) <= Date.now();
+          if (trialExpired || subscriptionStatus === "expired") {
+            return json({ error: {
+              code: "trial-expired",
+              message: "O teste gratuito de 7 dias terminou. Entre em contacto com a AlanSM Solutions para continuar a utilizar o sistema."
+            } }, 402, cors);
+          }
+        }
         if (url.pathname === "/api/createTenant") result = await createTenant(authClaims, body, {
           ...env,
           getGoogleAccessToken: () => getGoogleAccessToken(env)
