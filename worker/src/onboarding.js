@@ -126,7 +126,7 @@ export async function getSession(claims, env) {
       const doc = await firestore(env, `tenants/${encodeURIComponent(tenantId)}`);
       const t = decodeDoc(doc);
       if (t.status !== "active") return null;
-      return { tenantId, name: text(t.name,80), slug: text(t.slug,40), timezone: text(t.timezone,80), currency: text(t.currency,3), role: text(member.data.role,20) };
+      return { tenantId, name: text(t.name,80), slug: text(t.slug,40), timezone: text(t.timezone,80), currency: text(t.currency,3), role: text(member.data.role,20), branding: t.publicBranding && typeof t.publicBranding === "object" ? t.publicBranding : {} };
     } catch (e) { if (e.status === 404) return null; throw e; }
   }));
   return { ok: true, user: { uid: claims.sub, email: user.email || null, displayName: user.displayName || null, emailVerified: user.emailVerified === true }, tenants: tenants.filter(Boolean) };
