@@ -11,7 +11,7 @@
   <meta property="og:description" content="Organize a agenda da sua empresa e permita que os clientes reservem online, de forma simples e rápida.">
   <meta name="twitter:card" content="summary">
   <title>AlanSM Booking | Agendamento online para empresas</title>
-  <link rel="stylesheet" href="./styles.css?v=20261201-utility-controls">
+  <link rel="stylesheet" href="./styles.css?v=20261201-controls-v2">
 </head>
 <body>
   <section class="auth-gate" id="authGate" aria-labelledby="authTitle">
@@ -67,8 +67,8 @@
         <button class="nav-item" data-view="settings"><span>⚙</span> Configurações</button>
       </nav>
       <div class="sidebar-bottom">
-        <div class="help-card"><span class="help-icon">?</span><strong>Precisa de ajuda?</strong><small>Consulte o guia de utilização.</small><button type="button" id="helpButton">Ver guia <span>→</span></button></div>
-        <div class="profile"><span class="profile-avatar">AS</span><span class="profile-details"><strong>Administrador</strong><small>Conta autenticada</small></span><button type="button" class="logout-button" id="logoutButton" aria-label="Terminar sessão">Sair</button></div>
+        <div class="help-card"><span class="help-icon">?</span><strong>Precisa de ajuda?</strong><small>Consulte o guia de utilização.</small><button type="button" id="helpButton" aria-haspopup="dialog">Ver guia <span>→</span></button></div>
+        <div class="profile" id="sidebarProfile" role="button" tabindex="0" aria-label="Abrir menu da conta" aria-haspopup="dialog"><span class="profile-avatar" id="sidebarProfileAvatar">AS</span><span class="profile-details"><strong id="sidebarProfileName">Administrador</strong><small id="sidebarProfileEmail">Conta de demonstração</small></span><button type="button" class="logout-button" id="logoutButton" aria-label="Terminar sessão">Sair</button></div>
       </div>
     </aside>
 
@@ -76,7 +76,7 @@
       <header class="topbar">
         <button class="mobile-menu" id="menuToggle" aria-label="Abrir menu">☰</button>
         <div class="breadcrumb">Workspace <span>/</span> <strong id="breadcrumbTitle">Visão geral</strong></div>
-        <div class="top-actions"><span class="demo-pill"><span></span> MODO DEMONSTRAÇÃO</span><button type="button" class="icon-button" id="notificationsButton" aria-label="Abrir notificações" title="Notificações">♧<i></i></button><button type="button" class="top-avatar account-trigger" id="topAccountButton" aria-label="Abrir menu da conta" title="Conta">AS</button></div>
+        <div class="top-actions"><span class="demo-pill"><span></span> MODO DEMONSTRAÇÃO</span><button type="button" class="icon-button" id="notificationsButton" aria-label="Abrir notificações" aria-haspopup="dialog" title="Notificações"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><i id="notificationsDot" hidden></i></button><button type="button" class="top-avatar account-trigger" id="topAccountButton" aria-label="Abrir menu da conta" aria-haspopup="dialog" title="Conta">AS</button></div>
       </header>
       <section class="content" id="content" aria-live="polite"></section>
       <footer class="footer"><span>AlanSM Booking <b>·</b> MVP de demonstração</span><span>Os dados apresentados são fictícios.</span></footer>
@@ -97,6 +97,6 @@
   <script src="./team.js"></script>
   <script src="./app.js"></script>
   <script src="./auth.js"></script>
-  <script src="./dashboard-controls.js?v=20261201-utility-controls"></script>
+  <script src="./dashboard-controls.js?v=20261201-controls-v2"></script>
 </body>
 </html>

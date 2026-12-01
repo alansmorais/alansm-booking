@@ -70,6 +70,13 @@ workspaceSelect.addEventListener("change",async()=>{
    const tenant=await firebaseWorkspaceAdapter.selectTenant(workspaceSelect.value);
    activeWorkspaceName=tenant.name;workspaceName.textContent=tenant.name;
    workspaceRole.textContent=(tenant.role==="owner"?"Proprietário":tenant.role==="admin"?"Administrador":"Equipa")+" · Firebase";
+   syncAccountUI({
+    name:firebaseWorkspaceSession?.user?.displayName||"",
+    email:firebaseWorkspaceSession?.user?.email||"",
+    workspaceName:tenant.name,
+    workspaceRole:workspaceRole.textContent,
+    authenticated:true
+   });
    firebaseCatalog=null;render();return;
   }
   const tenant=await workspaceAdapter.selectTenant(workspaceSelect.value);
@@ -98,6 +105,36 @@ function professionalScheduleEditor(){
  return '<section class="panel settings-card schedule-editor"><div class="panel-heading"><div><h2>Horários individuais</h2><p>Configure até dois períodos de trabalho por dia para cada profissional.</p></div></div><form id="professionalScheduleForm"><label class="schedule-person-label">Profissional <select name="professional">'+names.map(n=>'<option>'+escapeHTML(n)+'</option>').join('')+'</select></label>'+fields+'<div class="schedule-form-footer"><small>Os períodos devem estar dentro do horário da empresa e não podem sobrepor-se.</small><button class="primary-btn" type="submit">Guardar horário do profissional</button></div></form><div class="professional-schedule-summary">'+names.map(n=>'<div class="professional-schedule-row"><strong>'+escapeHTML(n)+'</strong><span>'+days.map(([label,d])=>label+': '+((state.professionalSchedules[n]?.[d]||[]).map(p=>p.start+'–'+p.end).join(' / ')||'Fechado')).join(' · ')+'</span></div>').join('')+'</div></section>';
 }
 function settings(){const days=["Domingo","Segunda-feira","Terça-feira","Quarta-feira","Quinta-feira","Sexta-feira","Sábado"];return heading("Horários e funcionamento","Configure os horários da empresa e a disponibilidade individual da equipa.")+`<section class="panel settings-card schedule-editor"><div class="panel-heading"><div><h2>Funcionamento da empresa</h2><p>O horário da empresa é o limite máximo para qualquer reserva.</p></div><span class="status">Editável</span></div><form id="companyScheduleForm">${days.map((d,i)=>{const ps=state.companySchedule[i]||[],p=ps[0],q=ps[1];return `<div class="multi-period-row"><strong>${d}</strong><label><input type="checkbox" name="open-${i}" ${p?"checked":""}> Aberto</label><div class="period-fields"><span>Período 1</span><input type="time" name="start-${i}" value="${p?.start||"09:00"}"><span>até</span><input type="time" name="end-${i}" value="${p?.end||"18:00"}"><span>pausa</span><input type="time" name="break-start-${i}" value="${p?.breaks?.[0]?.start||""}"><span>até</span><input type="time" name="break-end-${i}" value="${p?.breaks?.[0]?.end||""}"></div><div class="period-fields"><span>Período 2</span><input type="time" name="start2-${i}" value="${q?.start||""}"><span>até</span><input type="time" name="end2-${i}" value="${q?.end||""}"></div></div>`}).join("")}<div class="schedule-form-footer"><small>Desmarque o dia para fechar a empresa. O intervalo é opcional.</small><button class="primary-btn" type="submit">Guardar horário da empresa</button></div></form></section>'+professionalScheduleEditor()+'<section class="panel settings-card schedule-editor"><div class="panel-heading"><div><h2>Feriados e exceções</h2><p>Datas em que a empresa estará fechada.</p></div></div><form id="exceptionForm" class="exception-form"><label>Data <input type="date" name="date" required></label><label>Motivo <input name="label" maxlength="60" placeholder="Ex.: Feriado / férias coletivas" required></label><button class="secondary-btn" type="submit">Adicionar dia fechado</button></form>${state.exceptions.map((x,i)=>`<div class="setting-row"><div><strong>${escapeHTML(x.date.split("-").reverse().join("/"))}</strong><small>${escapeHTML(x.label)}</small></div><button class="secondary-btn" data-action="remove-exception" data-index="${i}">Remover</button></div>`).join("")||'<p class="empty-state">Nenhuma exceção cadastrada.</p>'}</section><div class="demo-banner">Configurações guardadas localmente neste navegador. Ainda não são enviadas ao Google Sheets nem sincronizadas com outros dispositivos.</div>`}
+function initialsFrom(name,email){
+ const source=String(name||"").trim()||String(email||"").split("@")[0]||"AS";
+ const parts=source.split(/[\s._-]+/).filter(Boolean);
+ if(parts.length>=2)return (parts[0][0]+parts[1][0]).toUpperCase();
+ return source.slice(0,2).toUpperCase();
+}
+function syncAccountUI({name,email,workspaceName:wsName,workspaceRole:wsRole,authenticated=false}={}){
+ const displayName=String(name||"").trim()||(authenticated?(email||"Utilizador"):"Administrador");
+ const displayEmail=String(email||"").trim()||(authenticated?"Conta autenticada":"Conta de demonstração");
+ const initials=initialsFrom(name,email);
+ const profile=document.querySelector(".profile");
+ if(profile){
+  const avatar=profile.querySelector(".profile-avatar");
+  const strong=profile.querySelector("strong");
+  const small=profile.querySelector("small");
+  if(avatar)avatar.textContent=initials;
+  if(strong)strong.textContent=displayName;
+  if(small)small.textContent=displayEmail;
+ }
+ const topAvatar=document.getElementById("topAccountButton")||document.querySelector(".top-avatar");
+ if(topAvatar)topAvatar.textContent=initials;
+ window.BookingDashboardControls?.setAccountContext?.({
+  name:displayName,
+  email:displayEmail,
+  initials,
+  workspaceName:wsName||activeWorkspaceName,
+  workspaceRole:wsRole||workspaceRole?.textContent||"",
+  authenticated
+ });
+}
 function updateAppointmentsBadge(count){
  const badge=document.querySelector('.nav-item[data-view="appointments"] i');
  if(!badge)return;
@@ -131,6 +168,15 @@ function renderFirebaseView(){
    const serviceName=id=>services.find(s=>s.id===id)?.name||"Serviço";
    const items=Array.isArray(agendaResult.appointments)?agendaResult.appointments:[];
    updateAppointmentsBadge(items.length);
+   const pendingNotifications=items.filter(a=>a.status==="pending").map(a=>({
+    id:"appt-pending-"+a.id,
+    title:"Agendamento pendente",
+    message:(a.clientName||"Cliente")+" · "+serviceName(a.serviceId)+" ("+new Date(a.startAtMs).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})+")",
+    view:"appointments",
+    viewLabel:"Agendamentos",
+    read:false
+   }));
+   window.BookingDashboardControls?.setNotifications?.(pendingNotifications);
    let clients=[];
    if(state.view==="clients"||state.view==="calendar"||state.view==="appointments"){
     const clientResult=await firebaseWorkspaceAdapter.getClients({tenantId}).catch(()=>({clients:[]}));
@@ -352,14 +398,31 @@ window.BookingApp=Object.freeze({
    window.BookingTeam.configureLive({workspaceAdapter:adapter,tenantId:selected});
   }
   document.querySelector(".demo-pill").textContent=window.BookingFirebaseRuntime?.mode==="firebase-emulator"?"FIREBASE EMULATOR":"FIREBASE CONECTADO";
-  const profile=document.querySelector(".profile");if(profile){profile.querySelector("strong").textContent=session.user?.displayName||session.user?.email||"Utilizador";profile.querySelector("small").textContent="Conta autenticada";}
+  syncAccountUI({
+   name:session.user?.displayName||"",
+   email:session.user?.email||"",
+   workspaceName:tenant?.name||activeWorkspaceName,
+   workspaceRole:workspaceRole.textContent,
+   authenticated:true
+  });
   // Public booking URLs are a standalone customer experience. Auth restoration may
   // still connect the Firebase workspace, but must never render the admin dashboard
   // into the same #content element and overwrite the public landing page.
   if(publicSlugParam)return;
   state.view="overview";state.query="";render();
  },
- disconnectFirebaseWorkspace(){firebaseMode=false;firebaseWorkspaceAdapter=null;firebaseWorkspaceSession=null;firebaseCatalog=null;workspaceSelect.innerHTML="";document.querySelector(".demo-pill").textContent="MODO DEMONSTRAÇÃO";render();}
+ disconnectFirebaseWorkspace(){
+  firebaseMode=false;firebaseWorkspaceAdapter=null;firebaseWorkspaceSession=null;firebaseCatalog=null;
+  workspaceSelect.innerHTML="";
+  activeWorkspaceName="Barbearia Modelo";
+  workspaceName.textContent="Barbearia Modelo";
+  workspaceRole.textContent="Plano demonstração";
+  document.querySelector(".demo-pill").textContent="MODO DEMONSTRAÇÃO";
+  syncAccountUI({authenticated:false});
+  window.BookingDashboardControls?.setNotifications?.([]);
+  updateAppointmentsBadge(0);
+  render();
+ }
 });
 function toast(message){const el=document.getElementById("toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2600);}
 function toTzMs(dateStr, timeStr, tz = "America/Sao_Paulo") {
