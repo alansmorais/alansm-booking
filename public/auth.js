@@ -2,7 +2,7 @@
 "use strict";
 const gate=document.getElementById("authGate"); if(!gate)return;
 const tabs=[...gate.querySelectorAll("[data-auth-tab]")],login=gate.querySelector("#authLoginForm"),register=gate.querySelector("#authRegisterForm"),title=gate.querySelector("#authTitle"),businessName=register.querySelector('[name="businessName"]'),slug=register.querySelector('[name="slug"]'),slugPreview=gate.querySelector("#slugPreview"),notice=gate.querySelector("#authNoticeText"),completeButton=gate.querySelector("#completeVerification"),registerSubmit=register.querySelector('[type="submit"]');
-let slugEdited=false,auth=window.BookingAuth.createDemoAdapter(),workspace=null,onboarding=null,currentUser=null,firebaseReady=false;
+let slugEdited=false,auth=window.BookingAuth.createDemoAdapter(),workspace=null,onboarding=null,currentUser=null,firebaseReady=false,signingOut=false;
 const logoutButton=document.getElementById("logoutButton");
 const firebaseEnvironmentLabel=()=>window.BookingFirebaseRuntime?.mode==="firebase-emulator"?"Firebase Emulator":"Firebase";
 const verificationInstructions=()=>window.BookingFirebaseRuntime?.mode==="firebase-emulator"?"Abra o link de verificação nos registos do Firebase Emulator.":"Abra o link de verificação enviado para o seu e-mail.";
@@ -14,7 +14,39 @@ function businessDetails(){return {businessName:businessName.value.trim(),slug:w
 function updateSlug(){const value=window.BookingOnboarding.normalizeSlug(slug.value);slugPreview.textContent=value?"Link previsto: /"+value:"O endereço será usado no link público da sua empresa.";}
 slug.addEventListener("input",()=>{slugEdited=true;updateSlug();});businessName.addEventListener("input",()=>{if(!slugEdited)slug.value=window.BookingOnboarding.normalizeSlug(businessName.value);updateSlug();});
 tabs.forEach(button=>button.addEventListener("click",()=>selectTab(button.dataset.authTab)));
-logoutButton?.addEventListener("click",async()=>{logoutButton.disabled=true;logoutButton.textContent="A sair...";try{await auth.signOut();window.location.reload();}catch(error){logoutButton.disabled=false;logoutButton.textContent="Sair";setNotice(error?.message||"Não foi possível terminar a sessão.");notify("Não foi possível terminar a sessão.");console.error("Falha ao terminar sessão:",error);}});
+async function performSignOut(){
+  if(signingOut)return{signedOut:false,inProgress:true};
+  signingOut=true;
+  if(logoutButton){logoutButton.disabled=true;logoutButton.textContent="A sair...";}
+  try{
+    await auth.signOut();
+    currentUser=null;
+    document.getElementById("sidebar")?.classList.remove("open");
+    document.body.classList.remove("demo-entered");
+    window.BookingApp?.disconnectFirebaseWorkspace?.();
+    window.BookingDashboardControls?.reset?.();
+    login.reset();
+    register.reset();
+    slugEdited=false;
+    updateSlug();
+    if(completeButton)completeButton.hidden=true;
+    selectTab("login");
+    gate.hidden=false;
+    setNotice("Sessão terminada com sucesso. Entre novamente para aceder ao painel.");
+    notify("Sessão terminada com sucesso.");
+    return{signedOut:true};
+  }catch(error){
+    const message=error?.message||"Não foi possível terminar a sessão.";
+    setNotice(message);
+    notify(message);
+    console.error("Falha ao terminar sessão:",error);
+    throw error;
+  }finally{
+    signingOut=false;
+    if(logoutButton){logoutButton.disabled=false;logoutButton.textContent="Sair";}
+  }
+}
+logoutButton?.addEventListener("click",async(event)=>{event.stopPropagation();try{await performSignOut();}catch{}});
 completeButton?.addEventListener("click",async()=>{if(!firebaseReady||!onboarding){setNotice("A autenticação ainda está a iniciar. Atualize a página e tente novamente.");return;}completeButton.disabled=true;setNotice("A verificar a confirmação do e-mail e a preparar o espaço da empresa...");try{const result=await onboarding.completeAfterVerification(businessDetails());if(result.status==="complete"){currentUser=auth.getCurrentUser();completeButton.hidden=true;const session=await workspace.getSession();await window.BookingApp?.connectFirebaseWorkspace(workspace,session);setNotice(`E-mail confirmado, empresa criada e painel conectado ao ${firebaseEnvironmentLabel()}.`);notify("Empresa criada com sucesso.");}else{const message=`Ainda não conseguimos confirmar o e-mail. ${verificationInstructions()} Depois tente novamente.`;setNotice(message);notify("A confirmação ainda não foi reconhecida.");}}catch(error){const detail=error?.message||"erro desconhecido";setNotice(`O e-mail pode já estar confirmado, mas não foi possível criar a empresa ou abrir o painel. Detalhe: ${detail}`);notify(`Não foi possível concluir: ${detail}`);console.error("Falha ao concluir o onboarding após verificação:",error);}finally{completeButton.disabled=false;}});
 gate.querySelector("#enterDemo")?.addEventListener("click",()=>{gate.hidden=true;document.body.classList.add("demo-entered");});
 login.addEventListener("submit",async event=>{event.preventDefault();try{if(!firebaseReady)throw new Error("A ligação com o Firebase ainda não foi inicializada. Atualize a página e verifique a configuração.");const data=values(login);await auth.signIn({email:data.email.trim(),password:data.password});currentUser=await auth.reloadCurrentUser();if(!currentUser?.emailVerified){await auth.sendEmailVerification();setNotice(`A conta existe, mas o e-mail ainda não foi confirmado. ${verificationInstructions()} Depois volte a entrar.`);notify("Confirmação de e-mail necessária.");return;}const session=await workspace.getSession();if(!session.tenants.length){selectTab("register");setNotice("Login confirmado. Esta conta ainda não tem uma empresa. Preencha o nome e o endereço público para criar o primeiro espaço.");return;}await window.BookingApp?.connectFirebaseWorkspace(workspace,session);setNotice(`Login confirmado. Os dados da empresa foram carregados do ${firebaseEnvironmentLabel()}.`);notify("Autenticação e espaço de trabalho conectados.");}catch(error){setNotice(error.message||"Não foi possível entrar.");}});
@@ -40,5 +72,5 @@ fb.authSdk.onAuthStateChanged(fb.auth, async user => {
     setNotice(error.message || "Não foi possível recuperar os espaços desta conta.");
   }
 });}catch(error){setNotice("Não foi possível iniciar o Firebase: "+(error.message||"erro desconhecido"));}}
-window.BookingAuthUI=Object.freeze({initialize});selectTab("login");initialize();
+window.BookingAuthUI=Object.freeze({initialize,signOut:performSignOut,getCurrentUser:()=>currentUser});selectTab("login");initialize();
 })();

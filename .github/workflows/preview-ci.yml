@@ -42,6 +42,8 @@ jobs:
           node --check public/availability.js
           node --check public/data-adapter.js
           node --check public/team.js
+          node --check public/worker-config.js
+          node --check public/dashboard-controls.js
           node --check worker/src/index.js
           node --check worker/src/schedules.js
           node --check worker/src/onboarding.js
@@ -62,8 +64,9 @@ jobs:
           node --check worker/tests/catalog-clients.test.mjs
           node --check worker/tests/schedules-appointments.test.mjs
           node --check tests/team.test.mjs
+          node --check tests/dashboard-controls.test.mjs
       - name: Test demo data adapter
-        run: npm run test:adapter && npm run test:auth-adapter && npm run test:workspace-adapter && npm run test:onboarding && npm run test:invitation && npm run test:invitation-page && npm run test:firebase-adapters && npm run test:team && node --test worker/tests/*.test.mjs
+        run: npm run test:adapter && npm run test:auth-adapter && npm run test:workspace-adapter && npm run test:onboarding && npm run test:invitation && npm run test:invitation-page && npm run test:firebase-adapters && npm run test:team && npm run test:dashboard-controls && node --test worker/tests/*.test.mjs
 
       - name: Validate JSON configuration
         run: |
