@@ -134,3 +134,7 @@ body.public-booking-mode .content{width:100%;max-width:none;min-height:100vh;mar
 .sidebar>.navigation,
 .sidebar>.sidebar-bottom{flex-shrink:0}
 .sidebar-bottom{margin-top:auto}
+
+
+/* Authenticated account logout action */
+.profile-details{min-width:0;flex:1}.logout-button{margin-left:auto;background:#26344a;border:1px solid #3b4b64;border-radius:7px;color:#e7ebf4;padding:7px 10px;font:600 10px 'DM Sans';cursor:pointer}.logout-button:hover{background:#344765;color:#fff}.logout-button:disabled{opacity:.6;cursor:wait}
