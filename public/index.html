@@ -11,7 +11,7 @@
   <meta property="og:description" content="Organize a agenda da sua empresa e permita que os clientes reservem online, de forma simples e rápida.">
   <meta name="twitter:card" content="summary">
   <title>AlanSM Booking | Agendamento online para empresas</title>
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=20261201-utility-controls">
 </head>
 <body>
   <section class="auth-gate" id="authGate" aria-labelledby="authTitle">
@@ -76,7 +76,7 @@
       <header class="topbar">
         <button class="mobile-menu" id="menuToggle" aria-label="Abrir menu">☰</button>
         <div class="breadcrumb">Workspace <span>/</span> <strong id="breadcrumbTitle">Visão geral</strong></div>
-        <div class="top-actions"><span class="demo-pill"><span></span> MODO DEMONSTRAÇÃO</span><button class="icon-button" aria-label="Notificações">♧<i></i></button><span class="top-avatar">AS</span></div>
+        <div class="top-actions"><span class="demo-pill"><span></span> MODO DEMONSTRAÇÃO</span><button type="button" class="icon-button" id="notificationsButton" aria-label="Abrir notificações" title="Notificações">♧<i></i></button><button type="button" class="top-avatar account-trigger" id="topAccountButton" aria-label="Abrir menu da conta" title="Conta">AS</button></div>
       </header>
       <section class="content" id="content" aria-live="polite"></section>
       <footer class="footer"><span>AlanSM Booking <b>·</b> MVP de demonstração</span><span>Os dados apresentados são fictícios.</span></footer>
@@ -97,5 +97,6 @@
   <script src="./team.js"></script>
   <script src="./app.js"></script>
   <script src="./auth.js"></script>
+  <script src="./dashboard-controls.js?v=20261201-utility-controls"></script>
 </body>
 </html>
