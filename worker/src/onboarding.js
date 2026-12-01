@@ -3,6 +3,8 @@ const DOC_ROOT = `projects/${PROJECT_ID}/databases/(default)/documents`;
 const DB_ROOT = `https://firestore.googleapis.com/v1/${DOC_ROOT}`;
 const TOKEN_ROOT = "https://identitytoolkit.googleapis.com/v1/accounts:lookup";
 
+import { createFirestoreRest } from "./firestore-rest.js";
+
 const text = (value, max) => typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, max) : "";
 const slugify = (value) => value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
 const RESERVED = new Set(["admin","administrator","api","app","assets","auth","booking","dashboard","help","login","logout","public","register","root","settings","support","www"]);
@@ -140,7 +142,7 @@ export async function updateTenantSlug(claims, input, env) {
   }
   const user = await lookupFirebaseUser(claims, env);
   if (user.emailVerified !== true) throw fail("failed-precondition", "Confirme o seu e-mail antes de alterar o endereço.", 412);
-  const tx = await (await import("./firestore-rest.js")).createFirestoreRest({ getAccessToken: env.getGoogleAccessToken }).begin();
+  const tx = await createFirestoreRest({ getAccessToken: env.getGoogleAccessToken }).begin();
   try {
     const [tenantSnap, memberSnap] = await Promise.all([
       tx.get("tenants/" + tenantId),
@@ -154,18 +156,13 @@ export async function updateTenantSlug(claims, input, env) {
     }
     const oldSlug = text(tenant.slug, 40);
     if (oldSlug === slug) { await tx.rollback(); return { ok: true, tenantId, slug, unchanged: true }; }
-    const [newSlugSnap, oldSlugSnap] = await Promise.all([
-      tx.get("tenantSlugs/" + slug),
-      oldSlug ? tx.get("tenantSlugs/" + oldSlug) : Promise.resolve({ exists: false })
-    ]);
+    const newSlugSnap = await tx.get("tenantSlugs/" + slug);
     if (newSlugSnap.exists && text(decodeDoc({ fields: newSlugSnap.fields || {} }).tenantId, 128) !== tenantId) {
       throw fail("already-exists", "Este endereço já está em utilização. Escolha outro.", 409);
     }
     if (!newSlugSnap.exists) tx.create("tenantSlugs/" + slug, { tenantId, createdBy: claims.sub });
     tx.transform("tenants/" + tenantId, { slug, updatedBy: claims.sub }, ["updatedAt"], { merge: true });
-    if (oldSlugSnap.exists && text(decodeDoc({ fields: oldSlugSnap.fields || {} }).tenantId, 128) === tenantId) {
-      tx.delete("tenantSlugs/" + oldSlug);
-    }
+    // Keep the old slug document as an alias so previously shared links keep working.
     tx.transform("tenants/" + tenantId + "/auditLog/" + crypto.randomUUID().replace(/-/g, ""), {
       tenantId, actorUid: claims.sub, action: "tenant.public_slug_updated",
       resourceType: "tenant", resourceId: tenantId, oldSlug, newSlug: slug
