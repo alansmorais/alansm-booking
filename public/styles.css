@@ -114,3 +114,23 @@ body.public-booking-mode .toast{display:none!important}
 body.public-booking-mode .app-shell{display:block;min-height:100vh}
 body.public-booking-mode .main-area{display:block;width:100%;min-height:100vh;margin:0!important}
 body.public-booking-mode .content{width:100%;max-width:none;min-height:100vh;margin:0;padding:0;flex:none}
+
+
+/* Keep the complete sidebar menu reachable on shorter screens. */
+.sidebar{
+  overflow-y:auto;
+  overflow-x:hidden;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:#52617a #111827;
+}
+.sidebar::-webkit-scrollbar{width:7px}
+.sidebar::-webkit-scrollbar-track{background:#111827}
+.sidebar::-webkit-scrollbar-thumb{background:#52617a;border-radius:10px;border:2px solid #111827}
+.sidebar::-webkit-scrollbar-thumb:hover{background:#7183a3}
+.sidebar>.brand,
+.sidebar>.workspace,
+.sidebar>.nav-label,
+.sidebar>.navigation,
+.sidebar>.sidebar-bottom{flex-shrink:0}
+.sidebar-bottom{margin-top:auto}
