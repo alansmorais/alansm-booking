@@ -72,5 +72,5 @@ fb.authSdk.onAuthStateChanged(fb.auth, async user => {
     setNotice(error.message || "Não foi possível recuperar os espaços desta conta.");
   }
 });}catch(error){setNotice("Não foi possível iniciar o Firebase: "+(error.message||"erro desconhecido"));}}
-window.BookingAuthUI=Object.freeze({initialize,signOut:performSignOut,getCurrentUser:()=>currentUser});selectTab("login");initialize();
+window.BookingAuthUI=Object.freeze({initialize,signOut:performSignOut,getCurrentUser:()=>currentUser});selectTab(new URLSearchParams(window.location.search).get("register")==="1" ? "register" : "login");initialize();
 })();
