@@ -13,7 +13,12 @@ function covers(periods,start,end){return Array.isArray(periods)&&periods.some(p
 const eq=(field,value)=>({fieldFilter:{field:{fieldPath:field},op:"EQUAL",value:{stringValue:value}}});
 const and=(...filters)=>({compositeFilter:{op:"AND",filters}});
 async function readTx(env,fn){const tx=await createFirestoreRest({getAccessToken:env.getGoogleAccessToken}).begin({readOnly:true});try{const result=await fn(tx);await tx.rollback();return result;}catch(e){await tx.rollback();throw e;}}
-async function tenantBySlug(tx,slug){const slugDoc=await tx.get("tenantSlugs/"+slug);if(!slugDoc.exists)throw fail("not-found","Empresa não encontrada.",404);const tenantId=clean(f(slugDoc).tenantId,128);if(!validId(tenantId))throw fail("not-found","Empresa não encontrada.",404);const tenant=await tx.get("tenants/"+tenantId);if(!tenant.exists||f(tenant).status!=="active")throw fail("not-found","Empresa não disponível.",404);return{tenantId,tenant:f(tenant)};}
+function assertTrialAccess(tenant){
+ const status=clean(tenant.subscriptionStatus,40),endsAt=typeof tenant.trialEndsAt==="string"?Date.parse(tenant.trialEndsAt):NaN;
+ if(status==="trialing"&&Number.isFinite(endsAt)&&endsAt<=Date.now())throw fail("failed-precondition","O teste gratuito de 7 dias terminou. Entre em contacto com a AlanSM Solutions para continuar a utilizar o sistema.",412);
+ if(status==="expired")throw fail("failed-precondition","A subscrição desta empresa está expirada. Entre em contacto com a AlanSM Solutions.",412);
+}
+async function tenantBySlug(tx,slug){const slugDoc=await tx.get("tenantSlugs/"+slug);if(!slugDoc.exists)throw fail("not-found","Empresa não encontrada.",404);const tenantId=clean(f(slugDoc).tenantId,128);if(!validId(tenantId))throw fail("not-found","Empresa não encontrada.",404);const tenant=await tx.get("tenants/"+tenantId);if(!tenant.exists||f(tenant).status!=="active")throw fail("not-found","Empresa não disponível.",404);assertTrialAccess(f(tenant));return{tenantId,tenant:f(tenant)};}
 export async function getPublicBookingPage(input,env){
  const slug=slugify(clean(input?.slug,80));if(slug.length<3||reserved.has(slug))throw fail("invalid-argument","Endereço público inválido.");
  return readTx(env,async tx=>{const {tenantId,tenant}=await tenantBySlug(tx,slug),parent="tenants/"+tenantId;
@@ -80,6 +85,7 @@ export async function createPublicAppointment(input,env){
   });
   const tenant=f(tenantSnap),service=f(serviceSnap);
   if(!tenantSnap.exists||tenant.status!=="active")throw fail("failed-precondition","Empresa não disponível.",412);
+  assertTrialAccess(tenant);
   if(!serviceSnap.exists||service.status!=="active")throw fail("failed-precondition","Serviço não disponível.",412);
   const requestHash=await hash(JSON.stringify({tenantId,professionalId,serviceId,startMs,clientPhone,idempotencyKey}));
   if(idemSnap.exists){const saved=f(idemSnap);if(saved.requestHash!==requestHash)throw fail("already-exists","Esta chave de operação já foi utilizada com outros dados.",409);await tx.rollback();return{ok:true,appointmentId:saved.appointmentId,replayed:true};}
