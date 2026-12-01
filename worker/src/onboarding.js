@@ -129,3 +129,54 @@ export async function getSession(claims, env) {
   }));
   return { ok: true, user: { uid: claims.sub, email: user.email || null, displayName: user.displayName || null, emailVerified: user.emailVerified === true }, tenants: tenants.filter(Boolean) };
 }
+
+
+export async function updateTenantSlug(claims, input, env) {
+  const tenantId = text(input?.tenantId, 128);
+  const slug = slugify(text(input?.slug, 80));
+  if (!tenantId || tenantId.includes("/") || slug.length < 3 || RESERVED.has(slug) ||
+      !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+    throw fail("invalid-argument", "Escolha um endereço válido com pelo menos 3 caracteres.");
+  }
+  const user = await lookupFirebaseUser(claims, env);
+  if (user.emailVerified !== true) throw fail("failed-precondition", "Confirme o seu e-mail antes de alterar o endereço.", 412);
+  const tx = await (await import("./firestore-rest.js")).createFirestoreRest({ getAccessToken: env.getGoogleAccessToken }).begin();
+  try {
+    const [tenantSnap, memberSnap] = await Promise.all([
+      tx.get("tenants/" + tenantId),
+      tx.get("tenants/" + tenantId + "/members/" + claims.sub)
+    ]);
+    const tenant = decodeDoc({ fields: tenantSnap.fields || {} });
+    const member = decodeDoc({ fields: memberSnap.fields || {} });
+    if (!tenantSnap.exists || tenant.status !== "active" || !memberSnap.exists ||
+        member.status !== "active" || !["owner", "admin"].includes(member.role)) {
+      throw fail("permission-denied", "Apenas o proprietário ou administrador pode alterar o endereço.", 403);
+    }
+    const oldSlug = text(tenant.slug, 40);
+    if (oldSlug === slug) { await tx.rollback(); return { ok: true, tenantId, slug, unchanged: true }; }
+    const [newSlugSnap, oldSlugSnap] = await Promise.all([
+      tx.get("tenantSlugs/" + slug),
+      oldSlug ? tx.get("tenantSlugs/" + oldSlug) : Promise.resolve({ exists: false })
+    ]);
+    if (newSlugSnap.exists && text(decodeDoc({ fields: newSlugSnap.fields || {} }).tenantId, 128) !== tenantId) {
+      throw fail("already-exists", "Este endereço já está em utilização. Escolha outro.", 409);
+    }
+    if (!newSlugSnap.exists) tx.create("tenantSlugs/" + slug, { tenantId, createdBy: claims.sub });
+    tx.transform("tenants/" + tenantId, { slug, updatedBy: claims.sub }, ["updatedAt"], { merge: true });
+    if (oldSlugSnap.exists && text(decodeDoc({ fields: oldSlugSnap.fields || {} }).tenantId, 128) === tenantId) {
+      tx.delete("tenantSlugs/" + oldSlug);
+    }
+    tx.transform("tenants/" + tenantId + "/auditLog/" + crypto.randomUUID().replace(/-/g, ""), {
+      tenantId, actorUid: claims.sub, action: "tenant.public_slug_updated",
+      resourceType: "tenant", resourceId: tenantId, oldSlug, newSlug: slug
+    }, ["createdAt"]);
+    await tx.commit();
+    return { ok: true, tenantId, slug, previousSlug: oldSlug };
+  } catch (error) {
+    await tx.rollback();
+    if (error.firestoreStatus === "ALREADY_EXISTS" || error.status === 409) {
+      throw fail("already-exists", "Este endereço já está em utilização. Escolha outro.", 409);
+    }
+    throw error;
+  }
+}
