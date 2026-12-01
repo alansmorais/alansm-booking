@@ -52,3 +52,85 @@
 .invitation-actions button{min-height:40px}
 .invitation-card small{font-size:9px;line-height:1.6;color:#8a7955}
 @media(max-width:420px){.invitation-actions{grid-template-columns:1fr}}
+
+
+/* Public booking page and tenant branding editor */
+.public-slug-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:end;padding:18px 0}
+.slug-input-wrap{display:flex;align-items:center;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff;margin-top:6px}
+.slug-input-wrap span{padding:11px 9px;color:#7d8798;background:#f7f8fb;font-size:10px;white-space:nowrap;border-right:1px solid var(--line)}
+.slug-input-wrap input{min-width:0;flex:1;border:0!important;outline:0;padding:11px!important;font:12px 'DM Sans'}
+.public-slug-form .form-field small{display:block;color:#8791a2;font-size:10px;margin-top:6px}
+.public-branding-form{display:grid;gap:20px}
+.public-branding-form .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.public-branding-form textarea{width:100%;resize:vertical;border:1px solid var(--line);border-radius:8px;padding:10px;font:12px 'DM Sans'}
+.branding-logo-field{display:grid;grid-template-columns:1fr 1.5fr 100px;gap:14px;align-items:center;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:16px 0}
+.branding-logo-field strong,.branding-logo-field small{display:block;font-size:11px}.branding-logo-field small{color:#8791a2;margin-top:5px;font-size:10px}
+.branding-logo-field input{font-size:10px;max-width:100%}
+.logo-preview{width:92px;height:72px;border:1px dashed #cbd3df;border-radius:10px;display:grid;place-items:center;overflow:hidden;color:#8791a2;font-size:9px;text-align:center}
+.logo-preview img{width:100%;height:100%;object-fit:contain}
+.branding-controls{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.branding-controls label{display:flex;gap:9px;align-items:center;font-size:11px;font-weight:600}
+.branding-controls input[type=color]{width:38px;height:30px;border:0;padding:0;background:transparent}
+.branding-controls select{border:1px solid var(--line);border-radius:7px;padding:8px;font:11px 'DM Sans'}
+.public-site{--site-primary:#4568e8;--site-accent:#159b72;min-height:100vh;background:#f7f8fb;color:#182238;font-family:'DM Sans',sans-serif}
+.public-site *{box-sizing:border-box}
+.public-site .site-wrap{max-width:1080px;margin:0 auto;padding:32px 24px 70px}
+.public-site .site-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:34px}
+.public-site .site-brand{display:flex;align-items:center;gap:12px;font:800 17px Manrope,sans-serif}
+.public-site .site-logo{width:48px;height:48px;border-radius:14px;object-fit:contain;background:#fff;border:1px solid #e8ebf1;padding:5px}
+.public-site .site-mark{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:var(--site-primary);color:white;font:800 22px Manrope}
+.public-site .site-hero{display:grid;grid-template-columns:1.2fr .8fr;gap:30px;align-items:center;background:white;border:1px solid #e9edf3;border-radius:24px;padding:clamp(28px,5vw,58px);box-shadow:0 12px 40px #1a2a4610}
+.public-site .site-kicker{color:var(--site-accent);font-size:10px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase}
+.public-site .site-hero h1{font:800 clamp(30px,5vw,48px)/1.08 Manrope,sans-serif;letter-spacing:-1.6px;margin:12px 0}
+.public-site .site-hero p{color:#68758a;font-size:14px;line-height:1.8;max-width:560px}
+.public-site .site-hero-art{min-height:190px;border-radius:18px;background:linear-gradient(140deg,var(--site-primary),var(--site-accent));display:grid;place-items:center;color:#fff;font:800 76px Manrope;opacity:.94}
+.public-site .site-cta{display:inline-flex;margin-top:14px;padding:14px 22px;border-radius:10px;background:var(--site-primary);color:white;text-decoration:none;font-size:12px;font-weight:700}
+.public-site .site-meta{display:flex;gap:18px;flex-wrap:wrap;color:#758196;font-size:11px;margin-top:18px}
+.public-site .site-section{margin-top:42px}
+.public-site .site-section h2{font:800 24px Manrope;margin:0 0 7px}
+.public-site .site-section>p{color:#758196;font-size:12px;margin:0 0 18px}
+.public-site .site-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.public-site .site-card{background:white;border:1px solid #e9edf3;border-radius:15px;padding:18px}
+.public-site .site-card strong{display:block;font-size:13px}
+.public-site .site-card small{display:block;color:#758196;font-size:11px;margin-top:7px}
+.public-site .site-card .site-price{color:var(--site-primary);font-weight:800;margin-top:12px}
+.public-site .site-booking{margin-top:42px;scroll-margin-top:20px}
+.public-site .site-booking .panel{border-radius:18px;box-shadow:0 10px 35px #1a2a460b}
+.public-site .site-booking .primary-btn{background:var(--site-primary)}
+.public-site.layout-editorial .site-hero{border-radius:4px;box-shadow:none;border:0;border-bottom:1px solid #e6e9ef}
+.public-site.layout-minimal{background:white}
+.public-site.layout-minimal .site-hero{box-shadow:none;border:0;padding-left:0;padding-right:0}
+.public-site.layout-minimal .site-card{border-radius:8px;box-shadow:none}
+@media(max-width:700px){.public-slug-form{grid-template-columns:1fr}.slug-input-wrap span{font-size:8px;padding:10px 6px}.public-branding-form .form-grid{grid-template-columns:1fr}.branding-logo-field{grid-template-columns:1fr}.branding-controls{gap:12px}.public-site .site-wrap{padding:20px 14px 48px}.public-site .site-hero{grid-template-columns:1fr;padding:26px 20px}.public-site .site-hero-art{min-height:110px}.public-site .site-hero h1{font-size:32px}}
+
+
+/* Customer-facing public booking route must never display admin chrome. */
+body.public-booking-mode{background:#f7f8fb;min-height:100vh}
+body.public-booking-mode .auth-gate,
+body.public-booking-mode .sidebar,
+body.public-booking-mode .topbar,
+body.public-booking-mode .footer,
+body.public-booking-mode .toast{display:none!important}
+body.public-booking-mode .app-shell{display:block;min-height:100vh}
+body.public-booking-mode .main-area{display:block;width:100%;min-height:100vh;margin:0!important}
+body.public-booking-mode .content{width:100%;max-width:none;min-height:100vh;margin:0;padding:0;flex:none}
+
+
+/* Keep the complete sidebar menu reachable on shorter screens. */
+.sidebar{
+  overflow-y:auto;
+  overflow-x:hidden;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:#52617a #111827;
+}
+.sidebar::-webkit-scrollbar{width:7px}
+.sidebar::-webkit-scrollbar-track{background:#111827}
+.sidebar::-webkit-scrollbar-thumb{background:#52617a;border-radius:10px;border:2px solid #111827}
+.sidebar::-webkit-scrollbar-thumb:hover{background:#7183a3}
+.sidebar>.brand,
+.sidebar>.workspace,
+.sidebar>.nav-label,
+.sidebar>.navigation,
+.sidebar>.sidebar-bottom{flex-shrink:0}
+.sidebar-bottom{margin-top:auto}

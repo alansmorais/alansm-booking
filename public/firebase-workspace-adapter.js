@@ -239,6 +239,18 @@
           tenantId: id, appointmentId, status
         });
       },
+      async updateTenantSlug({ tenantId, slug } = {}) {
+        const id = await requireSelectedTenant(tenantId);
+        const normalized = String(slug || "").trim().toLowerCase();
+        if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(normalized) || normalized.length < 3 || normalized.length > 40) {
+          throw new Error("Use de 3 a 40 caracteres: letras minúsculas, números e hífens.");
+        }
+        return invoke("updateTenantSlug", { tenantId: id, slug: normalized });
+      },
+      async updateTenantBranding({ tenantId, branding } = {}) {
+        const id = await requireSelectedTenant(tenantId);
+        return invoke("updateTenantBranding", { tenantId: id, branding });
+      },
       async getPublicBookingPage({ slug } = {}) {
         if (!slug) throw new Error("Endereço da empresa obrigatório.");
         return invoke("getPublicBookingPage", { slug });
