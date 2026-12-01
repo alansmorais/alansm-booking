@@ -306,13 +306,17 @@ function renderFirebaseView(){
     const currentTenant=(firebaseWorkspaceSession?.tenants||[]).find(t=>t.tenantId===tenantId);
     const slug=currentTenant?.slug||"";
     const publicUrl=window.location.origin+window.location.pathname+"?s="+encodeURIComponent(slug);
-    body=heading("Página pública de agendamento","Link público para os seus clientes realizarem agendamentos online.")+
-      '<section class="panel settings-card"><div class="panel-heading"><div><h2>Link público da empresa</h2><p>Compartilhe no WhatsApp, Instagram e redes sociais.</p></div><span class="status">Publicado e Ativo</span></div>'+
-      '<div class="setting-row"><div><strong>Endereço público</strong><small id="publicBookingUrl">'+escapeHTML(publicUrl)+'</small></div>'+
-      '<div style="display:flex;gap:8px;"><button class="secondary-btn" data-action="copy-public-link" data-url="'+escapeHTML(publicUrl)+'">Copiar link</button>'+
-      '<a class="primary-btn" style="text-decoration:none;" href="'+escapeHTML(publicUrl)+'" target="_blank">Abrir agendamento online ↗</a></div></div>'+
-      '<div class="setting-row"><div><strong>Identificador da empresa</strong><small>Slug: '+escapeHTML(slug)+' · Fuso horário: '+escapeHTML(currentTenant?.timezone||"America/Sao_Paulo")+'</small></div></div>'+
-      '</section>';
+    const branding=currentTenant?.branding||{};
+    const publicUrl=window.location.origin+window.location.pathname+"?s="+encodeURIComponent(slug);
+    body=heading("Página pública de agendamento","Personalize a vitrine da sua empresa e compartilhe seu link de reservas.")+
+      '<section class="panel settings-card public-link-card"><div class="panel-heading"><div><h2>Endereço público</h2><p>Escolha o endereço que seus clientes vão compartilhar.</p></div><span class="status">Ativo</span></div>'+
+      '<form id="publicSlugForm" class="public-slug-form"><div class="form-field"><label for="publicSlugInput">Seu endereço personalizado</label><div class="slug-input-wrap"><span>'+escapeHTML(window.location.host+window.location.pathname+'?s=')+'</span><input id="publicSlugInput" name="slug" value="'+escapeHTML(slug)+'" minlength="3" maxlength="40" pattern="[a-z0-9]+(-[a-z0-9]+)*" required></div><small>Use letras minúsculas, números e hífens. Mínimo de 3 caracteres.</small></div><button class="primary-btn" type="submit">Salvar endereço</button></form>'+
+      '<div class="setting-row"><div><strong>Link para seus clientes</strong><small id="publicBookingUrl">'+escapeHTML(publicUrl)+'</small></div><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="secondary-btn" data-action="copy-public-link" data-url="'+escapeHTML(publicUrl)+'">Copiar link</button><a class="primary-btn" style="text-decoration:none;" href="'+escapeHTML(publicUrl)+'" target="_blank" rel="noopener">Pré-visualizar página ↗</a></div></div></section>'+
+      '<section class="panel settings-card public-branding-card"><div class="panel-heading"><div><h2>Identidade da página</h2><p>Logo, apresentação, cores e estilo da página de agendamento.</p></div></div>'+
+      '<form id="publicBrandingForm" class="public-branding-form"><div class="form-grid"><div class="form-field"><label>Nome público da empresa</label><input name="name" maxlength="80" value="'+escapeHTML(branding.name||currentTenant?.name||"")+'" required></div><div class="form-field"><label>Localização</label><input name="location" maxlength="160" value="'+escapeHTML(branding.location||"")+'" placeholder="Cidade, bairro ou endereço"></div><div class="form-field"><label>WhatsApp / telefone</label><input name="phone" maxlength="40" value="'+escapeHTML(branding.phone||"")+'" placeholder="+55 ..."></div><div class="form-field"><label>Apresentação</label><textarea name="description" maxlength="400" rows="3" placeholder="Conte aos clientes sobre sua empresa">'+escapeHTML(branding.description||"")+'</textarea></div></div>'+
+      '<div class="branding-logo-field"><div><strong>Logotipo</strong><small>PNG, JPG ou WebP · até 180 KB</small></div><input type="file" name="logo" accept="image/png,image/jpeg,image/webp"><div class="logo-preview">'+(branding.logoDataUrl?'<img src="'+escapeHTML(branding.logoDataUrl)+'" alt="Logotipo atual">':'<span>Prévia do logotipo</span>')+'</div></div>'+
+      '<div class="branding-controls"><label>Cor principal <input type="color" name="primaryColor" value="'+escapeHTML(branding.primaryColor||"#4568e8")+'"></label><label>Cor de destaque <input type="color" name="accentColor" value="'+escapeHTML(branding.accentColor||"#159b72")+'"></label><label>Layout <select name="layout"><option value="classic" '+((branding.layout||"classic")==="classic"?"selected":"")+'>Clássico</option><option value="editorial" '+(branding.layout==="editorial"?"selected":"")+'>Editorial</option><option value="minimal" '+(branding.layout==="minimal"?"selected":"")+'>Minimalista</option></select></label></div>'+
+      '<div class="schedule-form-footer"><small>As alterações são salvas na conta da empresa e aparecem na página pública.</small><button class="primary-btn" type="submit">Salvar personalização</button></div></form></section>';
    }
    content.innerHTML=body+demoNotice;
   }catch(error){
@@ -444,6 +448,33 @@ document.addEventListener("submit",async e=>{
   await firebaseWorkspaceAdapter.saveCatalogItem(payload);
   firebaseCatalog=null;render();toast(isService?"Serviço guardado.":"Profissional guardado.");
  }catch(error){toast(error.message||"Não foi possível guardar o cadastro.");}
+});
+document.addEventListener("submit",async e=>{
+ const form=e.target;
+ if(!firebaseMode||!["publicSlugForm","publicBrandingForm"].includes(form.id))return;
+ e.preventDefault();
+ const tenantId=firebaseWorkspaceAdapter?.getSelectedTenantId();
+ const values=new FormData(form);
+ try{
+  if(form.id==="publicSlugForm"){
+   const slug=String(values.get("slug")||"").trim().toLowerCase();
+   const result=await firebaseWorkspaceAdapter.updateTenantSlug({tenantId,slug});
+   firebaseWorkspaceSession=await firebaseWorkspaceAdapter.getSession();
+   render();
+   toast(result.unchanged?"Este já é o endereço atual.":"Endereço público atualizado com sucesso.");
+   return;
+  }
+  let logoDataUrl="";
+  const file=form.elements.logo.files?.[0];
+  if(file){
+   if(!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size>180*1024)throw new Error("Escolha um logotipo PNG, JPG ou WebP de até 180 KB.");
+   logoDataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(new Error("Não foi possível ler o logotipo."));reader.readAsDataURL(file);});
+  }
+  const branding={name:String(values.get("name")||"").trim(),location:String(values.get("location")||"").trim(),phone:String(values.get("phone")||"").trim(),description:String(values.get("description")||"").trim(),logoDataUrl,primaryColor:String(values.get("primaryColor")||"#4568e8"),accentColor:String(values.get("accentColor")||"#159b72"),layout:String(values.get("layout")||"classic")};
+  await firebaseWorkspaceAdapter.updateTenantBranding({tenantId,branding});
+  firebaseWorkspaceSession=await firebaseWorkspaceAdapter.getSession();
+  render();toast("Página pública personalizada e salva.");
+ }catch(error){toast(error.message||"Não foi possível salvar as alterações.");}
 });
 document.addEventListener("click",async e=>{
  const button=e.target.closest('[data-action]');
