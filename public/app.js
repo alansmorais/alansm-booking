@@ -307,7 +307,6 @@ function renderFirebaseView(){
     const slug=currentTenant?.slug||"";
     const publicUrl=window.location.origin+window.location.pathname+"?s="+encodeURIComponent(slug);
     const branding=currentTenant?.branding||{};
-    const publicUrl=window.location.origin+window.location.pathname+"?s="+encodeURIComponent(slug);
     body=heading("Página pública de agendamento","Personalize a vitrine da sua empresa e compartilhe seu link de reservas.")+
       '<section class="panel settings-card public-link-card"><div class="panel-heading"><div><h2>Endereço público</h2><p>Escolha o endereço que seus clientes vão compartilhar.</p></div><span class="status">Ativo</span></div>'+
       '<form id="publicSlugForm" class="public-slug-form"><div class="form-field"><label for="publicSlugInput">Seu endereço personalizado</label><div class="slug-input-wrap"><span>'+escapeHTML(window.location.host+window.location.pathname+'?s=')+'</span><input id="publicSlugInput" name="slug" value="'+escapeHTML(slug)+'" minlength="3" maxlength="40" pattern="[a-z0-9]+(-[a-z0-9]+)*" required></div><small>Use letras minúsculas, números e hífens. Mínimo de 3 caracteres.</small></div><button class="primary-btn" type="submit">Salvar endereço</button></form>'+
