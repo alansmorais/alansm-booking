@@ -1,5 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
 import worker from "../src/index.js";
 import { createTenant } from "../src/onboarding.js";
 import { FirestoreRestTransaction, encodeValue, decodeValue } from "../src/firestore-rest.js";
@@ -49,6 +53,63 @@ test("unknown origins are not granted cross-origin access", async () => {
     headers: { Origin: "https://arbitrary-subdomain.alansm-booking-preview.pages.dev" }
   }), env);
   assert.equal(arbitrarySubdomainRes.headers.get("access-control-allow-origin"), "null");
+});
+
+test("CORS strictly enforces per-environment ALLOWED_ORIGINS without preview leaks or wildcards", async () => {
+  const prodEnv = {
+    ALLOWED_ORIGINS: "https://alansm-booking-preview.pages.dev,https://alansmsolutions.com,https://www.alansmsolutions.com,https://alansm-booking.pages.dev"
+  };
+
+  // Production domain allowed on GET and OPTIONS preflight
+  const prodHealth = await worker.fetch(new Request("https://api.example/health", {
+    headers: { Origin: "https://alansm-booking-preview.pages.dev" }
+  }), prodEnv);
+  assert.equal(prodHealth.status, 200);
+  assert.equal(prodHealth.headers.get("access-control-allow-origin"), "https://alansm-booking-preview.pages.dev");
+
+  const prodPreflight = await worker.fetch(new Request("https://api.example/api/getSession", {
+    method: "OPTIONS",
+    headers: {
+      Origin: "https://alansm-booking-preview.pages.dev",
+      "Access-Control-Request-Method": "POST",
+      "Access-Control-Request-Headers": "Authorization,Content-Type"
+    }
+  }), prodEnv);
+  assert.equal(prodPreflight.status, 204);
+  assert.equal(prodPreflight.headers.get("access-control-allow-origin"), "https://alansm-booking-preview.pages.dev");
+  assert.notEqual(prodPreflight.headers.get("access-control-allow-origin"), "*");
+
+  // Preview subdomain must NOT be allowed by production env
+  const previewOnProd = await worker.fetch(new Request("https://api.example/health", {
+    headers: { Origin: "https://preview.alansm-booking-preview.pages.dev" }
+  }), prodEnv);
+  assert.equal(previewOnProd.headers.get("access-control-allow-origin"), "null");
+
+  // Production domain must NOT be allowed by preview env
+  const prodOnPreview = await worker.fetch(new Request("https://api.example/health", {
+    headers: { Origin: "https://alansm-booking-preview.pages.dev" }
+  }), env);
+  assert.equal(prodOnPreview.headers.get("access-control-allow-origin"), "null");
+});
+
+test("frontend worker-config routes production and preview hostnames to separate Workers", () => {
+  const __dirname = path.dirname(fileURLToPath(import.meta.url));
+  const scriptSource = fs.readFileSync(path.resolve(__dirname, "../../public/worker-config.js"), "utf8");
+  const resolveForHost = (hostname) => {
+    const sandbox = { window: { location: { hostname } } };
+    vm.runInNewContext(scriptSource, sandbox);
+    return sandbox.window.BOOKING_API_BASE_URL;
+  };
+
+  const prodWorker = "https://alansm-booking-api-production.alanpkmorais.workers.dev";
+  const previewWorker = "https://alansm-booking-api-preview.alanpkmorais.workers.dev";
+
+  assert.equal(resolveForHost("alansm-booking-preview.pages.dev"), prodWorker);
+  assert.equal(resolveForHost("alansmsolutions.com"), prodWorker);
+  assert.equal(resolveForHost("www.alansmsolutions.com"), prodWorker);
+  assert.equal(resolveForHost("alansm-booking.pages.dev"), prodWorker);
+  assert.equal(resolveForHost("preview.alansm-booking-preview.pages.dev"), previewWorker);
+  assert.equal(resolveForHost("1b9158c1.alansm-booking-preview.pages.dev"), previewWorker);
 });
 
 test("tenant onboarding rejects invalid company names before external access", async () => {
