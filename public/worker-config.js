@@ -1,7 +1,11 @@
 // Worker API configuration for AlanSM Booking.
-// Automatically connects to the production Worker in production, and Preview Worker in preview.
+// Routes production domains to the production Worker and preview deployments to the preview Worker.
 (() => {
-  const isPreview = window.location.hostname.includes("preview");
+  const hostname = String(window.location.hostname || "").toLowerCase();
+  const isPreview =
+    hostname === "preview.alansm-booking-preview.pages.dev" ||
+    hostname === "1b9158c1.alansm-booking-preview.pages.dev" ||
+    hostname.startsWith("preview.");
   const defaultWorker = isPreview
     ? "https://alansm-booking-api-preview.alanpkmorais.workers.dev"
     : "https://alansm-booking-api-production.alanpkmorais.workers.dev";

@@ -148,11 +148,7 @@ function isAllowedOrigin(origin, env) {
   if (!origin) return false;
   const configured = (env?.ALLOWED_ORIGINS || "")
     .split(",").map((item) => item.trim()).filter(Boolean);
-  const defaultAllowed = [
-    "https://preview.alansm-booking-preview.pages.dev",
-    "https://1b9158c1.alansm-booking-preview.pages.dev"
-  ];
-  const allowed = new Set([...defaultAllowed, ...configured]);
+  const allowed = new Set(configured);
   if (allowed.has(origin)) return true;
   if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return true;
   return false;

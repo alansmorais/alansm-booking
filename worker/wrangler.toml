@@ -14,5 +14,5 @@ workers_dev = true
 preview_urls = false
 
 [env.production.vars]
-ALLOWED_ORIGINS = "https://alansmsolutions.com,https://www.alansmsolutions.com,https://alansm-booking.pages.dev"
+ALLOWED_ORIGINS = "https://alansm-booking-preview.pages.dev,https://alansmsolutions.com,https://www.alansmsolutions.com,https://alansm-booking.pages.dev"
 FIREBASE_WEB_API_KEY = "AIzaSyB9fEcMN6Ve5r8GLqu5yilBYSAB7trmVYM"
