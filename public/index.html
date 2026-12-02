@@ -11,7 +11,7 @@
   <meta property="og:description" content="Organize a agenda da sua empresa e permita que os clientes reservem online, de forma simples e rápida.">
   <meta name="twitter:card" content="summary">
   <title>AlanSM Booking | Agendamento online para empresas</title>
-  <link rel="stylesheet" href="./styles.css?v=20261201-controls-v2">
+  <link rel="stylesheet" href="./styles.css?v=20261202-auth-fix">
 </head>
 <body>
   <section class="auth-gate" id="authGate" aria-labelledby="authTitle">
@@ -19,10 +19,14 @@
       <a class="brand auth-brand" href="#" aria-label="AlanSM Booking"><span class="brand-mark">A</span><span>AlanSM <b>Booking</b></span></a>
       <div class="auth-kicker">GESTÃO SIMPLES PARA O SEU NEGÓCIO</div>
       <h1 id="authTitle">Bem-vindo ao AlanSM Booking</h1>
-      <p class="auth-subtitle">Entre na sua conta ou prepare o espaço de trabalho da sua empresa.</p>
-      <div class="auth-tabs" role="tablist" aria-label="Acesso à plataforma">
+      <p class="auth-subtitle" id="authSubtitle">Entre na sua conta ou prepare o espaço de trabalho da sua empresa.</p>
+      <div class="auth-tabs" id="authTabs" role="tablist" aria-label="Acesso à plataforma">
         <button type="button" class="auth-tab active" data-auth-tab="login">Entrar</button>
         <button type="button" class="auth-tab" data-auth-tab="register">Criar conta</button>
+      </div>
+      <div class="auth-verified-banner" id="authVerifiedBanner" hidden>
+        <div><strong>Conta confirmada</strong><span id="authVerifiedEmail"></span></div>
+        <button type="button" class="auth-switch-btn" id="authSwitchAccount">Trocar de conta</button>
       </div>
       <form id="authLoginForm" class="auth-form">
         <label>E-mail<input name="email" type="email" autocomplete="email" placeholder="voce@empresa.com" required></label>
