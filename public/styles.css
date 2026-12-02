@@ -35,6 +35,7 @@
 .auth-form{display:grid;gap:13px}
 .auth-form[hidden]{display:none}
 .auth-form label{display:grid;gap:6px;font-size:10px;font-weight:700;color:#39445a}
+.auth-form label[hidden]{display:none}
 .auth-form input{width:100%;border:1px solid #e2e7ef;border-radius:8px;padding:11px 12px;font:11px 'DM Sans';outline:none;background:#fff}
 .auth-form input:focus{border-color:#8093ef;box-shadow:0 0 0 3px #4568e814}
 .auth-submit{width:100%;margin-top:5px;padding:13px}
