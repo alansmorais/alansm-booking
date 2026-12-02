@@ -26,13 +26,15 @@ test("registration requires email verification before creating a tenant", () => 
   assert.match(auth, /workspace\.createTenant/);
 });
 
-test("post-verification login persists pending company details and avoids register tab confusion", () => {
+test("post-verification login persists pending company details and avoids register tab confusion", async () => {
+  const styles = await readFile(new URL("../public/styles.css", import.meta.url), "utf8");
   assert.match(auth, /alansm_booking_pending_tenant/);
   assert.match(auth, /enterVerifiedWorkspace/);
   assert.match(auth, /clearRegisterQueryParam/);
   assert.match(auth, /authFlowBusy/);
   assert.match(html, /id="authVerifiedBanner"/);
   assert.match(html, /id="authSwitchAccount"/);
+  assert.match(styles, /\.auth-form label\[hidden\]\{display:none\}/);
 });
 
 test("demo mode remains separate and does not silently authenticate", () => {
