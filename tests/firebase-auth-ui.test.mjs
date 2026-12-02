@@ -29,6 +29,10 @@ test("registration requires email verification before creating a tenant", () => 
 test("post-verification login persists pending company details and avoids register tab confusion", async () => {
   const styles = await readFile(new URL("../public/styles.css", import.meta.url), "utf8");
   assert.match(auth, /alansm_booking_pending_tenant/);
+  assert.match(auth, /savePendingCompany/);
+  assert.match(auth, /clearPendingCompany/);
+  assert.match(auth, /tryAutoCompleteOnReturn/);
+  assert.match(auth, /friendlyAuthError/);
   assert.match(auth, /enterVerifiedWorkspace/);
   assert.match(auth, /clearRegisterQueryParam/);
   assert.match(auth, /authFlowBusy/);
