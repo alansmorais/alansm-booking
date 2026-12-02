@@ -35,3 +35,27 @@ test("Firebase auth adapter registers, verifies and refreshes the current user",
 test("Firebase auth adapter rejects incomplete SDK dependencies", () => {
   assert.throws(() => window.BookingFirebaseAuth.createFirebaseAuthAdapter({ auth: {} }), /SDK incompleto/);
 });
+
+test("reloadCurrentUser force-refreshes the ID token once emailVerified becomes true", async () => {
+  const tokenCalls = [];
+  const user = {
+    emailVerified: false,
+    async getIdToken(forceRefresh) {
+      tokenCalls.push(forceRefresh);
+      return "fresh-verified-token";
+    }
+  };
+  const auth = { currentUser: user };
+  const adapter = window.BookingFirebaseAuth.createFirebaseAuthAdapter({
+    auth,
+    async createUserWithEmailAndPassword() { return { user }; },
+    async signInWithEmailAndPassword() { return { user }; },
+    async signOut() {},
+    async updateProfile() {},
+    async sendEmailVerification() {},
+    async reload(target) { target.emailVerified = true; }
+  });
+  const refreshed = await adapter.reloadCurrentUser();
+  assert.equal(refreshed.emailVerified, true);
+  assert.deepEqual(tokenCalls, [true]);
+});

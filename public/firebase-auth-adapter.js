@@ -37,7 +37,11 @@
         const user = currentUser();
         if (!user) return null;
         await reload(user);
-        return currentUser();
+        const refreshed = currentUser();
+        if (refreshed?.emailVerified === true && typeof refreshed.getIdToken === "function") {
+          await refreshed.getIdToken(true);
+        }
+        return refreshed;
       },
       async signOut() {
         await signOut(auth);

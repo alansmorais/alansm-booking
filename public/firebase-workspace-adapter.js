@@ -14,11 +14,12 @@
     async function invoke(name, payload = {}) {
       if (useWorker) {
         const publicOperations = new Set(["getPublicBookingPage", "getPublicAvailability", "createPublicAppointment"]);
+        const forceRefreshOperations = new Set(["createTenant", "acceptMemberInvitation"]);
         const headers = { "content-type": "application/json" };
         if (!publicOperations.has(name)) {
           const user = authAdapter.getCurrentUser();
           if (!user || typeof user.getIdToken !== "function") throw new Error("Faça login para continuar.");
-          headers.Authorization = "Bearer " + await user.getIdToken();
+          headers.Authorization = "Bearer " + await user.getIdToken(forceRefreshOperations.has(name));
         }
         const response = await fetch(workerBase + "/api/" + encodeURIComponent(name), {
           method: "POST", headers, body: JSON.stringify(payload)

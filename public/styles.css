@@ -22,6 +22,14 @@
 .auth-card h1{font:800 25px Manrope,sans-serif;letter-spacing:-.8px;margin:0 0 8px;color:#172033}
 .auth-subtitle{font-size:12px;color:#8791a2;line-height:1.6;margin:0 0 22px}
 .auth-tabs{display:grid;grid-template-columns:1fr 1fr;padding:4px;background:#f3f5f9;border-radius:9px;margin-bottom:19px}
+.auth-tabs[hidden]{display:none}
+.auth-verified-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;padding:11px 12px;border:1px solid #d5e6dc;background:#f2fbf6;border-radius:9px}
+.auth-verified-banner[hidden]{display:none}
+.auth-verified-banner div{display:grid;gap:2px;min-width:0}
+.auth-verified-banner strong{font-size:10px;color:#176944}
+.auth-verified-banner span{font-size:10px;color:#335b49;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.auth-switch-btn{border:1px solid #cdd8e8;background:#fff;color:#39445a;border-radius:7px;padding:6px 10px;font:600 10px 'DM Sans';cursor:pointer;white-space:nowrap}
+.auth-switch-btn:hover{border-color:#9db0cc;color:#172033}
 .auth-tab{border:0;background:transparent;border-radius:7px;padding:10px;color:#7d8798;font:600 11px 'DM Sans';cursor:pointer}
 .auth-tab.active{background:white;color:#3048b5;box-shadow:0 1px 5px #17203312}
 .auth-form{display:grid;gap:13px}

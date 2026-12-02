@@ -64,6 +64,41 @@ test("Worker workspace sends Firebase bearer tokens and decodes API errors", asy
   }
 });
 
+test("Worker workspace force-refreshes Firebase ID token for createTenant and acceptMemberInvitation", async () => {
+  const tokenRefreshFlags = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const body = url.endsWith("/createTenant")
+      ? { ok: true, tenant: { tenantId: "tenant-fresh", name: "Studio" } }
+      : { ok: true, tenants: [{ tenantId: "tenant-fresh", name: "Studio" }] };
+    return new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { "content-type": "application/json" }
+    });
+  };
+  try {
+    const adapter = window.BookingFirebaseWorkspace.createFirebaseWorkspaceAdapter({
+      apiBaseUrl: "https://preview-api.example.workers.dev",
+      authAdapter: {
+        mode: "firebase",
+        getCurrentUser: () => ({
+          emailVerified: true,
+          getIdToken: async (forceRefresh) => {
+            tokenRefreshFlags.push(Boolean(forceRefresh));
+            return forceRefresh ? "fresh-token" : "cached-token";
+          }
+        })
+      }
+    });
+    await adapter.getSession();
+    await adapter.createTenant({ name: "Studio", slug: "studio" });
+    await adapter.acceptInvitation({ tenantId: "tenant-fresh", token: "a".repeat(32) });
+    assert.deepEqual(tokenRefreshFlags, [false, true, true]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("Worker workspace calls public endpoints without a Firebase login token", async () => {
   const calls = [];
   const originalFetch = globalThis.fetch;
