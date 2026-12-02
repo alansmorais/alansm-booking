@@ -12,6 +12,7 @@ const subtitle = gate.querySelector("#authSubtitle");
 const verifiedBanner = gate.querySelector("#authVerifiedBanner");
 const verifiedEmail = gate.querySelector("#authVerifiedEmail");
 const switchAccountButton = gate.querySelector("#authSwitchAccount");
+const loginEmailInput = login.querySelector('[name="email"]');
 const businessName = register.querySelector('[name="businessName"]');
 const slug = register.querySelector('[name="slug"]');
 const slugPreview = gate.querySelector("#slugPreview");
@@ -30,6 +31,7 @@ let currentUser = null;
 let firebaseReady = false;
 let signingOut = false;
 let authFlowBusy = false;
+let autoCheckLastAt = 0;
 
 const firebaseEnvironmentLabel = () =>
   window.BookingFirebaseRuntime?.mode === "firebase-emulator" ? "Firebase Emulator" : "Firebase";
@@ -40,6 +42,36 @@ const verificationInstructions = () =>
 
 function normalizeEmail(value) {
   return String(value || "").trim().toLowerCase();
+}
+
+function verificationContinueSettings() {
+  try {
+    const url = new URL(window.location.href);
+    if (!/^https?:$/.test(url.protocol)) return undefined;
+    url.searchParams.delete("register");
+    url.searchParams.set("verified", "1");
+    return { url: url.origin + url.pathname + "?" + url.searchParams.toString() };
+  } catch {
+    return undefined;
+  }
+}
+
+function friendlyAuthError(error, fallback) {
+  const code = String(error?.code || "");
+  const message = String(error?.message || "");
+  if (code === "auth/email-already-in-use" || /email-already-in-use/i.test(message)) {
+    return "Este e-mail já tem uma conta criada. Entre com a sua palavra-passe para continuar.";
+  }
+  if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found" || /invalid-credential|wrong-password|user-not-found/i.test(message)) {
+    return "E-mail ou palavra-passe incorretos. Verifique os dados e tente novamente.";
+  }
+  if (code === "auth/too-many-requests" || /too-many-requests/i.test(message)) {
+    return "Muitas tentativas seguidas. Aguarde alguns instantes antes de tentar novamente.";
+  }
+  if (code === "auth/weak-password" || /weak-password/i.test(message)) {
+    return "A palavra-passe precisa ter pelo menos 8 caracteres.";
+  }
+  return message || fallback;
 }
 
 function savePendingTenant(email, details) {
@@ -61,12 +93,16 @@ function savePendingTenant(email, details) {
 function loadPendingTenant(email) {
   try {
     const raw = window.localStorage?.getItem(PENDING_TENANT_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed || !parsed.businessName || !parsed.slug) return null;
-    const targetEmail = normalizeEmail(email);
-    if (targetEmail && parsed.email && normalizeEmail(parsed.email) !== targetEmail) return null;
-    return parsed;
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      const targetEmail = normalizeEmail(email);
+      if (parsed && parsed.businessName && parsed.slug && (!targetEmail || !parsed.email || normalizeEmail(parsed.email) === targetEmail)) {
+        return parsed;
+      }
+    }
+  } catch {}
+  try {
+    return auth?.getPendingCompany?.() || null;
   } catch {
     return null;
   }
@@ -78,11 +114,26 @@ function clearPendingTenant() {
   } catch {}
 }
 
+async function clearAllPendingCompanyState() {
+  clearPendingTenant();
+  try {
+    await auth?.clearPendingCompany?.();
+  } catch {}
+}
+
 function clearRegisterQueryParam() {
   try {
     const url = new URL(window.location.href);
+    let changed = false;
     if (url.searchParams.has("register")) {
       url.searchParams.delete("register");
+      changed = true;
+    }
+    if (url.searchParams.has("verified")) {
+      url.searchParams.delete("verified");
+      changed = true;
+    }
+    if (changed) {
       window.history.replaceState({}, "", url.pathname + url.search + url.hash);
     }
   } catch {}
@@ -172,7 +223,7 @@ function updateSlug() {
 async function enterVerifiedWorkspace(source) {
   const session = await workspace.getSession();
   if (session.tenants.length) {
-    clearPendingTenant();
+    await clearAllPendingCompanyState();
     clearRegisterQueryParam();
     if (completeButton) completeButton.hidden = true;
     await window.BookingApp?.connectFirebaseWorkspace(workspace, session);
@@ -197,7 +248,7 @@ async function enterVerifiedWorkspace(source) {
         timezone: saved.timezone,
         currency: saved.currency
       });
-      clearPendingTenant();
+      await clearAllPendingCompanyState();
       clearRegisterQueryParam();
       if (completeButton) completeButton.hidden = true;
       const updatedSession = await workspace.getSession();
@@ -225,6 +276,35 @@ async function enterVerifiedWorkspace(source) {
   );
   return { connected: false };
 }
+
+async function tryAutoCompleteOnReturn() {
+  if (!firebaseReady || !workspace || authFlowBusy || signingOut) return;
+  if (!currentUser || currentUser.emailVerified === true || gate.hidden) return;
+  const now = Date.now();
+  if (now - autoCheckLastAt < 2500) return;
+  autoCheckLastAt = now;
+  authFlowBusy = true;
+  try {
+    const refreshed = await auth.reloadCurrentUser();
+    if (refreshed) currentUser = refreshed;
+    if (currentUser?.emailVerified === true) {
+      await enterVerifiedWorkspace("verification");
+    }
+  } catch {
+    // Ignore transient focus check failures; user can still click manual confirmation button.
+  } finally {
+    authFlowBusy = false;
+  }
+}
+
+window.addEventListener("focus", () => {
+  tryAutoCompleteOnReturn();
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") {
+    tryAutoCompleteOnReturn();
+  }
+});
 
 slug.addEventListener("input", () => {
   slugEdited = true;
@@ -308,7 +388,7 @@ completeButton?.addEventListener("click", async () => {
 
     const existing = await workspace.getSession();
     if (existing.tenants.length) {
-      clearPendingTenant();
+      await clearAllPendingCompanyState();
       clearRegisterQueryParam();
       completeButton.hidden = true;
       await window.BookingApp?.connectFirebaseWorkspace(workspace, existing);
@@ -323,7 +403,7 @@ completeButton?.addEventListener("click", async () => {
     const result = await onboarding.completeAfterVerification(effectiveDetails);
     if (result.status === "complete") {
       currentUser = auth.getCurrentUser();
-      clearPendingTenant();
+      await clearAllPendingCompanyState();
       clearRegisterQueryParam();
       completeButton.hidden = true;
       const session = await workspace.getSession();
@@ -363,16 +443,16 @@ login.addEventListener("submit", async (event) => {
     await auth.signIn({ email: data.email.trim(), password: data.password });
     currentUser = await auth.reloadCurrentUser();
     if (!currentUser?.emailVerified) {
-      await auth.sendEmailVerification();
+      await auth.sendEmailVerification(verificationContinueSettings());
       if (completeButton) completeButton.hidden = false;
       prefillCompanyFields(loadPendingTenant(currentUser?.email));
-      setNotice(`A conta existe, mas o e-mail ainda não foi confirmado. ${verificationInstructions()} Depois clique em “Já confirmei o meu e-mail” ou volte a entrar.`);
+      setNotice(`A conta existe, mas o e-mail ainda não foi confirmado. ${verificationInstructions()} Assim que confirmar e voltar para esta aba, o painel abrirá automaticamente.`);
       notify("Confirmação de e-mail necessária.");
       return;
     }
     await enterVerifiedWorkspace("login");
   } catch (error) {
-    setNotice(error.message || "Não foi possível entrar.");
+    setNotice(friendlyAuthError(error, "Não foi possível entrar."));
   } finally {
     if (loginSubmit) loginSubmit.disabled = false;
     authFlowBusy = false;
@@ -396,7 +476,7 @@ register.addEventListener("submit", async (event) => {
         timezone: details.timezone,
         currency: details.currency
       });
-      clearPendingTenant();
+      await clearAllPendingCompanyState();
       clearRegisterQueryParam();
       const session = await workspace.getSession();
       await window.BookingApp?.connectFirebaseWorkspace(workspace, session);
@@ -414,11 +494,15 @@ register.addEventListener("submit", async (event) => {
       displayName: data.displayName.trim()
     });
     if (result.status === "verification-required") {
+      try {
+        await auth.savePendingCompany?.(details);
+      } catch {}
+      currentUser = auth.getCurrentUser();
       completeButton.hidden = false;
-      setNotice(`Conta criada no ${firebaseEnvironmentLabel()}. ${verificationInstructions()} Depois clique em “Já confirmei o meu e-mail” ou atualize a página para concluir automaticamente.`);
+      setNotice(`Conta criada no ${firebaseEnvironmentLabel()}. ${verificationInstructions()} Assim que confirmar e voltar para esta aba (ou entrar em outro dispositivo), a empresa será criada automaticamente.`);
       notify("Conta criada. Confirme o e-mail para continuar.");
     } else {
-      clearPendingTenant();
+      await clearAllPendingCompanyState();
       clearRegisterQueryParam();
       const session = await workspace.getSession();
       await window.BookingApp?.connectFirebaseWorkspace(workspace, session);
@@ -426,7 +510,14 @@ register.addEventListener("submit", async (event) => {
       notify("Conta e empresa criadas com sucesso.");
     }
   } catch (error) {
-    setNotice(error.message || "Não foi possível concluir o cadastro.");
+    const code = String(error?.code || "");
+    const message = String(error?.message || "");
+    if (code === "auth/email-already-in-use" || /email-already-in-use/i.test(message)) {
+      const attemptedEmail = String(values(register).email || "").trim();
+      if (loginEmailInput && attemptedEmail) loginEmailInput.value = attemptedEmail;
+      selectTab("login");
+    }
+    setNotice(friendlyAuthError(error, "Não foi possível concluir o cadastro."));
   } finally {
     registerSubmit.disabled = false;
     authFlowBusy = false;
@@ -470,10 +561,10 @@ async function initialize() {
         } else {
           prefillCompanyFields(loadPendingTenant(currentUser.email));
           if (completeButton) completeButton.hidden = false;
-          setNotice(`Sessão recuperada, mas o e-mail ainda precisa de confirmação. ${verificationInstructions()} Depois clique em “Já confirmei o meu e-mail”.`);
+          setNotice(`Sessão recuperada, mas o e-mail ainda precisa de confirmação. ${verificationInstructions()} Assim que confirmar e voltar para esta aba, o painel abrirá automaticamente.`);
         }
       } catch (error) {
-        setNotice(error.message || "Não foi possível recuperar os espaços desta conta.");
+        setNotice(friendlyAuthError(error, "Não foi possível recuperar os espaços desta conta."));
       }
     });
   } catch (error) {
