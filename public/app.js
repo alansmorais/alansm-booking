@@ -77,7 +77,9 @@ workspaceSelect.addEventListener("change",async()=>{
     workspaceRole:workspaceRole.textContent,
     authenticated:true
    });
-   firebaseCatalog=null;render();return;
+   firebaseCatalog=null;
+   if(tenant.accessAllowed===false)state.view="billing";
+   render();return;
   }
   const tenant=await workspaceAdapter.selectTenant(workspaceSelect.value);
   activeWorkspaceName=tenant.name;workspaceName.textContent=tenant.name;
@@ -85,9 +87,102 @@ workspaceSelect.addEventListener("change",async()=>{
   render();toast("Espaço de trabalho alterado.");
  }catch(error){toast(error.message);workspaceSelect.value=workspaceAdapter.getSession().selectedTenantId||"";}
 });
-const titles={team:"Equipe e acessos",overview:"Visão geral",calendar:"Agenda semanal",appointments:"Agendamentos",professionals:"Profissionais",services:"Serviços",clients:"Clientes","public-page":"Página de reservas",settings:"Configurações"};
+const titles={team:"Equipe e acessos",overview:"Visão geral",calendar:"Agenda semanal",appointments:"Agendamentos",professionals:"Profissionais",services:"Serviços",clients:"Clientes","public-page":"Página de reservas",settings:"Configurações",billing:"Plano e Pix","platform-admin":"Assinaturas (Admin)"};
 const content=document.getElementById("content");
 const escapeHTML=value=>String(value??"").replace(/[&<>\"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+function formatDateBr(iso){
+ if(!iso)return "—";
+ const d=new Date(iso);
+ return Number.isNaN(d.getTime())?"—":d.toLocaleDateString("pt-BR");
+}
+function billingDemo(){
+ return heading("Plano e Pix","Teste grátis por 7 dias e oferta de lançamento de R$ 20,00/mês para os 10 primeiros clientes.")+
+  '<section class="panel settings-card"><div class="panel-heading"><div><h2>Oferta de Lançamento · R$ 20,00/mês</h2><p>Crie a sua conta real para começar o teste gratuito de 7 dias e gerar o QR Code Pix exclusivo da sua empresa.</p></div><span class="status">7 dias grátis</span></div>'+
+  '<div class="setting-row"><div><strong>Chave Pix oficial (CPF)</strong><small>34776327880 · Alan da Silva Morais</small></div><span class="founder-pill">Primeiros 10 clientes · R$ 20/mês</span></div></section>'+
+  '<div class="demo-banner">Você está no modo de demonstração local. Crie sua conta para ativar os 7 dias gratuitos.</div>';
+}
+function renderBillingViewHtml(data){
+ const access=data?.access||{};
+ const offer=data?.offer||{};
+ const pix=data?.pix||{};
+ const tenant=data?.tenant||{};
+ const isLocked=access.allowed===false;
+ const isPending=access.paymentStatus==="pending_review";
+ const qrSvg=window.BookingPixQr&&pix.brCode?window.BookingPixQr.renderPixQrSvg(pix.brCode,204):"";
+ const slotsRemaining=Number.isFinite(offer.founderSlotsRemaining)?offer.founderSlotsRemaining:0;
+ const slotsMax=offer.founderSlotsMax||10;
+ const endIso=access.status==="active"?access.subscriptionEndsAt:access.trialEndsAt;
+ const statusBadge=isLocked?'<span class="status cancelled">Conta bloqueada</span>':access.status==="trialing"?'<span class="status pending">Teste grátis (7 dias)</span>':'<span class="status">Plano ativo</span>';
+ const lockBanner=isLocked?
+  '<div class="billing-locked-banner"><div><strong>Acesso bloqueado · Pagamento Pix pendente</strong><p>'+escapeHTML(access.message||"O período gratuito de 7 dias terminou. Faça o Pix para a chave 34776327880 e avise abaixo para liberarmos o acesso da sua empresa e da sua página pública.")+'</p></div></div>':"";
+ const pendingBanner=isPending?
+  '<div class="billing-pending-banner"><strong>✓ Aviso de pagamento enviado</strong><span>Recebemos seu aviso em '+escapeHTML(formatDateBr(access.paymentReportedAt))+' (TXID: <code>'+escapeHTML(pix.txid||"")+'</code>). Assim que confirmarmos o Pix na chave <b>'+escapeHTML(pix.key||"34776327880")+'</b>, sua conta será liberada por +30 dias.</span></div>':"";
+ const mailSubject=encodeURIComponent("Comprovante Pix AlanSM Booking - "+(tenant.name||tenant.slug||""));
+ const mailBody=encodeURIComponent("Olá Alan,\n\nRealizei o Pix de R$ 20,00 para liberar a empresa "+(tenant.name||"")+" ("+(tenant.slug||"")+").\nTXID: "+(pix.txid||"")+"\n\nSegue o comprovante em anexo.");
+ return heading(isLocked?"Libere sua conta via Pix":"Plano e assinatura via Pix",isLocked?"Seu período de teste ou assinatura expirou. Regularize via Pix para voltar a receber agendamentos.":"Acompanhe seu período de teste de 7 dias e garanta a oferta de lançamento.")+
+  lockBanner+pendingBanner+
+  '<div class="billing-grid">'+
+   '<section class="panel settings-card pix-card">'+
+    '<div class="panel-heading"><div><h2>'+(offer.eligible?'Oferta de Lançamento · R$ 20,00/mês':'Plano Mensal AlanSM Booking')+'</h2><p>30 dias de acesso completo ao painel e à página pública de reservas.</p></div>'+statusBadge+'</div>'+
+    '<div class="billing-meta-grid">'+
+     '<div><small>Estado atual</small><strong>'+(isLocked?"Bloqueado":access.status==="trialing"?"Teste gratuito":access.status==="active"?"Ativo":"Ativo")+'</strong></div>'+
+     '<div><small>'+(access.status==="active"?"Válido até":"Teste válido até")+'</small><strong>'+escapeHTML(formatDateBr(endIso))+(Number.isFinite(access.daysRemaining)&&access.allowed?" ("+access.daysRemaining+" dia"+(access.daysRemaining===1?"":"s")+")":"")+'</strong></div>'+
+     '<div><small>Vagas oferta R$ 20</small><strong>'+escapeHTML(slotsRemaining+" de "+slotsMax+" livres")+'</strong></div>'+
+    '</div>'+
+    '<div class="pix-payment-box">'+
+     '<div class="pix-qr-col">'+(qrSvg?'<div class="pix-qr-box" aria-label="QR Code Pix">'+qrSvg+'</div>':'')+'<small>Escaneie no app do seu banco</small></div>'+
+     '<div class="pix-details-col">'+
+      '<div class="founder-pill">Valor promocional: '+escapeHTML(pix.amountFormatted||"R$ 20,00")+' / 30 dias</div>'+
+      '<div class="pix-key-row"><div><small>Chave Pix ('+escapeHTML(pix.keyType||"CPF")+')</small><strong>'+escapeHTML(pix.key||"34776327880")+'</strong></div><button type="button" class="secondary-btn" data-action="copy-pix-key" data-value="'+escapeHTML(pix.key||"34776327880")+'">Copiar chave</button></div>'+
+      '<div class="pix-recipient-meta"><span><b>Favorecido:</b> '+escapeHTML(pix.recipientName||"Alan da Silva Morais")+'</span><span><b>Identificador (TXID):</b> <code>'+escapeHTML(pix.txid||"")+'</code></span></div>'+
+      '<div class="pix-code-wrap"><label>Pix Copia e Cola</label><textarea class="pix-code-box" readonly rows="3">'+escapeHTML(pix.brCode||"")+'</textarea><button type="button" class="primary-btn" data-action="copy-pix-brcode" data-value="'+escapeHTML(pix.brCode||"")+'">Copiar código Pix Copia e Cola</button></div>'+
+     '</div>'+
+    '</div>'+
+   '</section>'+
+   '<section class="panel settings-card">'+
+    '<div class="panel-heading"><div><h2>Já fiz o Pix</h2><p>Avise abaixo logo após transferir para a chave '+escapeHTML(pix.key||"34776327880")+' para agilizar a liberação manual.</p></div></div>'+
+    '<form id="pixReportForm" class="form-grid">'+
+     '<div class="form-field"><label>Nome do titular que fez o Pix</label><input name="payerName" required minlength="2" maxlength="100" placeholder="Nome completo como aparece no banco" value="'+escapeHTML(firebaseWorkspaceSession?.user?.displayName||"")+'"></div>'+
+     '<div class="form-field"><label>Observação ou horário do Pix (opcional)</label><textarea name="note" rows="3" maxlength="300" placeholder="Ex.: Pix enviado hoje às 14h30 pelo Nubank"></textarea></div>'+
+     '<div class="billing-form-actions"><button type="submit" class="primary-btn">Avisar que já fiz o Pix</button><a class="secondary-btn" style="text-decoration:none;" href="mailto:alanpkmorais@gmail.com?subject='+mailSubject+'&body='+mailBody+'">Enviar comprovante por e-mail</a></div>'+
+    '</form>'+
+    '<p class="billing-footnote">A liberação ocorre após a confirmação do recebimento na chave Pix CPF <b>'+escapeHTML(pix.key||"34776327880")+'</b>. Nenhum dado da sua empresa ou agenda é perdido durante o bloqueio.</p>'+
+   '</section>'+
+  '</div>';
+}
+function renderPlatformAdminHtml(data){
+ const s=data?.summary||{};
+ const list=Array.isArray(data?.tenants)?data.tenants:[];
+ const rows=list.map(t=>{
+  const statusChip=!t.accessAllowed?'<span class="status cancelled">Bloqueado</span>':t.subscriptionStatus==="trialing"?'<span class="status pending">Teste ('+(t.daysRemaining??0)+'d)</span>':'<span class="status">Ativo ('+(t.daysRemaining??"—")+'d)</span>';
+  const validUntil=t.subscriptionStatus==="active"?formatDateBr(t.subscriptionEndsAt):formatDateBr(t.trialEndsAt);
+  const pixInfo=t.paymentStatus==="pending_review"
+   ?'<div class="pix-review-badge"><strong>Pix avisado!</strong><small>'+escapeHTML(t.paymentPayerName||t.paymentReportedByEmail||"Cliente")+' · '+escapeHTML(formatDateBr(t.paymentReportedAt))+'</small>'+(t.paymentNote?'<small>'+escapeHTML(t.paymentNote)+'</small>':"")+'</div>'
+   :(t.paymentStatus==="approved"?'<small style="color:#159b72;">Aprovado em '+escapeHTML(formatDateBr(t.lastPaymentApprovedAt))+'</small>':'<small style="color:#8a94a5;">Sem aviso</small>');
+  const canUseFounder=(s.founderSlotsRemaining>0)||(t.planId==="founder-20"&&t.subscriptionStatus==="active");
+  const activatePlan=canUseFounder?"founder-20":"standard";
+  const activateLabel=canUseFounder?"Liberar +30d (R$ 20)":"Liberar +30d (Padrão)";
+  return [
+   '<strong>'+escapeHTML(t.name)+'</strong><br><small style="color:#7d8798;">?s='+escapeHTML(t.slug)+' · '+escapeHTML(t.planId)+'</small>',
+   statusChip,
+   escapeHTML(validUntil),
+   pixInfo,
+   '<div class="admin-actions-cell">'+
+    '<button type="button" class="primary-btn" style="padding:5px 9px;font-size:10px;" data-action="admin-sub" data-tenant-id="'+escapeHTML(t.tenantId)+'" data-sub-action="activate" data-days="30" data-plan="'+activatePlan+'">'+activateLabel+'</button>'+
+    '<button type="button" class="secondary-btn" style="padding:5px 8px;font-size:10px;" data-action="admin-sub" data-tenant-id="'+escapeHTML(t.tenantId)+'" data-sub-action="extend_trial" data-days="7">+7d teste</button>'+
+    '<button type="button" class="secondary-btn" style="padding:5px 8px;font-size:10px;color:#bd4545;border-color:#f1caca;" data-action="admin-sub" data-tenant-id="'+escapeHTML(t.tenantId)+'" data-sub-action="expire">Bloquear</button>'+
+   '</div>'
+  ];
+ });
+ return heading("Assinaturas e liberações Pix","Painel exclusivo do administrador da plataforma · Chave Pix 34776327880.")+
+  '<div class="stats-grid">'+
+   '<div class="stat-card"><div class="stat-top">Vagas Oferta R$ 20</div><div class="stat-value">'+escapeHTML((s.founderSlotsUsed||0)+" / "+(s.founderSlotsMax||10))+'</div><div class="stat-foot">'+escapeHTML((s.founderSlotsRemaining??10)+" vagas disponíveis")+'</div></div>'+
+   '<div class="stat-card"><div class="stat-top">Pix aguardando revisão</div><div class="stat-value">'+escapeHTML(s.pendingPixReview||0)+'</div><div class="stat-foot">Prioridade de liberação</div></div>'+
+   '<div class="stat-card"><div class="stat-top">Contas bloqueadas</div><div class="stat-value">'+escapeHTML(s.expiredCount||0)+'</div><div class="stat-foot">Aguardando renovação Pix</div></div>'+
+   '<div class="stat-card"><div class="stat-top">Total de empresas</div><div class="stat-value">'+escapeHTML(s.totalTenants||0)+'</div><div class="stat-foot">'+escapeHTML((s.trialingCount||0)+" em teste · "+(s.activePaidCount||0)+" pagas")+'</div></div>'+
+  '</div>'+
+  table(["EMPRESA","ESTADO","VALIDADE","AVISO PIX","AÇÕES"],rows);
+}
 function heading(title,sub,action=""){return `<div class="page-heading"><div><div class="eyebrow">${escapeHTML(activeWorkspaceName)}</div><h1>${title}</h1><p>${sub}</p></div>${action}</div>`;}
 function table(headers,rows){return `<div class="panel table-wrap"><table class="data-table"><thead><tr>${headers.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.length?rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join(""):`<tr><td colspan="${headers.length}" class="empty-state">Nenhum registo encontrado.</td></tr>`}</tbody></table></div>`;}
 function overview(){return heading("Olá, Administrador 👋","Aqui está o resumo da sua operação.",'<button class="primary-btn" data-action="new-appointment">＋ Novo agendamento</button>')+`
@@ -149,9 +244,45 @@ function updateAppointmentsBadge(count){
 }
 function renderFirebaseView(){
  const version=++firebaseLoadVersion,tenantId=firebaseWorkspaceAdapter?.getSelectedTenantId();
+ const activeTenant=(firebaseWorkspaceSession?.tenants||[]).find(t=>t.tenantId===tenantId)||null;
+ if(state.view==="platform-admin"){
+  document.getElementById("breadcrumbTitle").textContent=titles["platform-admin"];
+  document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view==="platform-admin"));
+  content.innerHTML=heading("A carregar assinaturas...","A consultar todas as empresas da plataforma.")+'<div class="panel settings-card">A carregar painel administrativo...</div>';
+  (async()=>{
+   try{
+    const adminData=await firebaseWorkspaceAdapter.adminListTenants();
+    if(version!==firebaseLoadVersion)return;
+    content.innerHTML=renderPlatformAdminHtml(adminData);
+   }catch(error){
+    if(version!==firebaseLoadVersion)return;
+    content.innerHTML=heading("Acesso restrito","Não foi possível carregar o painel de assinaturas.")+'<div class="panel settings-card">'+escapeHTML(error.message||"Acesso negado.")+'</div>';
+   }
+  })();
+  return;
+ }
+ if(activeTenant&&activeTenant.accessAllowed===false&&state.view!=="billing"){
+  state.view="billing";
+ }
  document.getElementById("breadcrumbTitle").textContent=titles[state.view]||"Visão geral";
  document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===state.view));
  if(!tenantId){content.innerHTML=heading("Selecione uma empresa","Escolha um espaço de trabalho para carregar os dados.")+'<div class="panel settings-card">Esta conta tem mais de uma empresa. Selecione uma no menu lateral.</div>';return;}
+ if(state.view==="billing"){
+  content.innerHTML=heading("A carregar plano e Pix...","A gerar dados de pagamento e estado da assinatura.")+'<div class="panel settings-card">A consultar informações de assinatura...</div>';
+  (async()=>{
+   try{
+    const billingData=await firebaseWorkspaceAdapter.getBillingStatus({tenantId});
+    if(version!==firebaseLoadVersion)return;
+    content.innerHTML=renderBillingViewHtml(billingData);
+   }catch(error){
+    if(version!==firebaseLoadVersion)return;
+    const isPerm=error?.code==="permission-denied"||error?.status===403;
+    content.innerHTML=heading("Plano e Pix",isPerm?"Acesso restrito ao proprietário ou administrador.":"Não foi possível carregar os dados da assinatura.")+
+     '<div class="panel settings-card">'+(isPerm?"Peça ao proprietário ou administrador da empresa para concluir a renovação via Pix (chave 34776327880).":escapeHTML(error.message||"Erro ao consultar assinatura."))+'</div>';
+   }
+  })();
+  return;
+ }
  content.innerHTML=heading("A carregar dados...","A consultar o espaço de trabalho selecionado.")+'<div class="panel settings-card">A carregar informações do Firebase...</div>';
  (async()=>{
   try{
@@ -205,7 +336,15 @@ function renderFirebaseView(){
    const demoNotice='<div class="demo-banner">Dados carregados do '+firebaseModeLabel+'. Nenhum dado fictício será exibido aqui. '+firebaseModeDescription+'</div>';
    let body="";
    if(state.view==="overview"){
+    let trialBanner="";
+    if(activeTenant&&activeTenant.subscriptionStatus==="trialing"){
+     const daysLeft=Number.isFinite(activeTenant.daysRemaining)?activeTenant.daysRemaining:7;
+     trialBanner='<div class="trial-banner"><div><strong>Teste gratuito ativo · '+daysLeft+' dia'+(daysLeft===1?'':'s')+' restante'+(daysLeft===1?'':'s')+'</strong><small>Garanta a oferta de lançamento (10 primeiros clientes) por R$ 20,00/mês via Pix antes do término.</small></div><button type="button" class="primary-btn" data-view="billing">Ver oferta R$ 20/mês e Pix →</button></div>';
+    }else if(activeTenant&&activeTenant.subscriptionStatus==="active"&&Number.isFinite(activeTenant.daysRemaining)&&activeTenant.daysRemaining<=5){
+     trialBanner='<div class="trial-banner"><div><strong>Renovação próxima · '+activeTenant.daysRemaining+' dia'+(activeTenant.daysRemaining===1?'':'s')+' restante'+(activeTenant.daysRemaining===1?'':'s')+'</strong><small>Renove via Pix para manter o painel e sua página pública sempre ativos.</small></div><button type="button" class="secondary-btn" data-view="billing">Renovar via Pix →</button></div>';
+    }
     body=heading("Visão geral","Resumo dos dados reais desta empresa.",'<button class="primary-btn" data-action="new-firebase-appointment">＋ Novo agendamento</button>')+
+     trialBanner+
      '<div class="stats-grid"><div class="stat-card"><div class="stat-top">Agendamentos no período</div><div class="stat-value">'+items.length+'</div><div class="stat-foot">Consulta limitada a 31 dias</div></div><div class="stat-card"><div class="stat-top">Profissionais ativos</div><div class="stat-value">'+pros.length+'</div><div class="stat-foot">Catálogo da empresa</div></div><div class="stat-card"><div class="stat-top">Serviços ativos</div><div class="stat-value">'+services.length+'</div><div class="stat-foot">Catálogo da empresa</div></div></div>'+
      '<div class="panel settings-card"><h2>Agendamentos recentes</h2>'+tableHtml(["DATA / HORÁRIO","CLIENTE","SERVIÇO","PROFISSIONAL","ESTADO","AÇÕES"],rowItems.slice(0,8))+'</div>';
    }else if(state.view==="calendar"){
@@ -366,6 +505,12 @@ function renderFirebaseView(){
    content.innerHTML=body+demoNotice;
   }catch(error){
    if(version!==firebaseLoadVersion)return;
+   if(error?.status===402||["trial-expired","subscription-expired","suspended"].includes(error?.code)){
+    if(activeTenant)activeTenant.accessAllowed=false;
+    state.view="billing";
+    renderFirebaseView();
+    return;
+   }
    content.innerHTML=heading("Não foi possível carregar os dados","O backend recusou ou não conseguiu concluir a consulta.")+
     '<div class="panel settings-card">'+escapeHTML(error.message||"Erro de comunicação.")+'</div>';
   }
@@ -373,17 +518,20 @@ function renderFirebaseView(){
 }
 function render(){
  if(firebaseMode){renderFirebaseView();return;}
- document.getElementById("breadcrumbTitle").textContent=titles[state.view];
- const views={overview,calendar,appointments,professionals,services,clients,team:()=>window.BookingTeam.render(),"public-page":publicPage,settings};
- content.innerHTML=views[state.view]();
+ const views={overview,calendar,appointments,professionals,services,clients,team:()=>window.BookingTeam.render(),"public-page":publicPage,settings,billing:billingDemo};
+ const viewKey=views[state.view]?state.view:"overview";
+ state.view=viewKey;
+ document.getElementById("breadcrumbTitle").textContent=titles[viewKey]||"Visão geral";
+ content.innerHTML=views[viewKey]();
  updateAppointmentsBadge(state.appointments.length);
- document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===state.view));
- if(state.view==="team"&&typeof window.BookingTeam.mount==="function")window.BookingTeam.mount();
+ document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===viewKey));
+ if(viewKey==="team"&&typeof window.BookingTeam.mount==="function")window.BookingTeam.mount();
 }
 window.BookingApp=Object.freeze({
  async connectFirebaseWorkspace(adapter,session){
   firebaseWorkspaceAdapter=adapter;firebaseWorkspaceSession=session;firebaseMode=true;
   const gate=document.getElementById("authGate");if(gate)gate.hidden=true;
+  const adminNav=document.getElementById("platformAdminNav");if(adminNav)adminNav.hidden=!session?.isPlatformAdmin;
   workspaceSelect.innerHTML="";
   const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Selecione uma empresa";placeholder.disabled=true;placeholder.selected=true;workspaceSelect.appendChild(placeholder);
   (session.tenants||[]).forEach(tenant=>{
@@ -409,10 +557,11 @@ window.BookingApp=Object.freeze({
   // still connect the Firebase workspace, but must never render the admin dashboard
   // into the same #content element and overwrite the public landing page.
   if(publicSlugParam)return;
-  state.view="overview";state.query="";render();
+  state.view=(tenant&&tenant.accessAllowed===false)?"billing":"overview";state.query="";render();
  },
  disconnectFirebaseWorkspace(){
   firebaseMode=false;firebaseWorkspaceAdapter=null;firebaseWorkspaceSession=null;firebaseCatalog=null;
+  const adminNav=document.getElementById("platformAdminNav");if(adminNav)adminNav.hidden=true;
   workspaceSelect.innerHTML="";
   activeWorkspaceName="Barbearia Modelo";
   workspaceName.textContent="Barbearia Modelo";
@@ -595,6 +744,53 @@ document.addEventListener("click",async e=>{
   }
   return;
  }
+ if(button.dataset.action==="copy-pix-key"||button.dataset.action==="copy-pix-brcode"){
+  const val=button.dataset.value||"";
+  if(val){
+   navigator.clipboard?.writeText(val).catch(()=>{});
+   toast(button.dataset.action==="copy-pix-key"?"Chave Pix 34776327880 copiada!":"Código Pix Copia e Cola copiado!");
+  }
+  return;
+ }
+ if(button.dataset.action==="admin-sub"){
+  const targetTenantId=button.dataset.tenantId||"";
+  const subAction=button.dataset.subAction||"";
+  const days=Number(button.dataset.days||30);
+  const planId=button.dataset.plan||"founder-20";
+  if(!targetTenantId||!subAction)return;
+  if(subAction==="expire"&&!window.confirm("Bloquear o acesso desta empresa imediatamente?"))return;
+  button.disabled=true;
+  try{
+   await firebaseWorkspaceAdapter.adminUpdateSubscription({tenantId:targetTenantId,action:subAction,days,planId});
+   firebaseWorkspaceSession=await firebaseWorkspaceAdapter.getSession();
+   toast(subAction==="activate"?"Conta liberada por +"+days+" dias!":subAction==="extend_trial"?"Teste estendido por +"+days+" dias!":"Acesso bloqueado.");
+   render();
+  }catch(err){
+   toast(err.message||"Não foi possível atualizar a assinatura.");
+   button.disabled=false;
+  }
+  return;
+ }
+});
+document.addEventListener("submit",async e=>{
+ const form=e.target;
+ if(!firebaseMode||form.id!=="pixReportForm")return;
+ e.preventDefault();
+ const btn=form.querySelector('button[type="submit"]');
+ if(btn)btn.disabled=true;
+ try{
+  const values=new FormData(form);
+  const res=await firebaseWorkspaceAdapter.reportPixPayment({
+   payerName:String(values.get("payerName")||"").trim(),
+   note:String(values.get("note")||"").trim()
+  });
+  firebaseWorkspaceSession=await firebaseWorkspaceAdapter.getSession();
+  toast(res.message||"Aviso de Pix enviado com sucesso!");
+  render();
+ }catch(err){
+  toast(err.message||"Não foi possível enviar o aviso de Pix.");
+  if(btn)btn.disabled=false;
+ }
 });
 document.addEventListener("submit",async e=>{
  const form=e.target;if(!firebaseMode||form.id!=="firebaseClientForm")return;
@@ -729,6 +925,11 @@ async function initPublicCustomerBooking(slug){
   const accent=/^#[0-9a-fA-F]{6}$/.test(branding.accentColor||"")?branding.accentColor:"#159b72";
   const layout=["classic","editorial","minimal"].includes(branding.layout)?branding.layout:"classic";
   const publicName=branding.name||tenant.name;
+  document.title=publicName+" — Agendamento Online | AlanSM Booking";
+  const metaDesc=document.querySelector('meta[name="description"]');
+  if(metaDesc){
+   metaDesc.setAttribute("content",branding.description||("Agende seu horário online em "+publicName+" com confirmação imediata pelo AlanSM Booking."));
+  }
   const logo=typeof branding.logoDataUrl==="string"&&/^data:image\/(png|jpeg|webp);base64,/.test(branding.logoDataUrl)?branding.logoDataUrl:"";
   content.innerHTML=`<main class="public-site layout-${layout}" style="--site-primary:${primary};--site-accent:${accent};"><div class="site-wrap">
    <nav class="site-nav"><div class="site-brand">${logo?'<img class="site-logo" src="'+escapeHTML(logo)+'" alt="Logo '+escapeHTML(publicName)+'">':'<span class="site-mark">'+escapeHTML(publicName.charAt(0).toUpperCase())+'</span>'}<span>${escapeHTML(publicName)}</span></div><span class="site-kicker">Agendamento online</span></nav>

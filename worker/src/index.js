@@ -5,6 +5,7 @@ import { saveScheduleSettings, saveScheduleException, saveScheduleBlock, getSche
 import { getTenantCatalog, getAgendaAppointments, getTenantClients, saveTenantClient } from "./tenant-data.js";
 import { createMemberInvitation, acceptMemberInvitation, updateMemberAccess, getTenantMembers, saveCatalogItem, updateAppointmentStatus } from "./team-catalog.js";
 import { getPublicBookingPage, getPublicAvailability, createPublicAppointment } from "./public-booking.js";
+import { evaluateTenantAccess, getBillingStatus, reportPixPayment, adminListTenants, adminUpdateSubscription } from "./billing.js";
 const PROJECT_ID = "gen-lang-client-0623364466";
 const FIREBASE_ISSUER = `https://securetoken.google.com/${PROJECT_ID}`;
 const FIREBASE_JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
@@ -207,28 +208,41 @@ export default {
         let result;
         if (request.method !== "POST") return json({ error: { code: "method-not-allowed", message: "Método não permitido." } }, 405, cors);
         const body = await request.json().catch(() => ({}));
-        if (!["/api/createTenant", "/api/getSession"].includes(url.pathname) && typeof body.tenantId === "string" && body.tenantId.trim() && !body.tenantId.includes("/")) {
-          const tenantDoc = await firestoreRequest(env, "tenants/" + encodeURIComponent(body.tenantId.trim()));
-          const subscriptionStatus = tenantDoc.fields?.subscriptionStatus?.stringValue || "";
-          const trialEndsAt = tenantDoc.fields?.trialEndsAt?.stringValue || "";
-          const trialExpired = subscriptionStatus === "trialing" && trialEndsAt && Date.parse(trialEndsAt) <= Date.now();
-          if (trialExpired || subscriptionStatus === "expired") {
-            return json({ error: {
-              code: "trial-expired",
-              message: "O teste gratuito de 7 dias terminou. Entre em contacto com a AlanSM Solutions para continuar a utilizar o sistema."
-            } }, 402, cors);
+        const subscriptionBypassRoutes = new Set([
+          "/api/createTenant",
+          "/api/getSession",
+          "/api/getBillingStatus",
+          "/api/reportPixPayment",
+          "/api/adminListTenants",
+          "/api/adminUpdateSubscription"
+        ]);
+        if (!subscriptionBypassRoutes.has(url.pathname) && typeof body.tenantId === "string" && body.tenantId.trim() && !body.tenantId.includes("/")) {
+          const tenantDoc = await firestoreRequest(env, "tenants/" + encodeURIComponent(body.tenantId.trim())).catch((err) => err.status === 404 ? null : Promise.reject(err));
+          if (tenantDoc?.fields) {
+            const access = evaluateTenantAccess({
+              subscriptionStatus: tenantDoc.fields?.subscriptionStatus?.stringValue || "",
+              planId: tenantDoc.fields?.planId?.stringValue || "",
+              trialEndsAt: tenantDoc.fields?.trialEndsAt?.stringValue || "",
+              subscriptionEndsAt: tenantDoc.fields?.subscriptionEndsAt?.stringValue || "",
+              paymentStatus: tenantDoc.fields?.paymentStatus?.stringValue || ""
+            });
+            if (!access.allowed) {
+              return json({ error: {
+                code: access.reason || "trial-expired",
+                message: access.message
+              } }, 402, cors);
+            }
           }
         }
-        if (url.pathname === "/api/createTenant") result = await createTenant(authClaims, body, {
-          ...env,
-          getGoogleAccessToken: () => getGoogleAccessToken(env)
-        });
-        else if (url.pathname === "/api/updateTenantSlug") result = await updateTenantSlug(authClaims, body, { ...env, getGoogleAccessToken: () => getGoogleAccessToken(env) });
-        else if (url.pathname === "/api/updateTenantBranding") result = await updateTenantBranding(authClaims, body, { ...env, getGoogleAccessToken: () => getGoogleAccessToken(env) });
-        else if (url.pathname === "/api/getSession") result = await getSession(authClaims, {
-          ...env,
-          getGoogleAccessToken: () => getGoogleAccessToken(env)
-        });
+        const apiEnv = { ...env, getGoogleAccessToken: () => getGoogleAccessToken(env) };
+        if (url.pathname === "/api/createTenant") result = await createTenant(authClaims, body, apiEnv);
+        else if (url.pathname === "/api/updateTenantSlug") result = await updateTenantSlug(authClaims, body, apiEnv);
+        else if (url.pathname === "/api/updateTenantBranding") result = await updateTenantBranding(authClaims, body, apiEnv);
+        else if (url.pathname === "/api/getSession") result = await getSession(authClaims, apiEnv);
+        else if (url.pathname === "/api/getBillingStatus") result = await getBillingStatus(authClaims, body, apiEnv);
+        else if (url.pathname === "/api/reportPixPayment") result = await reportPixPayment(authClaims, body, apiEnv);
+        else if (url.pathname === "/api/adminListTenants") result = await adminListTenants(authClaims, apiEnv);
+        else if (url.pathname === "/api/adminUpdateSubscription") result = await adminUpdateSubscription(authClaims, body, apiEnv);
         else if (url.pathname === "/api/createAppointment") result = await createAppointment(authClaims, body, {
           ...env,
           getGoogleAccessToken: () => getGoogleAccessToken(env)

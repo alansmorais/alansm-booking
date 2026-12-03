@@ -216,3 +216,38 @@ body.public-booking-mode .content{width:100%;max-width:none;min-height:100vh;mar
 .utility-danger:hover{background:#ffe6e6;border-color:#e5a5a5;color:#991b1b}
 .utility-secondary:disabled,.utility-danger:disabled{opacity:.6;cursor:wait}
 @media(max-width:520px){.utility-dialog{padding:18px}.utility-guide-list article{grid-template-columns:26px 1fr}.utility-account-links{grid-template-columns:1fr}}
+
+/* Pix Billing, Trial Banner & Platform Admin */
+#platformAdminNav[hidden]{display:none}
+.trial-banner{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:16px;padding:13px 16px;border-radius:12px;border:1px solid #d5e0ff;background:linear-gradient(90deg,#f5f8ff,#eef3ff);font-size:12px;color:#1f2e4d}
+.trial-banner strong{color:#172033}
+.trial-banner small{display:block;color:#5b6b86;font-size:11px;margin-top:2px}
+.billing-locked-banner{margin-bottom:16px;padding:15px 18px;border-radius:12px;border:1px solid #f4c7c7;background:#fff4f4;color:#8f2424}
+.billing-locked-banner strong{display:block;font:800 14px Manrope;margin-bottom:4px}
+.billing-locked-banner p{margin:0;font-size:12px;line-height:1.5}
+.billing-pending-banner{margin-bottom:16px;padding:14px 16px;border-radius:12px;border:1px solid #b7e4d3;background:#edf9f4;color:#116449;font-size:12px;line-height:1.5}
+.billing-pending-banner strong{display:block;margin-bottom:4px}
+.billing-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:16px;align-items:start}
+.billing-meta-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 18px;padding:12px;border-radius:10px;background:#f8fafe;border:1px solid #e9eef7}
+.billing-meta-grid small{display:block;font-size:10px;color:#7a869a;margin-bottom:4px}
+.billing-meta-grid strong{font-size:12px;color:#172033}
+.pix-payment-box{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:start}
+.pix-qr-col{text-align:center}
+.pix-qr-col small{display:block;margin-top:7px;font-size:10px;color:#7d8798}
+.pix-qr-box{display:inline-flex;padding:10px;background:#fff;border:1px solid #e2e8f4;border-radius:12px;box-shadow:0 8px 24px #1018280d}
+.pix-qr-box svg{display:block;width:204px;height:204px;max-width:100%}
+.pix-details-col{display:grid;gap:12px;min-width:0}
+.founder-pill{display:inline-flex;align-items:center;justify-self:start;padding:5px 11px;border-radius:999px;background:#eaf8f2;color:#117a58;font:700 11px 'DM Sans'}
+.pix-key-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:11px 13px;border:1px solid #e4eaf5;border-radius:10px;background:#fafcff}
+.pix-key-row small{display:block;font-size:10px;color:#7a869a}
+.pix-key-row strong{font:800 15px Manrope;color:#172033;letter-spacing:.3px}
+.pix-recipient-meta{display:grid;gap:4px;font-size:11px;color:#526075}
+.pix-recipient-meta code{background:#f1f4fa;padding:1px 6px;border-radius:5px;font-size:10px;color:#273652}
+.pix-code-wrap{display:grid;gap:7px}
+.pix-code-wrap label{font-size:11px;font-weight:700;color:#344054}
+.pix-code-box{width:100%;resize:none;font:500 10px ui-monospace,SFMono-Regular,Consolas,monospace;padding:9px 10px;border:1px solid #dce3f0;border-radius:8px;background:#f8fafe;color:#253047;word-break:break-all}
+.billing-form-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.billing-footnote{margin:14px 0 0;font-size:11px;line-height:1.55;color:#7d8798}
+.pix-review-badge{display:grid;gap:2px;padding:6px 8px;border-radius:8px;background:#fff8eb;border:1px solid #f7dfb0;color:#8a5600;font-size:10px}
+.admin-actions-cell{display:flex;flex-wrap:wrap;gap:6px}
+@media(max-width:960px){.billing-grid{grid-template-columns:1fr}.pix-payment-box{grid-template-columns:1fr}.billing-meta-grid{grid-template-columns:1fr}}

@@ -4,14 +4,85 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#111827">
-  <meta name="description" content="Simplifique os agendamentos da sua empresa com o AlanSM Booking. Organize serviços, profissionais, clientes e reservas online num só lugar.">
+  <meta name="description" content="AlanSM Booking — sistema de agendamento online para barbearias, salões, clínicas e estúdios. Teste grátis por 7 dias sem comissão e garanta o plano de lançamento por R$ 20/mês via Pix.">
+  <meta name="keywords" content="sistema de agendamento online, agenda online barbearia, agendamento salão de beleza, agendamento clínica, link de agendamento whatsapp, agendamento sem comissão, AlanSM Booking, Bookei">
+  <meta name="author" content="Alan da Silva Morais — AlanSM Solutions">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+  <link rel="canonical" href="https://alansmsolutions.com/bookei/">
+  <link rel="icon" type="image/png" href="https://alansmsolutions.com/images/logo-transparent.png">
   <meta property="og:type" content="website">
+  <meta property="og:url" content="https://alansmsolutions.com/bookei/">
+  <meta property="og:locale" content="pt_BR">
   <meta property="og:site_name" content="AlanSM Booking">
-  <meta property="og:title" content="AlanSM Booking | Agendamento online para empresas">
-  <meta property="og:description" content="Organize a agenda da sua empresa e permita que os clientes reservem online, de forma simples e rápida.">
-  <meta name="twitter:card" content="summary">
-  <title>AlanSM Booking | Agendamento online para empresas</title>
-  <link rel="stylesheet" href="./styles.css?v=20261202-auth-fix-2">
+  <meta property="og:title" content="AlanSM Booking | Sistema de Agendamento Online — 7 Dias Grátis">
+  <meta property="og:description" content="Organize serviços, profissionais, clientes e reservas online em minutos. 0% de comissão, 7 dias grátis e oferta de lançamento de R$ 20/mês para os 10 primeiros clientes.">
+  <meta property="og:image" content="https://alansmsolutions.com/images/alansm-booking-weekly-schedule.png">
+  <meta property="og:image:alt" content="Painel de agendamentos e agenda semanal do AlanSM Booking">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="AlanSM Booking | Sistema de Agendamento Online — 7 Dias Grátis">
+  <meta name="twitter:description" content="Painel administrativo completo e página pública personalizada para agendamentos online sem comissão.">
+  <meta name="twitter:image" content="https://alansmsolutions.com/images/alansm-booking-weekly-schedule.png">
+  <title>AlanSM Booking | Sistema de Agendamento Online para Empresas — 7 Dias Grátis</title>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "AlanSM Booking",
+        "alternateName": "Bookei AlanSM",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Web",
+        "inLanguage": "pt-BR",
+        "url": "https://alansmsolutions.com/bookei/",
+        "image": "https://alansmsolutions.com/images/alansm-booking-weekly-schedule.png",
+        "description": "Sistema de agendamento online para barbearias, salões de beleza, clínicas, estúdios e prestadores de serviços. Gestão de agenda semanal, profissionais, serviços, clientes e página pública personalizada sem comissões.",
+        "offers": {
+          "@type": "Offer",
+          "name": "Plano de Lançamento (10 primeiros clientes)",
+          "price": "20.00",
+          "priceCurrency": "BRL",
+          "description": "7 dias de teste gratuito. Após o teste, R$ 20,00/mês via Pix para os 10 primeiros clientes."
+        },
+        "provider": {
+          "@type": "Organization",
+          "name": "AlanSM Solutions",
+          "url": "https://alansmsolutions.com/"
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "O AlanSM Booking tem teste grátis?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Sim. Toda nova empresa recebe 7 dias gratuitos para testar o painel administrativo, horários, serviços, profissionais e a página pública de agendamentos."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Quanto custa o AlanSM Booking após os 7 dias grátis?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Na oferta de lançamento para os 10 primeiros clientes, a mensalidade é de R$ 20,00 via Pix, sem comissões por agendamento."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Os meus clientes precisam criar conta para agendar?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Não. Você compartilha o link público da sua empresa e seus clientes escolhem serviço, profissional, data e horário em segundos, sem login."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+  <link rel="stylesheet" href="./styles.css?v=20261203-pix-seo">
 </head>
 <body>
   <section class="auth-gate" id="authGate" aria-labelledby="authTitle">
@@ -69,6 +140,8 @@
       <nav class="navigation">
         <button class="nav-item" data-view="public-page"><span>↗</span> Página de reservas</button>
         <button class="nav-item" data-view="settings"><span>⚙</span> Configurações</button>
+        <button class="nav-item" data-view="billing"><span>◈</span> Plano e Pix</button>
+        <button class="nav-item" data-view="platform-admin" id="platformAdminNav" hidden><span>★</span> Assinaturas (Admin)</button>
       </nav>
       <div class="sidebar-bottom">
         <div class="help-card"><span class="help-icon">?</span><strong>Precisa de ajuda?</strong><small>Consulte o guia de utilização.</small><button type="button" id="helpButton" aria-haspopup="dialog">Ver guia <span>→</span></button></div>
@@ -98,6 +171,7 @@
   <script src="./firebase-auth-adapter.js"></script>
   <script src="./firebase-workspace-adapter.js"></script>
   <script src="./firebase-init.js"></script>
+  <script src="./pix-qr.js"></script>
   <script src="./team.js"></script>
   <script src="./app.js"></script>
   <script src="./auth.js"></script>

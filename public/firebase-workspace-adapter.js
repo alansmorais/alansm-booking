@@ -252,6 +252,24 @@
         const id = await requireSelectedTenant(tenantId);
         return invoke("updateTenantBranding", { tenantId: id, branding });
       },
+      async getBillingStatus({ tenantId } = {}) {
+        const id = await requireSelectedTenant(tenantId);
+        return invoke("getBillingStatus", { tenantId: id });
+      },
+      async reportPixPayment({ tenantId, payerName, note = "" } = {}) {
+        const id = await requireSelectedTenant(tenantId);
+        const cleanPayer = String(payerName || "").trim();
+        if (cleanPayer.length < 2) throw new Error("Informe o nome do titular que fez o Pix.");
+        return invoke("reportPixPayment", { tenantId: id, payerName: cleanPayer, note: String(note || "").trim() });
+      },
+      async adminListTenants() {
+        return invoke("adminListTenants", {});
+      },
+      async adminUpdateSubscription({ tenantId, action, days = 30, planId = "founder-20", note = "" } = {}) {
+        const id = String(tenantId || "").trim();
+        if (!id) throw new Error("Empresa inválida.");
+        return invoke("adminUpdateSubscription", { tenantId: id, action, days, planId, note });
+      },
       async getPublicBookingPage({ slug } = {}) {
         if (!slug) throw new Error("Endereço da empresa obrigatório.");
         return invoke("getPublicBookingPage", { slug });
