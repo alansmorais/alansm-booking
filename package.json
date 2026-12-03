@@ -16,9 +16,10 @@
     "test:invitation-page": "node --test tests/invitation-page.test.mjs",
     "test:team": "node --test tests/team.test.mjs",
     "test:dashboard-controls": "node --test tests/dashboard-controls.test.mjs",
+    "test:pix-seo": "node --test tests/pix-qr-seo.test.mjs",
     "test:worker": "node --test worker/tests/*.test.mjs",
     "test:firebase-init": "node --test tests/firebase-init.test.mjs",
-    "preview:check": "npm install && npm --prefix functions install && npm run test:adapter && npm run test:auth-adapter && npm run test:workspace-adapter && npm run test:onboarding && npm run test:invitation && npm run test:invitation-page && npm run test:firebase-adapters && npm run test:team && npm run test:dashboard-controls && npm run test:worker && npm run test:functions:build"
+    "preview:check": "npm install && npm --prefix functions install && npm run test:adapter && npm run test:auth-adapter && npm run test:workspace-adapter && npm run test:onboarding && npm run test:invitation && npm run test:invitation-page && npm run test:firebase-adapters && npm run test:team && npm run test:dashboard-controls && npm run test:pix-seo && npm run test:worker && npm run test:functions:build"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^4.0.1",

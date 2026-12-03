@@ -7,6 +7,7 @@ preview_urls = false
 [vars]
 ALLOWED_ORIGINS = "https://preview.alansm-booking-preview.pages.dev,https://1b9158c1.alansm-booking-preview.pages.dev"
 FIREBASE_WEB_API_KEY = "AIzaSyB9fEcMN6Ve5r8GLqu5yilBYSAB7trmVYM"
+PLATFORM_ADMIN_EMAILS = "alanpkmorais@gmail.com"
 
 [env.production]
 name = "alansm-booking-api-production"
@@ -16,3 +17,4 @@ preview_urls = false
 [env.production.vars]
 ALLOWED_ORIGINS = "https://alansm-booking-preview.pages.dev,https://alansmsolutions.com,https://www.alansmsolutions.com,https://alansm-booking.pages.dev"
 FIREBASE_WEB_API_KEY = "AIzaSyB9fEcMN6Ve5r8GLqu5yilBYSAB7trmVYM"
+PLATFORM_ADMIN_EMAILS = "alanpkmorais@gmail.com"

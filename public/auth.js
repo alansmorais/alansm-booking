@@ -196,7 +196,11 @@ function selectTab(tab) {
   register.querySelectorAll('[name="displayName"],[name="email"],[name="password"]').forEach((field) => {
     field.disabled = hasVerifiedUser;
     field.required = !hasVerifiedUser;
-    field.closest("label").hidden = hasVerifiedUser;
+    const label = field.closest("label");
+    if (label) {
+      label.hidden = hasVerifiedUser;
+      label.style.display = hasVerifiedUser ? "none" : "";
+    }
   });
 }
 

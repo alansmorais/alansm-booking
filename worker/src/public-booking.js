@@ -1,4 +1,5 @@
 import { createFirestoreRest } from "./firestore-rest.js";
+import { evaluateTenantAccess } from "./billing.js";
 const clean=(v,n)=>typeof v==="string"?v.trim().replace(/\s+/g," ").slice(0,n):"";
 const fail=(code,message,status=400)=>Object.assign(new Error(message),{code,status});
 const f=s=>s?.fields||{};
@@ -14,9 +15,8 @@ const eq=(field,value)=>({fieldFilter:{field:{fieldPath:field},op:"EQUAL",value:
 const and=(...filters)=>({compositeFilter:{op:"AND",filters}});
 async function readTx(env,fn){const tx=await createFirestoreRest({getAccessToken:env.getGoogleAccessToken}).begin({readOnly:true});try{const result=await fn(tx);await tx.rollback();return result;}catch(e){await tx.rollback();throw e;}}
 function assertTrialAccess(tenant){
- const status=clean(tenant.subscriptionStatus,40),endsAt=typeof tenant.trialEndsAt==="string"?Date.parse(tenant.trialEndsAt):NaN;
- if(status==="trialing"&&Number.isFinite(endsAt)&&endsAt<=Date.now())throw fail("failed-precondition","O teste gratuito de 7 dias terminou. Entre em contacto com a AlanSM Solutions para continuar a utilizar o sistema.",412);
- if(status==="expired")throw fail("failed-precondition","A subscrição desta empresa está expirada. Entre em contacto com a AlanSM Solutions.",412);
+ const access=evaluateTenantAccess(tenant);
+ if(!access.allowed)throw fail("failed-precondition",access.message||"A subscrição desta empresa está expirada. Entre em contacto com a AlanSM Solutions.",412);
 }
 async function tenantBySlug(tx,slug){const slugDoc=await tx.get("tenantSlugs/"+slug);if(!slugDoc.exists)throw fail("not-found","Empresa não encontrada.",404);const tenantId=clean(f(slugDoc).tenantId,128);if(!validId(tenantId))throw fail("not-found","Empresa não encontrada.",404);const tenant=await tx.get("tenants/"+tenantId);if(!tenant.exists||f(tenant).status!=="active")throw fail("not-found","Empresa não disponível.",404);assertTrialAccess(f(tenant));return{tenantId,tenant:f(tenant)};}
 export async function getPublicBookingPage(input,env){

@@ -323,7 +323,29 @@ export function setupMockBackend() {
     }
 
     if (urlStr.includes("databases/(default)/documents/")) {
-      const docName = urlStr.replace(/^https:\/\/firestore\.googleapis\.com\/v1\/projects\/[^/]+\/databases\/[^/]+\/documents\/?/, "");
+      const rawPath = urlStr.replace(/^https:\/\/firestore\.googleapis\.com\/v1\/projects\/[^/]+\/databases\/[^/]+\/documents\/?/, "");
+      const [docName, queryPart] = rawPath.split("?");
+      const segments = docName.split("/").filter(Boolean);
+      if (segments.length % 2 === 1) {
+        const prefix = segments.join("/") + "/";
+        const docs = [];
+        for (const [key, item] of store.entries()) {
+          if (key.startsWith(prefix) && !key.slice(prefix.length).includes("/")) {
+            docs.push({
+              name: item.name,
+              fields: Object.fromEntries(
+                Object.entries(item.fields).map(([k, v]) => [k, encodeValue(v)])
+              ),
+              createTime: item.createTime,
+              updateTime: item.updateTime
+            });
+          }
+        }
+        return new Response(JSON.stringify({ documents: docs }), {
+          status: 200,
+          headers: { "content-type": "application/json" }
+        });
+      }
       const found = store.get(docName);
       if (!found) {
         return new Response(JSON.stringify({ error: { message: "NOT_FOUND", status: "NOT_FOUND" } }), {

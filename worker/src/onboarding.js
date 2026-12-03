@@ -4,6 +4,7 @@ const DB_ROOT = `https://firestore.googleapis.com/v1/${DOC_ROOT}`;
 const TOKEN_ROOT = "https://identitytoolkit.googleapis.com/v1/accounts:lookup";
 
 import { createFirestoreRest } from "./firestore-rest.js";
+import { evaluateTenantAccess, isPlatformAdmin } from "./billing.js";
 
 const text = (value, max) => typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, max) : "";
 const slugify = (value) => value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
@@ -133,22 +134,34 @@ export async function getSession(claims, env) {
       const doc = await firestore(env, `tenants/${encodeURIComponent(tenantId)}`);
       const t = decodeDoc(doc);
       if (t.status !== "active") return null;
+      const access = evaluateTenantAccess(t);
       const trialEndsAt = typeof t.trialEndsAt === "string" ? t.trialEndsAt : null;
       const trialRemainingMs = trialEndsAt ? Date.parse(trialEndsAt) - Date.now() : null;
       return {
         tenantId, name: text(t.name,80), slug: text(t.slug,40),
         timezone: text(t.timezone,80), currency: text(t.currency,3),
         role: text(member.data.role,20), planId: text(t.planId,40),
-        subscriptionStatus: text(t.subscriptionStatus,40),
+        subscriptionStatus: access.status,
+        accessAllowed: access.allowed,
+        accessReason: access.reason,
+        subscriptionEndsAt: access.subscriptionEndsAt,
+        paymentStatus: access.paymentStatus,
+        paymentReportedAt: access.paymentReportedAt,
         trialDays: Number.isInteger(t.trialDays) ? t.trialDays : null,
         trialStartedAt: typeof t.trialStartedAt === "string" ? t.trialStartedAt : null,
         trialEndsAt,
         trialDaysRemaining: trialRemainingMs === null ? null : Math.max(0, Math.ceil(trialRemainingMs / 86400000)),
+        daysRemaining: access.daysRemaining,
         branding: t.publicBranding && typeof t.publicBranding === "object" ? t.publicBranding : {}
       };
     } catch (e) { if (e.status === 404) return null; throw e; }
   }));
-  return { ok: true, user: { uid: claims.sub, email: user.email || null, displayName: user.displayName || null, emailVerified: user.emailVerified === true }, tenants: tenants.filter(Boolean) };
+  return {
+    ok: true,
+    isPlatformAdmin: isPlatformAdmin({ ...claims, email: user.email || claims.email, email_verified: user.emailVerified === true }, env),
+    user: { uid: claims.sub, email: user.email || null, displayName: user.displayName || null, emailVerified: user.emailVerified === true },
+    tenants: tenants.filter(Boolean)
+  };
 }
 
 
