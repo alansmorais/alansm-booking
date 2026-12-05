@@ -179,6 +179,11 @@ export default {
         credentialsConfigured: Boolean(env.GOOGLE_SERVICE_ACCOUNT_JSON)
       }, 200, cors);
     }
+    if (url.pathname === "/geo" && request.method === "GET") {
+      const rawCountry = String(request.cf?.country || request.headers.get("CF-IPCountry") || "").trim().toUpperCase();
+      const country = /^[A-Z]{2}$/.test(rawCountry) ? rawCountry : "";
+      return json({ ok: true, country }, 200, { ...cors, "cache-control": "no-store" });
+    }
     if (["/api/getPublicBookingPage", "/api/getPublicAvailability", "/api/createPublicAppointment"].includes(url.pathname)) {
       if (request.method !== "POST") return json({ error: { code: "method-not-allowed", message: "Método não permitido." } }, 405, cors);
       try {
