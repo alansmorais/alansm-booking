@@ -256,6 +256,13 @@
         const id = await requireSelectedTenant(tenantId);
         return invoke("getBillingStatus", { tenantId: id });
       },
+      async notifyRegistration({ displayName = "", businessName = "", slug = "" } = {}) {
+        return invoke("notifyRegistration", {
+          displayName: String(displayName || "").trim(),
+          businessName: String(businessName || "").trim(),
+          slug: String(slug || "").trim()
+        });
+      },
       async reportPixPayment({ tenantId, payerName, note = "" } = {}) {
         const id = await requireSelectedTenant(tenantId);
         const cleanPayer = String(payerName || "").trim();
