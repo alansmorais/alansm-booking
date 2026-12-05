@@ -6,6 +6,7 @@ import { getTenantCatalog, getAgendaAppointments, getTenantClients, saveTenantCl
 import { createMemberInvitation, acceptMemberInvitation, updateMemberAccess, getTenantMembers, saveCatalogItem, updateAppointmentStatus } from "./team-catalog.js";
 import { getPublicBookingPage, getPublicAvailability, createPublicAppointment } from "./public-booking.js";
 import { evaluateTenantAccess, getBillingStatus, reportPixPayment, adminListTenants, adminUpdateSubscription } from "./billing.js";
+import { notifyRegistration } from "./notifications.js";
 const PROJECT_ID = "gen-lang-client-0623364466";
 const FIREBASE_ISSUER = `https://securetoken.google.com/${PROJECT_ID}`;
 const FIREBASE_JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
@@ -166,7 +167,7 @@ function corsHeaders(request, env) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const cors = corsHeaders(request, env);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     const url = new URL(request.url);
@@ -209,6 +210,7 @@ export default {
         if (request.method !== "POST") return json({ error: { code: "method-not-allowed", message: "Método não permitido." } }, 405, cors);
         const body = await request.json().catch(() => ({}));
         const subscriptionBypassRoutes = new Set([
+          "/api/notifyRegistration",
           "/api/createTenant",
           "/api/getSession",
           "/api/getBillingStatus",
@@ -235,12 +237,13 @@ export default {
           }
         }
         const apiEnv = { ...env, getGoogleAccessToken: () => getGoogleAccessToken(env) };
-        if (url.pathname === "/api/createTenant") result = await createTenant(authClaims, body, apiEnv);
+        if (url.pathname === "/api/notifyRegistration") result = await notifyRegistration(authClaims, body, apiEnv, ctx);
+        else if (url.pathname === "/api/createTenant") result = await createTenant(authClaims, body, apiEnv, ctx);
         else if (url.pathname === "/api/updateTenantSlug") result = await updateTenantSlug(authClaims, body, apiEnv);
         else if (url.pathname === "/api/updateTenantBranding") result = await updateTenantBranding(authClaims, body, apiEnv);
         else if (url.pathname === "/api/getSession") result = await getSession(authClaims, apiEnv);
         else if (url.pathname === "/api/getBillingStatus") result = await getBillingStatus(authClaims, body, apiEnv);
-        else if (url.pathname === "/api/reportPixPayment") result = await reportPixPayment(authClaims, body, apiEnv);
+        else if (url.pathname === "/api/reportPixPayment") result = await reportPixPayment(authClaims, body, apiEnv, ctx);
         else if (url.pathname === "/api/adminListTenants") result = await adminListTenants(authClaims, apiEnv);
         else if (url.pathname === "/api/adminUpdateSubscription") result = await adminUpdateSubscription(authClaims, body, apiEnv);
         else if (url.pathname === "/api/createAppointment") result = await createAppointment(authClaims, body, {

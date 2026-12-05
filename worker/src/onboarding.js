@@ -5,6 +5,7 @@ const TOKEN_ROOT = "https://identitytoolkit.googleapis.com/v1/accounts:lookup";
 
 import { createFirestoreRest } from "./firestore-rest.js";
 import { evaluateTenantAccess, isPlatformAdmin } from "./billing.js";
+import { dispatchAdminAlert } from "./notifications.js";
 
 const text = (value, max) => typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, max) : "";
 const slugify = (value) => value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
@@ -71,7 +72,7 @@ function serverTimeWrite(name, fields, timestampFields, exists) {
   write.updateTransforms = timestampFields.map(fieldPath => ({ fieldPath, setToServerValue: "REQUEST_TIME" }));
   return write;
 }
-export async function createTenant(claims, input, env) {
+export async function createTenant(claims, input, env, ctx) {
   const name = text(input?.name, 80);
   const slug = slugify(text(input?.slug, 80));
   const timezone = text(input?.timezone || "America/Sao_Paulo", 80);
@@ -111,6 +112,14 @@ export async function createTenant(claims, input, env) {
     }
     throw e;
   }
+  dispatchAdminAlert(env, ctx, {
+    kind: "tenant_created",
+    userName: text(user.displayName || claims.name || user.email || "", 100),
+    userEmail: text(user.email || claims.email || "", 254),
+    businessName: name,
+    slug,
+    trialEndsAt: trialEndsAt.toISOString()
+  });
   return { ok: true, tenant: { tenantId, name, slug, timezone, currency, role: "owner" } };
 }
 export async function getSession(claims, env) {

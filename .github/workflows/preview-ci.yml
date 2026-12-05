@@ -47,6 +47,7 @@ jobs:
           node --check public/pix-qr.js
           node --check worker/src/index.js
           node --check worker/src/billing.js
+          node --check worker/src/notifications.js
           node --check worker/src/schedules.js
           node --check worker/src/onboarding.js
           node --check worker/src/appointments.js
@@ -57,6 +58,7 @@ jobs:
           node --check worker/src/public-booking.js
           node --check worker/tests/worker.test.mjs
           node --check worker/tests/billing.test.mjs
+          node --check worker/tests/notifications.test.mjs
           node --check worker/tests/schedules.test.mjs
           node --check worker/tests/tenant-data.test.mjs
           node --check worker/tests/team-catalog.test.mjs

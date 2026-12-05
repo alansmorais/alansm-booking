@@ -502,6 +502,11 @@ register.addEventListener("submit", async (event) => {
         await auth.savePendingCompany?.(details);
       } catch {}
       currentUser = auth.getCurrentUser();
+      workspace.notifyRegistration?.({
+        displayName: data.displayName.trim(),
+        businessName: details.businessName,
+        slug: details.slug
+      }).catch(() => {});
       completeButton.hidden = false;
       setNotice(`Conta criada no ${firebaseEnvironmentLabel()}. ${verificationInstructions()} Assim que confirmar e voltar para esta aba (ou entrar em outro dispositivo), a empresa será criada automaticamente.`);
       notify("Conta criada. Confirme o e-mail para continuar.");

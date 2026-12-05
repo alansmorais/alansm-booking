@@ -1,4 +1,5 @@
 import { createFirestoreRest } from "./firestore-rest.js";
+import { dispatchAdminAlert } from "./notifications.js";
 
 const PROJECT_ID = "gen-lang-client-0623364466";
 const DOC_ROOT = `projects/${PROJECT_ID}/databases/(default)/documents`;
@@ -298,7 +299,7 @@ export async function getBillingStatus(claims, input, env) {
   };
 }
 
-export async function reportPixPayment(claims, input, env) {
+export async function reportPixPayment(claims, input, env, ctx) {
   const tenantId = text(input?.tenantId, 128);
   const payerName = text(input?.payerName, 100);
   const note = text(input?.note, 300);
@@ -349,6 +350,15 @@ export async function reportPixPayment(claims, input, env) {
       ["createdAt"]
     );
     await tx.commit();
+    dispatchAdminAlert(env, ctx, {
+      kind: "pix_reported",
+      userName: payerName,
+      userEmail: text(claims.email, 254),
+      businessName: text(tenant.name, 80),
+      slug: text(tenant.slug, 40),
+      txid,
+      note
+    });
     return {
       ok: true,
       paymentStatus: "pending_review",
