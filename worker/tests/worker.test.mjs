@@ -192,3 +192,17 @@ test("Firestore collection queries use the parent document resource in the REST 
   assert.equal(captured.body.transaction, "tx-query");
   assert.equal("parent" in captured.body, false);
 });
+
+
+test("geo endpoint returns detected country code with CORS and no-store caching", async () => {
+  const req = new Request("https://api.example/geo", {
+    method: "GET",
+    headers: { Origin: "https://alansmsolutions.com", "CF-IPCountry": "PL" }
+  });
+  const res = await worker.fetch(req, { ALLOWED_ORIGINS: "https://alansmsolutions.com" });
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("access-control-allow-origin"), "https://alansmsolutions.com");
+  assert.equal(res.headers.get("cache-control"), "no-store");
+  const body = await res.json();
+  assert.deepEqual(body, { ok: true, country: "PL" });
+});
