@@ -222,6 +222,9 @@ export default {
           const tenantDoc = await firestoreRequest(env, "tenants/" + encodeURIComponent(body.tenantId.trim())).catch((err) => err.status === 404 ? null : Promise.reject(err));
           if (tenantDoc?.fields) {
             const access = evaluateTenantAccess({
+              market: tenantDoc.fields?.market?.stringValue || "",
+              currency: tenantDoc.fields?.currency?.stringValue || "",
+              timezone: tenantDoc.fields?.timezone?.stringValue || "",
               subscriptionStatus: tenantDoc.fields?.subscriptionStatus?.stringValue || "",
               planId: tenantDoc.fields?.planId?.stringValue || "",
               trialEndsAt: tenantDoc.fields?.trialEndsAt?.stringValue || "",

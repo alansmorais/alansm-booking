@@ -250,4 +250,10 @@ body.public-booking-mode .content{width:100%;max-width:none;min-height:100vh;mar
 .billing-footnote{margin:14px 0 0;font-size:11px;line-height:1.55;color:#7d8798}
 .pix-review-badge{display:grid;gap:2px;padding:6px 8px;border-radius:8px;background:#fff8eb;border:1px solid #f7dfb0;color:#8a5600;font-size:10px}
 .admin-actions-cell{display:flex;flex-wrap:wrap;gap:6px}
+.blik-card-box{display:grid;gap:14px;padding:16px;border:1px solid #e4eaf5;border-radius:12px;background:linear-gradient(135deg,#fafcff,#f3f6ff)}
+.blik-header-badge{display:inline-flex;align-items:center;gap:8px;font:800 12px Manrope;color:#172033}
+.blik-chip{display:inline-flex;align-items:center;padding:3px 9px;border-radius:6px;background:#111827;color:#fff;font:800 11px Manrope;letter-spacing:.7px}
+.blik-steps{margin:0;padding-left:18px;display:grid;gap:6px;font-size:11px;color:#475467;line-height:1.5}
+.market-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;background:#eef2ff;color:#354ca1}
+.market-pill.is-pl{background:#fff1f2;color:#be123c}
 @media(max-width:960px){.billing-grid{grid-template-columns:1fr}.pix-payment-box{grid-template-columns:1fr}.billing-meta-grid{grid-template-columns:1fr}}

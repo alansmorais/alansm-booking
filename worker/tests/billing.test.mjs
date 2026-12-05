@@ -2,11 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/index.js";
 import {
+  BLIK_PHONE,
   buildPixBrCode,
   crc16Ccitt,
   evaluateTenantAccess,
   FOUNDER_MAX_SLOTS,
+  FOUNDER_MAX_SLOTS_PL,
   FOUNDER_PLAN_ID,
+  FOUNDER_PLAN_ID_PL,
   PIX_KEY
 } from "../src/billing.js";
 import { setupMockBackend } from "./mock-backend.mjs";
@@ -230,6 +233,102 @@ test("billing: enforces strict 10-client limit for founder-20 launch offer", asy
       planId: "standard"
     }, adminToken, env);
     assert.equal(acceptStandard.status, 200);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("billing: Polish market tenant uses BLIK (786 847 620, 20 PLN) with independent 10-slot founder-20-pl pool", async () => {
+  const backend = setupMockBackend();
+  const env = { ...backend.env, PLATFORM_ADMIN_EMAILS: "alanpkmorais@gmail.com" };
+
+  const plOwnerToken = backend.createIdToken({ sub: "owner-pl", email: "marek@barberkrakow.pl" });
+  backend.registerUser({ uid: "owner-pl", email: "marek@barberkrakow.pl", emailVerified: true, displayName: "Marek Nowak" });
+
+  const adminToken = backend.createIdToken({ sub: "admin-uid", email: "alanpkmorais@gmail.com" });
+  backend.registerUser({ uid: "admin-uid", email: "alanpkmorais@gmail.com", emailVerified: true });
+
+  // Fill all 10 Brazilian slots to verify Polish 10-slot pool is independent
+  const futureIso = new Date(Date.now() + 20 * 86400000).toISOString();
+  for (let i = 1; i <= FOUNDER_MAX_SLOTS; i++) {
+    backend.seedDocument(`tenants/t-br-${i}`, {
+      name: `BR Founder ${i}`,
+      slug: `br-founder-${i}`,
+      market: "br",
+      currency: "BRL",
+      status: "active",
+      planId: FOUNDER_PLAN_ID,
+      subscriptionStatus: "active",
+      subscriptionEndsAt: futureIso
+    });
+  }
+
+  backend.seedDocument("tenants/t-pl-locked", {
+    name: "Barber Studio Kraków",
+    slug: "barber-studio-krakow",
+    market: "pl",
+    timezone: "Europe/Warsaw",
+    currency: "PLN",
+    status: "active",
+    planId: "trial",
+    subscriptionStatus: "trialing",
+    trialEndsAt: new Date(Date.now() - 86400000).toISOString()
+  });
+  backend.seedDocument("tenantSlugs/barber-studio-krakow", { tenantId: "t-pl-locked" });
+  backend.seedDocument("tenants/t-pl-locked/members/owner-pl", {
+    uid: "owner-pl",
+    tenantId: "t-pl-locked",
+    role: "owner",
+    status: "active"
+  });
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = backend.mockFetch;
+  try {
+    // 1. Expired Polish tenant is blocked with Polish message mentioning BLIK & 786 847 620
+    const blockedRes = await callApi("getTenantCatalog", { tenantId: "t-pl-locked" }, plOwnerToken, env);
+    assert.equal(blockedRes.status, 402);
+    const blockedBody = await blockedRes.json();
+    assert.match(blockedBody.error.message, /786 847 620/);
+    assert.match(blockedBody.error.message, /BLIK/);
+
+    // 2. Billing status returns BLIK phone 786 847 620, 20 PLN, and 10/10 available Polish founder slots
+    const billingRes = await callApi("getBillingStatus", { tenantId: "t-pl-locked" }, plOwnerToken, env);
+    assert.equal(billingRes.status, 200);
+    const billingBody = await billingRes.json();
+    assert.equal(billingBody.market, "pl");
+    assert.equal(billingBody.paymentMethod, "blik");
+    assert.equal(billingBody.blik.phone, BLIK_PHONE);
+    assert.equal(billingBody.blik.phoneFormatted, "786 847 620");
+    assert.equal(billingBody.offer.planId, FOUNDER_PLAN_ID_PL);
+    assert.equal(billingBody.offer.currency, "PLN");
+    assert.equal(billingBody.offer.founderSlotsRemaining, FOUNDER_MAX_SLOTS_PL);
+
+    // 3. Reporting BLIK payment marks pending_review in Polish and keeps tenant locked (402)
+    const reportRes = await callApi("reportPixPayment", {
+      tenantId: "t-pl-locked",
+      payerName: "Marek Nowak",
+      note: "Przelew BLIK z mBank"
+    }, plOwnerToken, env);
+    assert.equal(reportRes.status, 200);
+    const reportBody = await reportRes.json();
+    assert.equal(reportBody.paymentMethod, "blik");
+    assert.match(reportBody.message, /786 847 620/);
+
+    const stillLocked = await callApi("getTenantCatalog", { tenantId: "t-pl-locked" }, plOwnerToken, env);
+    assert.equal(stillLocked.status, 402);
+
+    // 4. Admin activates Polish founder-20-pl even though BR slots are 10/10 full
+    const approveRes = await callApi("adminUpdateSubscription", {
+      tenantId: "t-pl-locked",
+      action: "activate",
+      days: 30,
+      planId: FOUNDER_PLAN_ID_PL
+    }, adminToken, env);
+    assert.equal(approveRes.status, 200);
+
+    const unlocked = await callApi("getTenantCatalog", { tenantId: "t-pl-locked" }, plOwnerToken, env);
+    assert.equal(unlocked.status, 200);
   } finally {
     globalThis.fetch = originalFetch;
   }

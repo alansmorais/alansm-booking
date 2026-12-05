@@ -3,6 +3,16 @@
 const gate = document.getElementById("authGate");
 if (!gate) return;
 
+const I18N = window.BookingI18n || {
+  isPl: false,
+  market: "br",
+  defaultTimezone: "America/Sao_Paulo",
+  defaultCurrency: "BRL",
+  t: (pt) => pt,
+  translateError: (m, f) => m || f
+};
+const t = (pt, pl) => I18N.t(pt, pl);
+
 const tabsContainer = gate.querySelector("#authTabs");
 const tabs = [...gate.querySelectorAll("[data-auth-tab]")];
 const login = gate.querySelector("#authLoginForm");
@@ -37,8 +47,8 @@ const firebaseEnvironmentLabel = () =>
   window.BookingFirebaseRuntime?.mode === "firebase-emulator" ? "Firebase Emulator" : "Firebase";
 const verificationInstructions = () =>
   window.BookingFirebaseRuntime?.mode === "firebase-emulator"
-    ? "Abra o link de verificação nos registos do Firebase Emulator."
-    : "Abra o link de verificação enviado para o seu e-mail.";
+    ? t("Abra o link de verificação nos registos do Firebase Emulator.", "Otwórz link weryfikacyjny w logach Firebase Emulatora.")
+    : t("Abra o link de verificação enviado para o seu e-mail.", "Otwórz link weryfikacyjny wysłany na Twój adres e-mail.");
 
 function normalizeEmail(value) {
   return String(value || "").trim().toLowerCase();
@@ -60,18 +70,30 @@ function friendlyAuthError(error, fallback) {
   const code = String(error?.code || "");
   const message = String(error?.message || "");
   if (code === "auth/email-already-in-use" || /email-already-in-use/i.test(message)) {
-    return "Este e-mail já tem uma conta criada. Entre com a sua palavra-passe para continuar.";
+    return t(
+      "Este e-mail já tem uma conta criada. Entre com a sua palavra-passe para continuar.",
+      "Ten adres e-mail ma już założone konto. Zaloguj się swoim hasłem, aby kontynuować."
+    );
   }
   if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found" || /invalid-credential|wrong-password|user-not-found/i.test(message)) {
-    return "E-mail ou palavra-passe incorretos. Verifique os dados e tente novamente.";
+    return t(
+      "E-mail ou palavra-passe incorretos. Verifique os dados e tente novamente.",
+      "Nieprawidłowy adres e-mail lub hasło. Sprawdź dane i spróbuj ponownie."
+    );
   }
   if (code === "auth/too-many-requests" || /too-many-requests/i.test(message)) {
-    return "Muitas tentativas seguidas. Aguarde alguns instantes antes de tentar novamente.";
+    return t(
+      "Muitas tentativas seguidas. Aguarde alguns instantes antes de tentar novamente.",
+      "Zbyt wiele prób z rzędu. Odczekaj chwilę przed kolejną próbą."
+    );
   }
   if (code === "auth/weak-password" || /weak-password/i.test(message)) {
-    return "A palavra-passe precisa ter pelo menos 8 caracteres.";
+    return t(
+      "A palavra-passe precisa ter pelo menos 8 caracteres.",
+      "Hasło musi składać się z co najmniej 8 znaków."
+    );
   }
-  return message || fallback;
+  return I18N.translateError(message, fallback);
 }
 
 function savePendingTenant(email, details) {
@@ -83,8 +105,9 @@ function savePendingTenant(email, details) {
         email: normalizeEmail(email),
         businessName: details.businessName,
         slug: details.slug,
-        timezone: details.timezone || "America/Sao_Paulo",
-        currency: details.currency || "BRL"
+        market: details.market || I18N.market || "br",
+        timezone: details.timezone || I18N.defaultTimezone || "America/Sao_Paulo",
+        currency: details.currency || I18N.defaultCurrency || "BRL"
       })
     );
   } catch {}
@@ -181,18 +204,24 @@ function selectTab(tab) {
   login.hidden = isRegister;
   register.hidden = !isRegister;
   title.textContent = isCompanyCompletion
-    ? "Conclua o espaço da sua empresa"
+    ? t("Conclua o espaço da sua empresa", "Dokończ konfigurację swojej firmy")
     : isRegister
-      ? "Crie o espaço da sua empresa"
-      : "Bem-vindo ao AlanSM Booking";
+      ? t("Crie o espaço da sua empresa", "Utwórz przestrzeń dla swojej firmy")
+      : t("Bem-vindo ao AlanSM Booking", "Witaj w AlanSM Booking");
   if (subtitle) {
     subtitle.textContent = isCompanyCompletion
-      ? "A sua conta já está confirmada. Informe os dados da empresa uma única vez para aceder ao painel."
-      : "Entre na sua conta ou prepare o espaço de trabalho da sua empresa.";
+      ? t(
+          "A sua conta já está confirmada. Informe os dados da empresa uma única vez para aceder ao painel.",
+          "Twoje konto jest już potwierdzone. Podaj dane firmy jeden raz, aby otworzyć panel."
+        )
+      : t(
+          "Entre na sua conta ou prepare o espaço de trabalho da sua empresa.",
+          "Zaloguj się na swoje konto lub przygotuj przestrzeń roboczą dla swojej firmy."
+        );
   }
   registerSubmit.textContent = isCompanyCompletion
-    ? "Criar espaço da empresa e entrar no painel"
-    : "Criar conta e enviar confirmação";
+    ? t("Criar espaço da empresa e entrar no painel", "Utwórz przestrzeń firmy i otwórz panel")
+    : t("Criar conta e enviar confirmação", "Załóż konto i wyślij potwierdzenie");
   register.querySelectorAll('[name="displayName"],[name="email"],[name="password"]').forEach((field) => {
     field.disabled = hasVerifiedUser;
     field.required = !hasVerifiedUser;
@@ -212,16 +241,17 @@ function businessDetails() {
   return {
     businessName: businessName.value.trim(),
     slug: window.BookingOnboarding.normalizeSlug(slug.value),
-    timezone: "America/Sao_Paulo",
-    currency: "BRL"
+    market: I18N.market || "br",
+    timezone: I18N.defaultTimezone || "America/Sao_Paulo",
+    currency: I18N.defaultCurrency || "BRL"
   };
 }
 
 function updateSlug() {
   const value = window.BookingOnboarding.normalizeSlug(slug.value);
   slugPreview.textContent = value
-    ? "Link previsto: /" + value
-    : "O endereço será usado no link público da sua empresa.";
+    ? t("Link previsto: /", "Planowany link: /") + value
+    : t("O endereço será usado no link público da sua empresa.", "Ten adres będzie używany w publicznym linku rezerwacji Twojej firmy.");
 }
 
 async function enterVerifiedWorkspace(source) {
@@ -233,39 +263,40 @@ async function enterVerifiedWorkspace(source) {
     await window.BookingApp?.connectFirebaseWorkspace(workspace, session);
     setNotice(
       source === "restore"
-        ? "Sessão Firebase recuperada e painel conectado aos dados da empresa."
-        : `Login confirmado. Os dados da empresa foram carregados do ${firebaseEnvironmentLabel()}.`
+        ? t("Sessão Firebase recuperada e painel conectado aos dados da empresa.", "Sesja została przywrócona, a panel połączony z danymi firmy.")
+        : t(`Login confirmado. Os dados da empresa foram carregados do ${firebaseEnvironmentLabel()}.`, `Zalogowano pomyślnie. Dane firmy zostały pobrane z ${firebaseEnvironmentLabel()}.`)
     );
     if (source !== "restore") {
-      notify("Autenticação e espaço de trabalho conectados.");
+      notify(t("Autenticação e espaço de trabalho conectados.", "Zalogowano i połączono z panelem firmy."));
     }
     return { connected: true };
   }
 
   const saved = loadPendingTenant(currentUser?.email);
   if (saved) {
-    setNotice("E-mail confirmado! A criar automaticamente o espaço da sua empresa...");
+    setNotice(t("E-mail confirmado! A criar automaticamente o espaço da sua empresa...", "E-mail potwierdzony! Automatyczne tworzenie przestrzeni Twojej firmy..."));
     try {
       await workspace.createTenant({
         name: saved.businessName,
         slug: saved.slug,
-        timezone: saved.timezone,
-        currency: saved.currency
+        market: saved.market || I18N.market || "br",
+        timezone: saved.timezone || I18N.defaultTimezone,
+        currency: saved.currency || I18N.defaultCurrency
       });
       await clearAllPendingCompanyState();
       clearRegisterQueryParam();
       if (completeButton) completeButton.hidden = true;
       const updatedSession = await workspace.getSession();
       await window.BookingApp?.connectFirebaseWorkspace(workspace, updatedSession);
-      setNotice(`E-mail confirmado, empresa criada e painel conectado ao ${firebaseEnvironmentLabel()}.`);
-      notify("Empresa criada e painel conectado.");
+      setNotice(t(`E-mail confirmado, empresa criada e painel conectado ao ${firebaseEnvironmentLabel()}.`, `E-mail potwierdzony, firma utworzona i połączona z ${firebaseEnvironmentLabel()}.`));
+      notify(t("Empresa criada e painel conectado.", "Firma została utworzona i połączona z panelem."));
       return { connected: true, autoCreated: true };
     } catch (error) {
       prefillCompanyFields(saved);
       selectTab("register");
       if (completeButton) completeButton.hidden = true;
-      const detail = error?.message || "Não foi possível criar a empresa automaticamente.";
-      setNotice(`A sua conta está confirmada, mas é necessário ajustar os dados da empresa: ${detail}`);
+      const detail = error?.message || t("Não foi possível criar a empresa automaticamente.", "Nie udało się automatycznie utworzyć firmy.");
+      setNotice(t(`A sua conta está confirmada, mas é necessário ajustar os dados da empresa: ${detail}`, `Twoje konto jest potwierdzone, ale należy poprawić dane firmy: ${detail}`));
       notify(detail);
       return { connected: false };
     }
@@ -275,8 +306,8 @@ async function enterVerifiedWorkspace(source) {
   if (completeButton) completeButton.hidden = true;
   setNotice(
     source === "restore"
-      ? "Conta confirmada. Falta apenas informar o nome e o endereço público da sua empresa para abrir o painel."
-      : "Login confirmado. Falta apenas criar o espaço da sua empresa para aceder ao painel."
+      ? t("Conta confirmada. Falta apenas informar o nome e o endereço público da sua empresa para abrir o painel.", "Konto potwierdzone. Wystarczy podać nazwę i adres publiczny firmy, aby otworzyć panel.")
+      : t("Login confirmado. Falta apenas criar o espaço da sua empresa para aceder ao painel.", "Zalogowano pomyślnie. Utwórz teraz przestrzeń swojej firmy, aby otworzyć panel.")
   );
   return { connected: false };
 }
@@ -325,7 +356,7 @@ async function performSignOut() {
   signingOut = true;
   if (logoutButton) {
     logoutButton.disabled = true;
-    logoutButton.textContent = "A sair...";
+    logoutButton.textContent = t("A sair...", "Wylogowywanie...");
   }
   try {
     await auth.signOut();
@@ -342,11 +373,11 @@ async function performSignOut() {
     if (completeButton) completeButton.hidden = true;
     selectTab("login");
     gate.hidden = false;
-    setNotice("Sessão terminada com sucesso. Entre novamente para aceder ao painel.");
-    notify("Sessão terminada com sucesso.");
+    setNotice(t("Sessão terminada com sucesso. Entre novamente para aceder ao painel.", "Wylogowano pomyślnie. Zaloguj się ponownie, aby otworzyć panel."));
+    notify(t("Sessão terminada com sucesso.", "Wylogowano pomyślnie."));
     return { signedOut: true };
   } catch (error) {
-    const message = error?.message || "Não foi possível terminar a sessão.";
+    const message = error?.message || t("Não foi possível terminar a sessão.", "Nie udało się wylogować.");
     setNotice(message);
     notify(message);
     console.error("Falha ao terminar sessão:", error);
@@ -355,7 +386,7 @@ async function performSignOut() {
     signingOut = false;
     if (logoutButton) {
       logoutButton.disabled = false;
-      logoutButton.textContent = "Sair";
+      logoutButton.textContent = t("Sair", "Wyloguj");
     }
   }
 }
@@ -477,6 +508,7 @@ register.addEventListener("submit", async (event) => {
       await workspace.createTenant({
         name: details.businessName,
         slug: details.slug,
+        market: details.market || I18N.market || "br",
         timezone: details.timezone,
         currency: details.currency
       });
@@ -484,8 +516,8 @@ register.addEventListener("submit", async (event) => {
       clearRegisterQueryParam();
       const session = await workspace.getSession();
       await window.BookingApp?.connectFirebaseWorkspace(workspace, session);
-      setNotice(`Empresa criada e painel conectado ao ${firebaseEnvironmentLabel()}.`);
-      notify("Espaço de empresa criado.");
+      setNotice(t(`Empresa criada e painel conectado ao ${firebaseEnvironmentLabel()}.`, `Firma utworzona i panel połączony z ${firebaseEnvironmentLabel()}.`));
+      notify(t("Espaço de empresa criado.", "Przestrzeń firmy została utworzona."));
       return;
     }
     const data = values(register);
@@ -505,18 +537,22 @@ register.addEventListener("submit", async (event) => {
       workspace.notifyRegistration?.({
         displayName: data.displayName.trim(),
         businessName: details.businessName,
-        slug: details.slug
+        slug: details.slug,
+        market: details.market || I18N.market || "br"
       }).catch(() => {});
       completeButton.hidden = false;
-      setNotice(`Conta criada no ${firebaseEnvironmentLabel()}. ${verificationInstructions()} Assim que confirmar e voltar para esta aba (ou entrar em outro dispositivo), a empresa será criada automaticamente.`);
-      notify("Conta criada. Confirme o e-mail para continuar.");
+      setNotice(t(
+        `Conta criada no ${firebaseEnvironmentLabel()}. ${verificationInstructions()} Assim que confirmar e voltar para esta aba (ou entrar em outro dispositivo), a empresa será criada automaticamente.`,
+        `Konto utworzone w ${firebaseEnvironmentLabel()}. ${verificationInstructions()} Po potwierdzeniu i powrocie na tę kartę firma zostanie utworzona automatycznie.`
+      ));
+      notify(t("Conta criada. Confirme o e-mail para continuar.", "Konto utworzone. Potwierdź adres e-mail, aby kontynuować."));
     } else {
       await clearAllPendingCompanyState();
       clearRegisterQueryParam();
       const session = await workspace.getSession();
       await window.BookingApp?.connectFirebaseWorkspace(workspace, session);
-      setNotice(`E-mail confirmado, empresa criada e painel conectado ao ${firebaseEnvironmentLabel()}.`);
-      notify("Conta e empresa criadas com sucesso.");
+      setNotice(t(`E-mail confirmado, empresa criada e painel conectado ao ${firebaseEnvironmentLabel()}.`, `E-mail potwierdzony, firma utworzona i połączona z ${firebaseEnvironmentLabel()}.`));
+      notify(t("Conta e empresa criadas com sucesso.", "Konto i firma zostały utworzone pomyślnie."));
     }
   } catch (error) {
     const code = String(error?.code || "");
@@ -558,7 +594,10 @@ async function initialize() {
     });
     onboarding = window.BookingOnboarding.createOnboardingFlow({ auth, workspace });
     firebaseReady = true;
-    setNotice(`Ligação estabelecida com o ${firebaseEnvironmentLabel()} do projeto ASMAutomatedServices.`);
+    setNotice(t(
+      `Ligação estabelecida com o ${firebaseEnvironmentLabel()} do projeto ASMAutomatedServices.`,
+      `Połączono z systemem ${firebaseEnvironmentLabel()}. Możesz się zalogować lub założyć konto.`
+    ));
 
     fb.authSdk.onAuthStateChanged(fb.auth, async (user) => {
       currentUser = user || null;

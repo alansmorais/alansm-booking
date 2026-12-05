@@ -9,12 +9,28 @@ export const PIX_KEY = "34776327880";
 export const PIX_KEY_TYPE = "CPF";
 export const PIX_RECIPIENT_NAME = "Alan da Silva Morais";
 export const PIX_RECIPIENT_CITY = "Sao Sebastiao";
+export const BLIK_PHONE = "786847620";
+export const BLIK_PHONE_FORMATTED = "786 847 620";
+export const BLIK_RECIPIENT_NAME = "Alan da Silva Morais";
 export const FOUNDER_PLAN_ID = "founder-20";
+export const FOUNDER_PLAN_ID_PL = "founder-20-pl";
 export const FOUNDER_PRICE_MINOR = 2000;
 export const FOUNDER_CURRENCY = "BRL";
+export const FOUNDER_PRICE_MINOR_PL = 2000;
+export const FOUNDER_CURRENCY_PL = "PLN";
 export const FOUNDER_MAX_SLOTS = 10;
+export const FOUNDER_MAX_SLOTS_PL = 10;
 export const DEFAULT_BILLING_DAYS = 30;
 const DEFAULT_ADMIN_EMAILS = ["alanpkmorais@gmail.com"];
+
+export function inferTenantMarket(tenant = {}) {
+  const explicit = typeof tenant.market === "string" ? tenant.market.trim().toLowerCase() : "";
+  if (explicit === "pl" || explicit === "br") return explicit;
+  const currency = typeof tenant.currency === "string" ? tenant.currency.trim().toUpperCase() : "";
+  const timezone = typeof tenant.timezone === "string" ? tenant.timezone.trim() : "";
+  if (currency === "PLN" || timezone === "Europe/Warsaw") return "pl";
+  return "br";
+}
 
 const text = (v, max) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ").slice(0, max) : "");
 const fail = (code, message, status = 400) => Object.assign(new Error(message), { code, status });
@@ -74,6 +90,8 @@ export function buildPixBrCode({
 }
 
 export function evaluateTenantAccess(tenant = {}, nowMs = Date.now()) {
+  const market = inferTenantMarket(tenant);
+  const isPl = market === "pl";
   const status = text(tenant.subscriptionStatus, 40) || "";
   const planId = text(tenant.planId, 40) || "";
   const trialEndsAt = typeof tenant.trialEndsAt === "string" ? tenant.trialEndsAt : null;
@@ -88,6 +106,7 @@ export function evaluateTenantAccess(tenant = {}, nowMs = Date.now()) {
     if (Number.isFinite(subEndsMs) && subEndsMs <= nowMs) {
       return {
         allowed: false,
+        market,
         reason: "subscription-expired",
         status: "expired",
         planId,
@@ -96,12 +115,15 @@ export function evaluateTenantAccess(tenant = {}, nowMs = Date.now()) {
         daysRemaining: 0,
         paymentStatus,
         paymentReportedAt,
-        message: "A sua assinatura mensal expirou. Faça o Pix para a chave 34776327880 para reativar o acesso."
+        message: isPl
+          ? "Twoja miesięczna subskrypcja wygasła. Wyślij przelew BLIK na numer 786 847 620 (20 PLN), aby odnowić dostęp."
+          : "A sua assinatura mensal expirou. Faça o Pix para a chave 34776327880 para reativar o acesso."
       };
     }
     const daysRemaining = Number.isFinite(subEndsMs) ? Math.max(0, Math.ceil((subEndsMs - nowMs) / 86400000)) : null;
     return {
       allowed: true,
+      market,
       reason: "active",
       status: "active",
       planId,
@@ -118,6 +140,7 @@ export function evaluateTenantAccess(tenant = {}, nowMs = Date.now()) {
     if (Number.isFinite(trialEndsMs) && trialEndsMs <= nowMs) {
       return {
         allowed: false,
+        market,
         reason: "trial-expired",
         status: "expired",
         planId,
@@ -126,12 +149,15 @@ export function evaluateTenantAccess(tenant = {}, nowMs = Date.now()) {
         daysRemaining: 0,
         paymentStatus,
         paymentReportedAt,
-        message: "O teste gratuito de 7 dias terminou. Faça o Pix de R$ 20,00 para a chave 34776327880 para liberar a sua conta."
+        message: isPl
+          ? "7-dniowy okres próbny dobiegł końca. Wyślij przelew BLIK na numer 786 847 620 (20 PLN), aby odblokować konto."
+          : "O teste gratuito de 7 dias terminou. Faça o Pix de R$ 20,00 para a chave 34776327880 para liberar a sua conta."
       };
     }
     const daysRemaining = Number.isFinite(trialEndsMs) ? Math.max(0, Math.ceil((trialEndsMs - nowMs) / 86400000)) : 7;
     return {
       allowed: true,
+      market,
       reason: "trialing",
       status: "trialing",
       planId,
@@ -147,6 +173,7 @@ export function evaluateTenantAccess(tenant = {}, nowMs = Date.now()) {
   if (status === "expired" || status === "suspended") {
     return {
       allowed: false,
+      market,
       reason: status === "suspended" ? "suspended" : "trial-expired",
       status,
       planId,
@@ -155,12 +182,15 @@ export function evaluateTenantAccess(tenant = {}, nowMs = Date.now()) {
       daysRemaining: 0,
       paymentStatus,
       paymentReportedAt,
-      message: "O acesso desta empresa está bloqueado aguardando confirmação do Pix para a chave 34776327880."
+      message: isPl
+        ? "Dostęp do tej firmy jest zablokowany w oczekiwaniu na potwierdzenie przelewu BLIK na numer 786 847 620."
+        : "O acesso desta empresa está bloqueado aguardando confirmação do Pix para a chave 34776327880."
     };
   }
 
   return {
     allowed: true,
+    market,
     reason: "legacy",
     status: status || "active",
     planId: planId || "standard",
@@ -215,10 +245,10 @@ async function listAllTenantsRaw(env) {
   }));
 }
 
-function countActiveFounderSlots(tenantsList, nowMs = Date.now()) {
+function countActiveFounderSlots(tenantsList, targetPlanId = FOUNDER_PLAN_ID, nowMs = Date.now()) {
   return tenantsList.filter(({ fields }) => {
     if (fields.status !== "active") return false;
-    if (fields.planId !== FOUNDER_PLAN_ID) return false;
+    if (fields.planId !== targetPlanId) return false;
     const access = evaluateTenantAccess(fields, nowMs);
     return access.allowed && access.status === "active";
   }).length;
@@ -255,11 +285,50 @@ export async function getBillingStatus(claims, input, env) {
   }
 
   const allTenants = await listAllTenantsRaw(env);
-  const founderSlotsUsed = countActiveFounderSlots(allTenants);
-  const alreadyFounder = tenant.planId === FOUNDER_PLAN_ID && tenant.subscriptionStatus === "active";
-  const founderSlotsRemaining = Math.max(0, FOUNDER_MAX_SLOTS - founderSlotsUsed);
+  const market = inferTenantMarket(tenant);
+  const isPl = market === "pl";
+  const targetPlanId = isPl ? FOUNDER_PLAN_ID_PL : FOUNDER_PLAN_ID;
+  const maxSlots = isPl ? FOUNDER_MAX_SLOTS_PL : FOUNDER_MAX_SLOTS;
+  const founderSlotsUsed = countActiveFounderSlots(allTenants, targetPlanId);
+  const alreadyFounder = tenant.planId === targetPlanId && tenant.subscriptionStatus === "active";
+  const founderSlotsRemaining = Math.max(0, maxSlots - founderSlotsUsed);
   const access = evaluateTenantAccess(tenant);
   const txid = makeTxid(tenant.slug, tenantId);
+
+  if (isPl) {
+    const blikPhone = text(env?.BLIK_PHONE, 30) || BLIK_PHONE;
+    const blikPhoneFormatted = blikPhone.replace(/^(\d{3})(\d{3})(\d{3})$/, "$1 $2 $3");
+    const blikRecipient = text(env?.BLIK_RECIPIENT_NAME, 60) || BLIK_RECIPIENT_NAME;
+    return {
+      ok: true,
+      market: "pl",
+      paymentMethod: "blik",
+      tenant: { tenantId, name: text(tenant.name, 80), slug: text(tenant.slug, 40), role: member.role, market: "pl" },
+      access,
+      offer: {
+        planId: FOUNDER_PLAN_ID_PL,
+        label: "Oferta startowa · 10 pierwszych firm",
+        priceMinor: FOUNDER_PRICE_MINOR_PL,
+        currency: FOUNDER_CURRENCY_PL,
+        billingDays: DEFAULT_BILLING_DAYS,
+        founderSlotsUsed,
+        founderSlotsMax: FOUNDER_MAX_SLOTS_PL,
+        founderSlotsRemaining,
+        eligible: alreadyFounder || founderSlotsRemaining > 0
+      },
+      blik: {
+        phone: blikPhone,
+        phoneFormatted: blikPhoneFormatted,
+        recipientName: blikRecipient,
+        amountMinor: FOUNDER_PRICE_MINOR_PL,
+        amountFormatted: "20,00 zł",
+        title: txid,
+        txid
+      },
+      pix: null
+    };
+  }
+
   const pixKey = text(env?.PIX_KEY, 80) || PIX_KEY;
   const pixRecipient = text(env?.PIX_RECIPIENT_NAME, 60) || PIX_RECIPIENT_NAME;
   const pixCity = text(env?.PIX_RECIPIENT_CITY, 40) || PIX_RECIPIENT_CITY;
@@ -273,7 +342,9 @@ export async function getBillingStatus(claims, input, env) {
 
   return {
     ok: true,
-    tenant: { tenantId, name: text(tenant.name, 80), slug: text(tenant.slug, 40), role: member.role },
+    market: "br",
+    paymentMethod: "pix",
+    tenant: { tenantId, name: text(tenant.name, 80), slug: text(tenant.slug, 40), role: member.role, market: "br" },
     access,
     offer: {
       planId: FOUNDER_PLAN_ID,
@@ -295,7 +366,8 @@ export async function getBillingStatus(claims, input, env) {
       amountFormatted: "R$ 20,00",
       txid,
       brCode
-    }
+    },
+    blik: null
   };
 }
 
@@ -304,7 +376,7 @@ export async function reportPixPayment(claims, input, env, ctx) {
   const payerName = text(input?.payerName, 100);
   const note = text(input?.note, 300);
   if (!tenantId || tenantId.includes("/")) throw fail("invalid-argument", "Empresa inválida.");
-  if (payerName.length < 2) throw fail("invalid-argument", "Informe o nome do titular do Pix.");
+  if (payerName.length < 2) throw fail("invalid-argument", "Informe o nome do titular do pagamento.");
 
   const rest = createFirestoreRest({ getAccessToken: env.getGoogleAccessToken });
   const tx = await rest.begin();
@@ -318,17 +390,25 @@ export async function reportPixPayment(claims, input, env, ctx) {
       throw fail("permission-denied", "Apenas o proprietário ou administrador pode informar o pagamento.", 403);
     }
     const tenant = tSnap.fields || {};
+    const market = inferTenantMarket(tenant);
+    const isPl = market === "pl";
+    const paymentMethod = isPl ? "blik" : "pix";
+    const expectedMinor = isPl ? FOUNDER_PRICE_MINOR_PL : FOUNDER_PRICE_MINOR;
+    const expectedCurrency = isPl ? FOUNDER_CURRENCY_PL : FOUNDER_CURRENCY;
     const txid = makeTxid(tenant.slug, tenantId);
     const reportedAt = new Date().toISOString();
     tx.transform(
       `tenants/${tenantId}`,
       {
         paymentStatus: "pending_review",
+        paymentMethod,
+        paymentMarket: market,
+        paymentCurrency: expectedCurrency,
         paymentReportedAt: reportedAt,
         paymentPayerName: payerName,
         paymentNote: note,
         paymentTxid: txid,
-        paymentExpectedMinor: FOUNDER_PRICE_MINOR,
+        paymentExpectedMinor: expectedMinor,
         paymentReportedByUid: claims.sub,
         paymentReportedByEmail: text(claims.email, 254)
       },
@@ -340,18 +420,22 @@ export async function reportPixPayment(claims, input, env, ctx) {
       {
         tenantId,
         actorUid: claims.sub,
-        action: "billing.pix_payment_reported",
+        action: isPl ? "billing.blik_payment_reported" : "billing.pix_payment_reported",
         resourceType: "tenant",
         resourceId: tenantId,
         payerName,
         txid,
-        amountMinor: FOUNDER_PRICE_MINOR
+        paymentMethod,
+        currency: expectedCurrency,
+        amountMinor: expectedMinor
       },
       ["createdAt"]
     );
     await tx.commit();
     dispatchAdminAlert(env, ctx, {
       kind: "pix_reported",
+      market,
+      paymentMethod,
       userName: payerName,
       userEmail: text(claims.email, 254),
       businessName: text(tenant.name, 80),
@@ -361,10 +445,14 @@ export async function reportPixPayment(claims, input, env, ctx) {
     });
     return {
       ok: true,
+      market,
+      paymentMethod,
       paymentStatus: "pending_review",
       paymentReportedAt: reportedAt,
       txid,
-      message: "Aviso de Pix registado! A sua conta será liberada assim que confirmarmos o recebimento na chave 34776327880."
+      message: isPl
+        ? "Zgłoszenie przelewu BLIK zostało zapisane! Twoje konto zostanie odblokowane zaraz po potwierdzeniu wpłaty na numer 786 847 620."
+        : "Aviso de Pix registado! A sua conta será liberada assim que confirmarmos o recebimento na chave 34776327880."
     };
   } catch (e) {
     await tx.rollback().catch(() => {});
@@ -378,16 +466,21 @@ export async function adminListTenants(claims, env) {
   }
   const all = await listAllTenantsRaw(env);
   const nowMs = Date.now();
-  const founderSlotsUsed = countActiveFounderSlots(all, nowMs);
+  const founderSlotsUsed = countActiveFounderSlots(all, FOUNDER_PLAN_ID, nowMs);
+  const founderSlotsUsedPl = countActiveFounderSlots(all, FOUNDER_PLAN_ID_PL, nowMs);
 
   const tenants = all
     .filter(({ fields }) => fields.status === "active")
     .map(({ id, fields }) => {
       const access = evaluateTenantAccess(fields, nowMs);
+      const market = inferTenantMarket(fields);
       return {
         tenantId: id,
         name: text(fields.name, 80),
         slug: text(fields.slug, 40),
+        market,
+        currency: text(fields.currency, 3) || (market === "pl" ? "PLN" : "BRL"),
+        paymentMethod: text(fields.paymentMethod, 16) || (market === "pl" ? "blik" : "pix"),
         planId: text(fields.planId, 40) || "trial",
         subscriptionStatus: access.status,
         accessAllowed: access.allowed,
@@ -420,7 +513,10 @@ export async function adminListTenants(claims, env) {
       activePaidCount: tenants.filter((t) => t.subscriptionStatus === "active" && t.accessAllowed).length,
       founderSlotsUsed,
       founderSlotsMax: FOUNDER_MAX_SLOTS,
-      founderSlotsRemaining: Math.max(0, FOUNDER_MAX_SLOTS - founderSlotsUsed)
+      founderSlotsRemaining: Math.max(0, FOUNDER_MAX_SLOTS - founderSlotsUsed),
+      founderSlotsUsedPl,
+      founderSlotsMaxPl: FOUNDER_MAX_SLOTS_PL,
+      founderSlotsRemainingPl: Math.max(0, FOUNDER_MAX_SLOTS_PL - founderSlotsUsedPl)
     },
     tenants
   };
@@ -433,7 +529,7 @@ export async function adminUpdateSubscription(claims, input, env) {
   const tenantId = text(input?.tenantId, 128);
   const action = text(input?.action, 32);
   const days = Number.isInteger(input?.days) ? input.days : DEFAULT_BILLING_DAYS;
-  const requestedPlanId = text(input?.planId, 40) || FOUNDER_PLAN_ID;
+  const explicitPlanId = text(input?.planId, 40);
   const note = text(input?.note, 300);
 
   if (!tenantId || tenantId.includes("/")) throw fail("invalid-argument", "Empresa inválida.");
@@ -445,7 +541,8 @@ export async function adminUpdateSubscription(claims, input, env) {
   }
 
   const all = await listAllTenantsRaw(env);
-  const founderSlotsUsed = countActiveFounderSlots(all);
+  const founderSlotsUsedBr = countActiveFounderSlots(all, FOUNDER_PLAN_ID);
+  const founderSlotsUsedPl = countActiveFounderSlots(all, FOUNDER_PLAN_ID_PL);
 
   const rest = createFirestoreRest({ getAccessToken: env.getGoogleAccessToken });
   const tx = await rest.begin();
@@ -453,6 +550,8 @@ export async function adminUpdateSubscription(claims, input, env) {
     const tSnap = await tx.get(`tenants/${tenantId}`);
     if (!tSnap.exists) throw fail("not-found", "Empresa não encontrada.", 404);
     const tenant = tSnap.fields || {};
+    const market = inferTenantMarket(tenant);
+    const requestedPlanId = explicitPlanId || (market === "pl" ? FOUNDER_PLAN_ID_PL : FOUNDER_PLAN_ID);
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
 
@@ -460,9 +559,16 @@ export async function adminUpdateSubscription(claims, input, env) {
     let auditAction = "billing.subscription_updated";
 
     if (action === "activate") {
-      const alreadyActiveFounder = tenant.planId === FOUNDER_PLAN_ID && evaluateTenantAccess(tenant, nowMs).status === "active";
-      if (requestedPlanId === FOUNDER_PLAN_ID && !alreadyActiveFounder && founderSlotsUsed >= FOUNDER_MAX_SLOTS) {
-        throw fail("failed-precondition", `Limite de ${FOUNDER_MAX_SLOTS} clientes da oferta de R$ 20,00 já foi atingido. Utilize o plano padrão.`, 412);
+      if (requestedPlanId === FOUNDER_PLAN_ID) {
+        const alreadyActiveFounder = tenant.planId === FOUNDER_PLAN_ID && evaluateTenantAccess(tenant, nowMs).status === "active";
+        if (!alreadyActiveFounder && founderSlotsUsedBr >= FOUNDER_MAX_SLOTS) {
+          throw fail("failed-precondition", `Limite de ${FOUNDER_MAX_SLOTS} clientes da oferta de R$ 20,00 já foi atingido. Utilize o plano padrão.`, 412);
+        }
+      } else if (requestedPlanId === FOUNDER_PLAN_ID_PL) {
+        const alreadyActiveFounderPl = tenant.planId === FOUNDER_PLAN_ID_PL && evaluateTenantAccess(tenant, nowMs).status === "active";
+        if (!alreadyActiveFounderPl && founderSlotsUsedPl >= FOUNDER_MAX_SLOTS_PL) {
+          throw fail("failed-precondition", `Limit ${FOUNDER_MAX_SLOTS_PL} firm w ofercie startowej 20 PLN został osiągnięty. Użyj planu standardowego.`, 412);
+        }
       }
       const existingEndMs = typeof tenant.subscriptionEndsAt === "string" ? Date.parse(tenant.subscriptionEndsAt) : NaN;
       const baseMs = Number.isFinite(existingEndMs) && existingEndMs > nowMs ? existingEndMs : nowMs;
@@ -476,7 +582,7 @@ export async function adminUpdateSubscription(claims, input, env) {
         lastPaymentApprovedBy: text(claims.email, 254),
         lastPaymentAdminNote: note
       };
-      auditAction = "billing.pix_approved_activated";
+      auditAction = market === "pl" ? "billing.blik_approved_activated" : "billing.pix_approved_activated";
     } else if (action === "expire") {
       patch = {
         subscriptionStatus: "expired",
@@ -512,7 +618,7 @@ export async function adminUpdateSubscription(claims, input, env) {
       ["createdAt"]
     );
     await tx.commit();
-    return { ok: true, tenantId, ...patch };
+    return { ok: true, tenantId, market, ...patch };
   } catch (e) {
     await tx.rollback().catch(() => {});
     throw e;
