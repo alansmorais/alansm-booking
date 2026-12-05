@@ -4,7 +4,7 @@ const DB_ROOT = `https://firestore.googleapis.com/v1/${DOC_ROOT}`;
 const TOKEN_ROOT = "https://identitytoolkit.googleapis.com/v1/accounts:lookup";
 
 import { createFirestoreRest } from "./firestore-rest.js";
-import { evaluateTenantAccess, isPlatformAdmin } from "./billing.js";
+import { evaluateTenantAccess, inferTenantMarket, isPlatformAdmin } from "./billing.js";
 import { dispatchAdminAlert } from "./notifications.js";
 
 const text = (value, max) => typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, max) : "";
@@ -75,8 +75,11 @@ function serverTimeWrite(name, fields, timestampFields, exists) {
 export async function createTenant(claims, input, env, ctx) {
   const name = text(input?.name, 80);
   const slug = slugify(text(input?.slug, 80));
-  const timezone = text(input?.timezone || "America/Sao_Paulo", 80);
-  const currency = text(input?.currency || "BRL", 10).toUpperCase();
+  const explicitMarket = text(input?.market, 10).toLowerCase();
+  const isPlInput = explicitMarket === "pl" || text(input?.currency, 10).toUpperCase() === "PLN" || text(input?.timezone, 80) === "Europe/Warsaw";
+  const market = explicitMarket === "br" ? "br" : isPlInput ? "pl" : "br";
+  const timezone = text(input?.timezone || (market === "pl" ? "Europe/Warsaw" : "America/Sao_Paulo"), 80);
+  const currency = text(input?.currency || (market === "pl" ? "PLN" : "BRL"), 10).toUpperCase();
   if (name.length < 2) throw fail("invalid-argument", "Informe um nome de empresa válido.");
   if (slug.length < 3 || RESERVED.has(slug)) throw fail("invalid-argument", "Escolha um endereço curto e disponível.");
   try { new Intl.DateTimeFormat("en-US", { timeZone: timezone }); } catch { throw fail("invalid-argument", "Fuso horário inválido."); }
@@ -91,7 +94,7 @@ export async function createTenant(claims, input, env, ctx) {
   const trialStartedAt = new Date();
   const trialEndsAt = new Date(trialStartedAt.getTime() + 7 * 24 * 60 * 60 * 1000);
   const nowFields = {
-    tenantId, name, slug, status: "active", planId: "trial",
+    tenantId, name, slug, market, status: "active", planId: "trial",
     subscriptionStatus: "trialing", trialDays: 7,
     trialStartedAt: trialStartedAt.toISOString(), trialEndsAt: trialEndsAt.toISOString(),
     timezone, currency
@@ -114,13 +117,14 @@ export async function createTenant(claims, input, env, ctx) {
   }
   dispatchAdminAlert(env, ctx, {
     kind: "tenant_created",
+    market,
     userName: text(user.displayName || claims.name || user.email || "", 100),
     userEmail: text(user.email || claims.email || "", 254),
     businessName: name,
     slug,
     trialEndsAt: trialEndsAt.toISOString()
   });
-  return { ok: true, tenant: { tenantId, name, slug, timezone, currency, role: "owner" } };
+  return { ok: true, tenant: { tenantId, name, slug, market, timezone, currency, role: "owner" } };
 }
 export async function getSession(claims, env) {
   const user = await lookupFirebaseUser(claims, env);
@@ -148,6 +152,7 @@ export async function getSession(claims, env) {
       const trialRemainingMs = trialEndsAt ? Date.parse(trialEndsAt) - Date.now() : null;
       return {
         tenantId, name: text(t.name,80), slug: text(t.slug,40),
+        market: inferTenantMarket(t),
         timezone: text(t.timezone,80), currency: text(t.currency,3),
         role: text(member.data.role,20), planId: text(t.planId,40),
         subscriptionStatus: access.status,

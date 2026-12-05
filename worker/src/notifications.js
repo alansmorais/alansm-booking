@@ -24,30 +24,41 @@ export function buildAdminWebhookPayload(env, event = {}) {
   const targetEmail = text(env?.ADMIN_NOTIFY_EMAIL, 254) || DEFAULT_NOTIFY_EMAIL;
   const key = text(env?.ADMIN_NOTIFY_WEBHOOK_KEY, 160);
   const kind = text(event.kind, 40) || "event";
-  const userName = text(event.userName, 100) || "Novo utilizador";
+  const isPl = text(event.market, 10).toLowerCase() === "pl";
+  const userName = text(event.userName, 100) || (isPl ? "Nowy użytkownik" : "Novo utilizador");
   const userEmail = text(event.userEmail, 254) || "sem-email";
   const businessName = text(event.businessName, 100);
   const slug = slugify(event.slug);
-  const publicUrl = slug ? `https://alansmsolutions.com/bookei/?s=${slug}` : "https://alansmsolutions.com/bookei/";
+  const basePath = isPl ? "rezerwacje" : "bookei";
+  const publicUrl = slug ? `https://alansmsolutions.com/${basePath}/?s=${slug}` : `https://alansmsolutions.com/${basePath}/`;
+  const marketTag = isPl ? "[PL · BLIK]" : "[BR · Pix]";
 
-  let origem = "AlanSM Booking (/bookei/)";
-  let packageName = "AlanSM Booking · 7 dias grátis";
-  let estimatedPrice = "R$ 20,00/mês (Oferta 10 clientes)";
+  let origem = `AlanSM Booking ${marketTag}`;
+  let packageName = isPl ? "AlanSM Booking PL · 7 dni za darmo" : "AlanSM Booking · 7 dias grátis";
+  let estimatedPrice = isPl ? "20,00 PLN/mies. (10 pierwszych firm)" : "R$ 20,00/mês (Oferta 10 clientes)";
   let message = "";
 
   if (kind === "registration") {
-    origem = "AlanSM Booking — Novo Cadastro";
-    message = `Novo usuário cadastrado no AlanSM Booking (aguardando confirmação de e-mail). Nome: ${userName} | E-mail: ${userEmail}${businessName ? ` | Empresa pretendida: ${businessName}` : ""}${slug ? ` | Link previsto: ${publicUrl}` : ""}.`;
+    origem = `AlanSM Booking ${marketTag} — Novo Cadastro`;
+    message = `Novo usuário cadastrado (${marketTag}, aguardando confirmação de e-mail). Nome: ${userName} | E-mail: ${userEmail}${businessName ? ` | Empresa pretendida: ${businessName}` : ""}${slug ? ` | Link previsto: ${publicUrl}` : ""}.`;
   } else if (kind === "tenant_created") {
-    origem = "AlanSM Booking — Nova Empresa Ativada (7 dias grátis)";
+    origem = `AlanSM Booking ${marketTag} — Nova Empresa Ativada (7 dias grátis)`;
     const trialEnd = formatDateBr(event.trialEndsAt);
-    message = `Nova empresa criada e confirmada no AlanSM Booking! Empresa: ${businessName || "—"} | Responsável: ${userName} (${userEmail}) | Link público: ${publicUrl} | Teste grátis 7 dias até: ${trialEnd} | Painel Admin: https://alansmsolutions.com/bookei/`;
+    message = `Nova empresa criada e confirmada (${marketTag})! Empresa: ${businessName || "—"} | Responsável: ${userName} (${userEmail}) | Link público: ${publicUrl} | Teste grátis 7 dias até: ${trialEnd} | Painel Admin: https://alansmsolutions.com/${basePath}/`;
   } else if (kind === "pix_reported") {
-    origem = "AlanSM Booking — AVISO DE PIX RECEBIDO (Liberar +30d)";
-    packageName = "Renovação Pix · Oferta Lançamento R$ 20";
-    const txid = text(event.txid, 40);
-    const note = text(event.note, 300);
-    message = `Cliente avisou que realizou o Pix de R$ 20,00! Empresa: ${businessName || "—"} (${publicUrl}) | Titular do Pix: ${userName} (${userEmail}) | TXID: ${txid || "—"}${note ? ` | Observação: ${note}` : ""} | Acesse https://alansmsolutions.com/bookei/ → Assinaturas (Admin) para conferir na chave 34776327880 e liberar +30 dias.`;
+    if (isPl) {
+      origem = "AlanSM Booking [PL · BLIK] — AVISO DE BLIK RECEBIDO (Liberar +30d)";
+      packageName = "Renovação BLIK · Oferta Lançamento 20 PLN";
+      const txid = text(event.txid, 40);
+      const note = text(event.note, 300);
+      message = `Cliente polonês avisou que enviou o BLIK de 20,00 PLN! Empresa: ${businessName || "—"} (${publicUrl}) | Titular: ${userName} (${userEmail}) | Tytuł/TXID: ${txid || "—"}${note ? ` | Nota: ${note}` : ""} | Confira no telefone 786 847 620 e libere +30 dias em https://alansmsolutions.com/rezerwacje/ (Subskrypcje Admin) ou /bookei/.`;
+    } else {
+      origem = "AlanSM Booking [BR · Pix] — AVISO DE PIX RECEBIDO (Liberar +30d)";
+      packageName = "Renovação Pix · Oferta Lançamento R$ 20";
+      const txid = text(event.txid, 40);
+      const note = text(event.note, 300);
+      message = `Cliente avisou que realizou o Pix de R$ 20,00! Empresa: ${businessName || "—"} (${publicUrl}) | Titular do Pix: ${userName} (${userEmail}) | TXID: ${txid || "—"}${note ? ` | Observação: ${note}` : ""} | Acesse https://alansmsolutions.com/bookei/ → Assinaturas (Admin) para conferir na chave 34776327880 e liberar +30 dias.`;
+    }
   } else {
     message = text(event.message, 500) || "Novo evento no AlanSM Booking.";
   }
@@ -65,7 +76,7 @@ export function buildAdminWebhookPayload(env, event = {}) {
     packageName,
     estimatedPrice,
     message,
-    lang: "br"
+    lang: isPl ? "pl" : "br"
   };
 }
 
@@ -126,6 +137,7 @@ export async function notifyRegistration(claims, input, env, ctx) {
   const displayName = text(input?.displayName || user.displayName || claims.name || "", 100);
   const businessName = text(input?.businessName || "", 80);
   const slug = slugify(input?.slug || "");
+  const market = text(input?.market, 10).toLowerCase() === "pl" ? "pl" : "br";
   const userEmail = text(user.email || claims.email || "", 254);
 
   // Deduplicate strictly once per UID in Firestore so this endpoint cannot be spammed
@@ -168,6 +180,7 @@ export async function notifyRegistration(claims, input, env, ctx) {
 
   dispatchAdminAlert(env, ctx, {
     kind: "registration",
+    market,
     userName: displayName || userEmail,
     userEmail,
     businessName,

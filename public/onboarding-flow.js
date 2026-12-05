@@ -24,15 +24,17 @@
     let pendingTenantDetails = null;
 
     function tenantDetails(input = {}) {
+      const i18n = window.BookingI18n || { isPl: false, market: "br", defaultTimezone: "America/Sao_Paulo", defaultCurrency: "BRL" };
       const name = String(input.businessName || "").trim();
       const slug = normalizeSlug(input.slug || name);
-      if (name.length < 2) throw new Error("Informe um nome de empresa válido.");
-      if (slug.length < 3) throw new Error("Escolha um endereço público com pelo menos 3 caracteres.");
+      if (name.length < 2) throw new Error(i18n.isPl ? "Podaj prawidłową nazwę firmy." : "Informe um nome de empresa válido.");
+      if (slug.length < 3) throw new Error(i18n.isPl ? "Wybierz adres publiczny zawierający co najmniej 3 znaki." : "Escolha um endereço público com pelo menos 3 caracteres.");
       return {
         name,
         slug,
-        timezone: input.timezone || "America/Sao_Paulo",
-        currency: input.currency || "BRL"
+        market: input.market || i18n.market || "br",
+        timezone: input.timezone || i18n.defaultTimezone || "America/Sao_Paulo",
+        currency: input.currency || i18n.defaultCurrency || "BRL"
       };
     }
 

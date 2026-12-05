@@ -1,4 +1,6 @@
 const availability=window.BookingAvailability;
+const I18N=window.BookingI18n||{isPl:false,market:"br",locale:"pt-BR",defaultTimezone:"America/Sao_Paulo",defaultCurrency:"BRL",t:(pt)=>pt,translateError:(m,f)=>m||f,fmtDate:(iso)=>{if(!iso)return"—";const d=new Date(iso);return Number.isNaN(d.getTime())?"—":d.toLocaleDateString("pt-BR");},fmtMoney:(m,c)=>Number.isSafeInteger(m)?new Intl.NumberFormat("pt-BR",{style:"currency",currency:c||"BRL"}).format(m/100):"—"};
+const t=(pt,pl)=>I18N.t(pt,pl);
 const today=new Date();
 const isoDate=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const addDays=(date,n)=>{const d=new Date(date+"T12:00:00");d.setDate(d.getDate()+n);return isoDate(d);};
@@ -87,15 +89,21 @@ workspaceSelect.addEventListener("change",async()=>{
   render();toast("Espaço de trabalho alterado.");
  }catch(error){toast(error.message);workspaceSelect.value=workspaceAdapter.getSession().selectedTenantId||"";}
 });
-const titles={team:"Equipe e acessos",overview:"Visão geral",calendar:"Agenda semanal",appointments:"Agendamentos",professionals:"Profissionais",services:"Serviços",clients:"Clientes","public-page":"Página de reservas",settings:"Configurações",billing:"Plano e Pix","platform-admin":"Assinaturas (Admin)"};
+const titles={team:t("Equipe e acessos","Zespół i dostępy"),overview:t("Visão geral","Przegląd"),calendar:t("Agenda semanal","Grafik tygodniowy"),appointments:t("Agendamentos","Rezerwacje"),professionals:t("Profissionais","Specjaliści"),services:t("Serviços","Usługi"),clients:t("Clientes","Klienci"),"public-page":t("Página de reservas","Strona rezerwacji"),settings:t("Configurações","Ustawienia"),billing:t("Plano e Pix","Plan i BLIK"),"platform-admin":t("Assinaturas (Admin)","Subskrypcje (Admin)")};
 const content=document.getElementById("content");
 const escapeHTML=value=>String(value??"").replace(/[&<>\"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
 function formatDateBr(iso){
  if(!iso)return "—";
  const d=new Date(iso);
- return Number.isNaN(d.getTime())?"—":d.toLocaleDateString("pt-BR");
+ return Number.isNaN(d.getTime())?"—":d.toLocaleDateString(I18N.locale||"pt-BR");
 }
 function billingDemo(){
+ if(I18N.isPl){
+  return heading("Plan i BLIK","7 dni za darmo oraz oferta startowa 20,00 zł/mies. dla 10 pierwszych firm przez BLIK na telefon.")+
+   '<section class="panel settings-card"><div class="panel-heading"><div><h2>Oferta startowa · 20,00 zł/mies.</h2><p>Załóż konto firmowe, aby uruchomić 7-dniowy okres próbny i uzyskać indywidualny tytuł przelewu BLIK.</p></div><span class="status">7 dni za darmo</span></div>'+
+   '<div class="setting-row"><div><strong>Numer do przelewu BLIK na telefon</strong><small>786 847 620 · Alan da Silva Morais</small></div><span class="founder-pill">10 pierwszych firm · 20 PLN/mies.</span></div></section>'+
+   '<div class="demo-banner">Jesteś w lokalnym trybie demo. Załóż konto, aby uruchomić 7 dni za darmo.</div>';
+ }
  return heading("Plano e Pix","Teste grátis por 7 dias e oferta de lançamento de R$ 20,00/mês para os 10 primeiros clientes.")+
   '<section class="panel settings-card"><div class="panel-heading"><div><h2>Oferta de Lançamento · R$ 20,00/mês</h2><p>Crie a sua conta real para começar o teste gratuito de 7 dias e gerar o QR Code Pix exclusivo da sua empresa.</p></div><span class="status">7 dias grátis</span></div>'+
   '<div class="setting-row"><div><strong>Chave Pix oficial (CPF)</strong><small>34776327880 · Alan da Silva Morais</small></div><span class="founder-pill">Primeiros 10 clientes · R$ 20/mês</span></div></section>'+
@@ -104,14 +112,55 @@ function billingDemo(){
 function renderBillingViewHtml(data){
  const access=data?.access||{};
  const offer=data?.offer||{};
- const pix=data?.pix||{};
  const tenant=data?.tenant||{};
  const isLocked=access.allowed===false;
  const isPending=access.paymentStatus==="pending_review";
- const qrSvg=window.BookingPixQr&&pix.brCode?window.BookingPixQr.renderPixQrSvg(pix.brCode,204):"";
+ const isBlik=data?.paymentMethod==="blik"||data?.market==="pl"||(!data?.pix&&I18N.isPl);
  const slotsRemaining=Number.isFinite(offer.founderSlotsRemaining)?offer.founderSlotsRemaining:0;
  const slotsMax=offer.founderSlotsMax||10;
  const endIso=access.status==="active"?access.subscriptionEndsAt:access.trialEndsAt;
+
+ if(isBlik){
+  const blik=data?.blik||{phone:"786847620",phoneFormatted:"786 847 620",recipientName:"Alan da Silva Morais",amountFormatted:"20,00 zł",title:"",txid:""};
+  const statusBadge=isLocked?'<span class="status cancelled">Konto zablokowane</span>':access.status==="trialing"?'<span class="status pending">Okres próbny (7 dni)</span>':'<span class="status">Plan aktywny</span>';
+  const lockBanner=isLocked?
+   '<div class="billing-locked-banner"><div><strong>Dostęp zablokowany · Oczekiwanie na przelew BLIK</strong><p>'+escapeHTML(access.message||"7-dniowy okres próbny dobiegł końca. Wyślij przelew BLIK na numer 786 847 620 (20,00 zł) i zgłoś płatność poniżej, aby odblokować panel oraz publiczną stronę rezerwacji.")+'</p></div></div>':"";
+  const pendingBanner=isPending?
+   '<div class="billing-pending-banner"><strong>✓ Zgłoszenie przelewu BLIK wysłane</strong><span>Otrzymaliśmy Twoje zgłoszenie dnia '+escapeHTML(formatDateBr(access.paymentReportedAt))+' (Tytuł: <code>'+escapeHTML(blik.title||blik.txid||"")+'</code>). Zaraz po potwierdzeniu wpłaty na numer <b>'+escapeHTML(blik.phoneFormatted||"786 847 620")+'</b> odblokujemy konto na kolejne +30 dni.</span></div>':"";
+  const mailSubject=encodeURIComponent("Potwierdzenie BLIK AlanSM Booking - "+(tenant.name||tenant.slug||""));
+  const mailBody=encodeURIComponent("Cześć Alan,\n\nWysłałem przelew BLIK na kwotę 20,00 zł dla firmy "+(tenant.name||"")+" ("+(tenant.slug||"")+").\nTytuł przelewu: "+(blik.title||blik.txid||"")+"\n\nPozdrawiam.");
+  return heading(isLocked?"Odblokuj konto przez BLIK":"Plan i płatność BLIK na telefon",isLocked?"Twój okres próbny lub abonament wygasł. Opłać dostęp przez BLIK, aby dalej przyjmować rezerwacje online.":"Śledź swój 7-dniowy okres próbny i zarezerwuj miejsce w ofercie startowej.")+
+   lockBanner+pendingBanner+
+   '<div class="billing-grid">'+
+    '<section class="panel settings-card pix-card">'+
+     '<div class="panel-heading"><div><h2>'+(offer.eligible?'Oferta startowa · 20,00 zł/mies.':'Plan miesięczny AlanSM Booking')+'</h2><p>30 dni pełnego dostępu do panelu firmy oraz publicznej strony rezerwacji (0% prowizji).</p></div>'+statusBadge+'</div>'+
+     '<div class="billing-meta-grid">'+
+      '<div><small>Aktualny status</small><strong>'+(isLocked?"Zablokowane":access.status==="trialing"?"Okres próbny":access.status==="active"?"Aktywne":"Aktywne")+'</strong></div>'+
+      '<div><small>'+(access.status==="active"?"Ważne do":"Okres próbny do")+'</small><strong>'+escapeHTML(formatDateBr(endIso))+(Number.isFinite(access.daysRemaining)&&access.allowed?" ("+access.daysRemaining+" "+(access.daysRemaining===1?"dzień":"dni")+")":"")+'</strong></div>'+
+      '<div><small>Miejsca w ofercie 20 PLN</small><strong>'+escapeHTML(slotsRemaining+" z "+slotsMax+" wolnych")+'</strong></div>'+
+     '</div>'+
+     '<div class="blik-card-box">'+
+      '<div class="blik-header-badge"><span class="blik-chip">BLIK</span> Przelew na telefon BLIK · '+escapeHTML(blik.amountFormatted||"20,00 zł")+' / 30 dni</div>'+
+      '<div class="pix-key-row"><div><small>Numer telefonu BLIK</small><strong>'+escapeHTML(blik.phoneFormatted||"786 847 620")+'</strong></div><button type="button" class="primary-btn" data-action="copy-blik-phone" data-value="'+escapeHTML(blik.phone||"786847620")+'">Kopiuj numer</button></div>'+
+      '<div class="pix-key-row"><div><small>Tytuł przelewu (identyfikator firmy)</small><strong><code>'+escapeHTML(blik.title||blik.txid||"")+'</code></strong></div><button type="button" class="secondary-btn" data-action="copy-blik-title" data-value="'+escapeHTML(blik.title||blik.txid||"")+'">Kopiuj tytuł</button></div>'+
+      '<div class="pix-recipient-meta"><span><b>Odbiorca:</b> '+escapeHTML(blik.recipientName||"Alan da Silva Morais")+'</span><span><b>Kwota:</b> '+escapeHTML(blik.amountFormatted||"20,00 zł")+' (bez automatycznego odnawiania)</span></div>'+
+      '<ol class="blik-steps"><li>Otwórz aplikację swojego banku i wybierz <b>Przelew na telefon BLIK</b>.</li><li>Wpisz numer <b>'+escapeHTML(blik.phoneFormatted||"786 847 620")+'</b>, kwotę <b>'+escapeHTML(blik.amountFormatted||"20,00 zł")+'</b> oraz tytuł <b>'+escapeHTML(blik.title||blik.txid||"")+'</b>.</li><li>Po wysłaniu przelewu wypełnij formularz obok — odblokujemy Twoje konto ręcznie na +30 dni.</li></ol>'+
+     '</div>'+
+    '</section>'+
+    '<section class="panel settings-card">'+
+     '<div class="panel-heading"><div><h2>Wysłałem przelew BLIK</h2><p>Powiadom nas zaraz po wysłaniu przelewu na numer '+escapeHTML(blik.phoneFormatted||"786 847 620")+', abyśmy mogli szybko aktywować konto.</p></div></div>'+
+     '<form id="pixReportForm" class="form-grid">'+
+      '<div class="form-field"><label>Imię i nazwisko nadawcy przelewu BLIK</label><input name="payerName" required minlength="2" maxlength="100" placeholder="Imię i nazwisko widoczne w banku" value="'+escapeHTML(firebaseWorkspaceSession?.user?.displayName||"")+'"></div>'+
+      '<div class="form-field"><label>Uwagi lub godzina przelewu (opcjonalnie)</label><textarea name="note" rows="3" maxlength="300" placeholder="Np. Przelew BLIK wysłany dziś o 14:30 z mBank"></textarea></div>'+
+      '<div class="billing-form-actions"><button type="submit" class="primary-btn">Powiadom o wysłanym przelewie BLIK</button><a class="secondary-btn" style="text-decoration:none;" href="mailto:alanpkmorais@gmail.com?subject='+mailSubject+'&body='+mailBody+'">Wyślij potwierdzenie e-mailem</a></div>'+
+     '</form>'+
+     '<p class="billing-footnote">Aktywacja następuje po zaksięgowaniu przelewu BLIK na numer <b>'+escapeHTML(blik.phoneFormatted||"786 847 620")+'</b>. Żadne dane Twojej firmy, klientów ani rezerwacji nie są usuwane podczas blokady.</p>'+
+    '</section>'+
+   '</div>';
+ }
+
+ const pix=data?.pix||{};
+ const qrSvg=window.BookingPixQr&&pix.brCode?window.BookingPixQr.renderPixQrSvg(pix.brCode,204):"";
  const statusBadge=isLocked?'<span class="status cancelled">Conta bloqueada</span>':access.status==="trialing"?'<span class="status pending">Teste grátis (7 dias)</span>':'<span class="status">Plano ativo</span>';
  const lockBanner=isLocked?
   '<div class="billing-locked-banner"><div><strong>Acesso bloqueado · Pagamento Pix pendente</strong><p>'+escapeHTML(access.message||"O período gratuito de 7 dias terminou. Faça o Pix para a chave 34776327880 e avise abaixo para liberarmos o acesso da sua empresa e da sua página pública.")+'</p></div></div>':"";
@@ -153,35 +202,42 @@ function renderBillingViewHtml(data){
 function renderPlatformAdminHtml(data){
  const s=data?.summary||{};
  const list=Array.isArray(data?.tenants)?data.tenants:[];
- const rows=list.map(t=>{
-  const statusChip=!t.accessAllowed?'<span class="status cancelled">Bloqueado</span>':t.subscriptionStatus==="trialing"?'<span class="status pending">Teste ('+(t.daysRemaining??0)+'d)</span>':'<span class="status">Ativo ('+(t.daysRemaining??"—")+'d)</span>';
-  const validUntil=t.subscriptionStatus==="active"?formatDateBr(t.subscriptionEndsAt):formatDateBr(t.trialEndsAt);
-  const pixInfo=t.paymentStatus==="pending_review"
-   ?'<div class="pix-review-badge"><strong>Pix avisado!</strong><small>'+escapeHTML(t.paymentPayerName||t.paymentReportedByEmail||"Cliente")+' · '+escapeHTML(formatDateBr(t.paymentReportedAt))+'</small>'+(t.paymentNote?'<small>'+escapeHTML(t.paymentNote)+'</small>':"")+'</div>'
-   :(t.paymentStatus==="approved"?'<small style="color:#159b72;">Aprovado em '+escapeHTML(formatDateBr(t.lastPaymentApprovedAt))+'</small>':'<small style="color:#8a94a5;">Sem aviso</small>');
-  const canUseFounder=(s.founderSlotsRemaining>0)||(t.planId==="founder-20"&&t.subscriptionStatus==="active");
-  const activatePlan=canUseFounder?"founder-20":"standard";
-  const activateLabel=canUseFounder?"Liberar +30d (R$ 20)":"Liberar +30d (Padrão)";
+ const rows=list.map(item=>{
+  const isPlTenant=item.market==="pl"||item.paymentMethod==="blik";
+  const marketPill=isPlTenant?'<span class="market-pill is-pl">🇵🇱 BLIK</span>':'<span class="market-pill">🇧🇷 Pix</span>';
+  const statusChip=!item.accessAllowed?'<span class="status cancelled">'+t("Bloqueado","Zablokowane")+'</span>':item.subscriptionStatus==="trialing"?'<span class="status pending">'+t("Teste","Próbny")+' ('+(item.daysRemaining??0)+'d)</span>':'<span class="status">'+t("Ativo","Aktywne")+' ('+(item.daysRemaining??"—")+'d)</span>';
+  const validUntil=item.subscriptionStatus==="active"?formatDateBr(item.subscriptionEndsAt):formatDateBr(item.trialEndsAt);
+  const payLabel=isPlTenant?"BLIK":"Pix";
+  const pixInfo=item.paymentStatus==="pending_review"
+   ?'<div class="pix-review-badge"><strong>'+payLabel+' '+t("avisado!","zgłoszony!")+'</strong><small>'+escapeHTML(item.paymentPayerName||item.paymentReportedByEmail||"Cliente")+' · '+escapeHTML(formatDateBr(item.paymentReportedAt))+'</small>'+(item.paymentNote?'<small>'+escapeHTML(item.paymentNote)+'</small>':"")+'</div>'
+   :(item.paymentStatus==="approved"?'<small style="color:#159b72;">'+t("Aprovado em ","Zatwierdzone ")+escapeHTML(formatDateBr(item.lastPaymentApprovedAt))+'</small>':'<small style="color:#8a94a5;">'+t("Sem aviso","Brak zgłoszeń")+'</small>');
+  const founderId=isPlTenant?"founder-20-pl":"founder-20";
+  const slotsLeft=isPlTenant?(s.founderSlotsRemainingPl??10):(s.founderSlotsRemaining??10);
+  const canUseFounder=(slotsLeft>0)||(item.planId===founderId&&item.subscriptionStatus==="active");
+  const activatePlan=canUseFounder?founderId:"standard";
+  const activateLabel=canUseFounder
+   ?(isPlTenant?t("Liberar +30d (20 PLN)","Aktywuj +30d (20 PLN)"):t("Liberar +30d (R$ 20)","Aktywuj +30d (R$ 20)"))
+   :t("Liberar +30d (Padrão)","Aktywuj +30d (Standard)");
   return [
-   '<strong>'+escapeHTML(t.name)+'</strong><br><small style="color:#7d8798;">?s='+escapeHTML(t.slug)+' · '+escapeHTML(t.planId)+'</small>',
+   '<strong>'+escapeHTML(item.name)+'</strong> '+marketPill+'<br><small style="color:#7d8798;">?s='+escapeHTML(item.slug)+' · '+escapeHTML(item.planId)+'</small>',
    statusChip,
    escapeHTML(validUntil),
    pixInfo,
    '<div class="admin-actions-cell">'+
-    '<button type="button" class="primary-btn" style="padding:5px 9px;font-size:10px;" data-action="admin-sub" data-tenant-id="'+escapeHTML(t.tenantId)+'" data-sub-action="activate" data-days="30" data-plan="'+activatePlan+'">'+activateLabel+'</button>'+
-    '<button type="button" class="secondary-btn" style="padding:5px 8px;font-size:10px;" data-action="admin-sub" data-tenant-id="'+escapeHTML(t.tenantId)+'" data-sub-action="extend_trial" data-days="7">+7d teste</button>'+
-    '<button type="button" class="secondary-btn" style="padding:5px 8px;font-size:10px;color:#bd4545;border-color:#f1caca;" data-action="admin-sub" data-tenant-id="'+escapeHTML(t.tenantId)+'" data-sub-action="expire">Bloquear</button>'+
+    '<button type="button" class="primary-btn" style="padding:5px 9px;font-size:10px;" data-action="admin-sub" data-tenant-id="'+escapeHTML(item.tenantId)+'" data-sub-action="activate" data-days="30" data-plan="'+activatePlan+'">'+activateLabel+'</button>'+
+    '<button type="button" class="secondary-btn" style="padding:5px 8px;font-size:10px;" data-action="admin-sub" data-tenant-id="'+escapeHTML(item.tenantId)+'" data-sub-action="extend_trial" data-days="7">'+t("+7d teste","+7d próbny")+'</button>'+
+    '<button type="button" class="secondary-btn" style="padding:5px 8px;font-size:10px;color:#bd4545;border-color:#f1caca;" data-action="admin-sub" data-tenant-id="'+escapeHTML(item.tenantId)+'" data-sub-action="expire">'+t("Bloquear","Zablokuj")+'</button>'+
    '</div>'
   ];
  });
- return heading("Assinaturas e liberações Pix","Painel exclusivo do administrador da plataforma · Chave Pix 34776327880.")+
+ return heading(t("Assinaturas e liberações (Pix & BLIK)","Subskrypcje i aktywacje (Pix & BLIK)"),t("Painel exclusivo do administrador · 🇧🇷 Pix 34776327880 · 🇵🇱 BLIK 786 847 620.","Panel administratora platformy · 🇧🇷 Pix 34776327880 · 🇵🇱 BLIK 786 847 620."))+
   '<div class="stats-grid">'+
-   '<div class="stat-card"><div class="stat-top">Vagas Oferta R$ 20</div><div class="stat-value">'+escapeHTML((s.founderSlotsUsed||0)+" / "+(s.founderSlotsMax||10))+'</div><div class="stat-foot">'+escapeHTML((s.founderSlotsRemaining??10)+" vagas disponíveis")+'</div></div>'+
-   '<div class="stat-card"><div class="stat-top">Pix aguardando revisão</div><div class="stat-value">'+escapeHTML(s.pendingPixReview||0)+'</div><div class="stat-foot">Prioridade de liberação</div></div>'+
-   '<div class="stat-card"><div class="stat-top">Contas bloqueadas</div><div class="stat-value">'+escapeHTML(s.expiredCount||0)+'</div><div class="stat-foot">Aguardando renovação Pix</div></div>'+
-   '<div class="stat-card"><div class="stat-top">Total de empresas</div><div class="stat-value">'+escapeHTML(s.totalTenants||0)+'</div><div class="stat-foot">'+escapeHTML((s.trialingCount||0)+" em teste · "+(s.activePaidCount||0)+" pagas")+'</div></div>'+
+   '<div class="stat-card"><div class="stat-top">'+t("🇧🇷 Oferta R$ 20 (Pix)","🇧🇷 Oferta R$ 20 (Pix)")+'</div><div class="stat-value">'+escapeHTML((s.founderSlotsUsed||0)+" / "+(s.founderSlotsMax||10))+'</div><div class="stat-foot">'+escapeHTML((s.founderSlotsRemaining??10)+t(" vagas livres"," wolnych miejsc"))+'</div></div>'+
+   '<div class="stat-card"><div class="stat-top">'+t("🇵🇱 Oferta 20 PLN (BLIK)","🇵🇱 Oferta 20 PLN (BLIK)")+'</div><div class="stat-value">'+escapeHTML((s.founderSlotsUsedPl||0)+" / "+(s.founderSlotsMaxPl||10))+'</div><div class="stat-foot">'+escapeHTML((s.founderSlotsRemainingPl??10)+t(" vagas livres"," wolnych miejsc"))+'</div></div>'+
+   '<div class="stat-card"><div class="stat-top">'+t("Pagamentos em revisão","Zgłoszone płatności")+'</div><div class="stat-value">'+escapeHTML(s.pendingPixReview||0)+'</div><div class="stat-foot">'+t("Prioridade de liberação","Oczekuje na aktywację")+'</div></div>'+
+   '<div class="stat-card"><div class="stat-top">'+t("Total de empresas","Wszystkie firmy")+'</div><div class="stat-value">'+escapeHTML(s.totalTenants||0)+'</div><div class="stat-foot">'+escapeHTML((s.trialingCount||0)+t(" teste · "," próbnych · ")+(s.activePaidCount||0)+t(" pagas · "," płatnych · ")+(s.expiredCount||0)+t(" bloq."," zablok."))+'</div></div>'+
   '</div>'+
-  table(["EMPRESA","ESTADO","VALIDADE","AVISO PIX","AÇÕES"],rows);
+  table([t("EMPRESA","FIRMA"),t("ESTADO","STATUS"),t("VALIDADE","WAŻNOŚĆ"),t("PAGAMENTO","PŁATNOŚĆ"),t("AÇÕES","AKCJE")],rows);
 }
 function heading(title,sub,action=""){return `<div class="page-heading"><div><div class="eyebrow">${escapeHTML(activeWorkspaceName)}</div><h1>${title}</h1><p>${sub}</p></div>${action}</div>`;}
 function table(headers,rows){return `<div class="panel table-wrap"><table class="data-table"><thead><tr>${headers.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.length?rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join(""):`<tr><td colspan="${headers.length}" class="empty-state">Nenhum registo encontrado.</td></tr>`}</tbody></table></div>`;}
@@ -268,7 +324,7 @@ function renderFirebaseView(){
  document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===state.view));
  if(!tenantId){content.innerHTML=heading("Selecione uma empresa","Escolha um espaço de trabalho para carregar os dados.")+'<div class="panel settings-card">Esta conta tem mais de uma empresa. Selecione uma no menu lateral.</div>';return;}
  if(state.view==="billing"){
-  content.innerHTML=heading("A carregar plano e Pix...","A gerar dados de pagamento e estado da assinatura.")+'<div class="panel settings-card">A consultar informações de assinatura...</div>';
+  content.innerHTML=heading(t("A carregar plano e Pix...","Ładowanie planu i danych BLIK..."),t("A gerar dados de pagamento e estado da assinatura.","Pobieranie statusu subskrypcji i danych płatności."))+'<div class="panel settings-card">'+t("A consultar informações de assinatura...","Trwa ładowanie danych subskrypcji...")+'</div>';
   (async()=>{
    try{
     const billingData=await firebaseWorkspaceAdapter.getBillingStatus({tenantId});
@@ -277,13 +333,13 @@ function renderFirebaseView(){
    }catch(error){
     if(version!==firebaseLoadVersion)return;
     const isPerm=error?.code==="permission-denied"||error?.status===403;
-    content.innerHTML=heading("Plano e Pix",isPerm?"Acesso restrito ao proprietário ou administrador.":"Não foi possível carregar os dados da assinatura.")+
-     '<div class="panel settings-card">'+(isPerm?"Peça ao proprietário ou administrador da empresa para concluir a renovação via Pix (chave 34776327880).":escapeHTML(error.message||"Erro ao consultar assinatura."))+'</div>';
+    content.innerHTML=heading(t("Plano e Pix","Plan i BLIK"),isPerm?t("Acesso restrito ao proprietário ou administrador.","Dostęp tylko dla właściciela lub administratora."):t("Não foi possível carregar os dados da assinatura.","Nie udało się załadować danych subskrypcji."))+
+     '<div class="panel settings-card">'+(isPerm?t("Peça ao proprietário ou administrador da empresa para concluir a renovação via Pix (chave 34776327880).","Poproś właściciela lub administratora firmy o opłacenie dostępu przelewem BLIK na numer 786 847 620."):escapeHTML(error.message||t("Erro ao consultar assinatura.","Błąd pobierania danych subskrypcji.")))+'</div>';
    }
   })();
   return;
  }
- content.innerHTML=heading("A carregar dados...","A consultar o espaço de trabalho selecionado.")+'<div class="panel settings-card">A carregar informações do Firebase...</div>';
+ content.innerHTML=heading(t("A carregar dados...","Ładowanie danych..."),t("A consultar o espaço de trabalho selecionado.","Pobieranie danych wybranej firmy."))+'<div class="panel settings-card">'+t("A carregar informações do Firebase...","Ładowanie informacji z systemu...")+'</div>';
  (async()=>{
   try{
    const [catalog,agendaResult,scheduleSettings]=await Promise.all([
@@ -295,16 +351,16 @@ function renderFirebaseView(){
    firebaseCatalog=catalog;
    const pros=Array.isArray(catalog.professionals)?catalog.professionals:[];
    const services=Array.isArray(catalog.services)?catalog.services:[];
-   const proName=id=>pros.find(p=>p.id===id)?.name||"Profissional";
-   const serviceName=id=>services.find(s=>s.id===id)?.name||"Serviço";
+   const proName=id=>pros.find(p=>p.id===id)?.name||t("Profissional","Specjalista");
+   const serviceName=id=>services.find(s=>s.id===id)?.name||t("Serviço","Usługa");
    const items=Array.isArray(agendaResult.appointments)?agendaResult.appointments:[];
    updateAppointmentsBadge(items.length);
    const pendingNotifications=items.filter(a=>a.status==="pending").map(a=>({
     id:"appt-pending-"+a.id,
-    title:"Agendamento pendente",
-    message:(a.clientName||"Cliente")+" · "+serviceName(a.serviceId)+" ("+new Date(a.startAtMs).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})+")",
+    title:t("Agendamento pendente","Oczekująca rezerwacja"),
+    message:(a.clientName||t("Cliente","Klient"))+" · "+serviceName(a.serviceId)+" ("+new Date(a.startAtMs).toLocaleString(I18N.locale,{dateStyle:"short",timeStyle:"short"})+")",
     view:"appointments",
-    viewLabel:"Agendamentos",
+    viewLabel:t("Agendamentos","Rezerwacje"),
     read:false
    }));
    window.BookingDashboardControls?.setNotifications?.(pendingNotifications);
@@ -313,45 +369,50 @@ function renderFirebaseView(){
     const clientResult=await firebaseWorkspaceAdapter.getClients({tenantId}).catch(()=>({clients:[]}));
     clients=Array.isArray(clientResult.clients)?clientResult.clients:[];
    }
-   const money=(minor,currency)=>Number.isSafeInteger(minor)?new Intl.NumberFormat("pt-BR",{style:"currency",currency:currency||"BRL"}).format(minor/100):"—";
-   const dateTime=a=>new Date(a.startAtMs).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"});
-   const statusLabel={booked:"Reservado",confirmed:"Confirmado",pending:"Pendente",cancelled:"Cancelado",completed:"Concluído",no_show:"Não compareceu"};
+   const money=(minor,currency)=>Number.isSafeInteger(minor)?new Intl.NumberFormat(I18N.locale,{style:"currency",currency:currency||activeTenant?.currency||I18N.defaultCurrency}).format(minor/100):"—";
+   const dateTime=a=>new Date(a.startAtMs).toLocaleString(I18N.locale,{dateStyle:"short",timeStyle:"short"});
+   const statusLabel={booked:t("Reservado","Zarezerwowana"),confirmed:t("Confirmado","Potwierdzona"),pending:t("Pendente","Oczekująca"),cancelled:t("Cancelado","Anulowana"),completed:t("Concluído","Zakończona"),no_show:t("Não compareceu","Nieobecność")};
    const rowItems=items.slice().sort((a,b)=>a.startAtMs-b.startAtMs).map(a=>{
      const isTerminal=["cancelled","completed","no_show"].includes(a.status);
-     const cName = a.clientName || (a.clientId?"Cliente · "+a.clientId.slice(0,7):"Cliente não identificado");
+     const cName = a.clientName || (a.clientId?t("Cliente","Klient")+" · "+a.clientId.slice(0,7):t("Cliente não identificado","Klient anonimowy"));
      return [
        "<strong>"+escapeHTML(dateTime(a))+"</strong>",
        escapeHTML(cName),
        escapeHTML(serviceName(a.serviceId)),escapeHTML(proName(a.professionalId)),
        '<span class="status '+(a.status==="cancelled"?"cancelled":a.status==="pending"?"pending":"")+'">'+escapeHTML(statusLabel[a.status]||a.status)+'</span>',
-       isTerminal ? '<small style="color:#8a94a5;">Finalizado</small>' :
-         ('<button class="secondary-btn" style="padding:4px 8px;font-size:10px;" data-action="update-appointment-status" data-id="'+escapeHTML(a.id)+'" data-status="completed">Concluir</button> '+
-          '<button class="secondary-btn" style="padding:4px 8px;font-size:10px;" data-action="update-appointment-status" data-id="'+escapeHTML(a.id)+'" data-status="no_show">Não compareceu</button> '+
-          '<button class="secondary-btn" style="padding:4px 8px;font-size:10px;" data-action="cancel-firebase-appointment" data-id="'+escapeHTML(a.id)+'">Cancelar</button>')
+       isTerminal ? '<small style="color:#8a94a5;">'+t("Finalizado","Zakończona")+'</small>' :
+         ('<button class="secondary-btn" style="padding:4px 8px;font-size:10px;" data-action="update-appointment-status" data-id="'+escapeHTML(a.id)+'" data-status="completed">'+t("Concluir","Zakończ")+'</button> '+
+          '<button class="secondary-btn" style="padding:4px 8px;font-size:10px;" data-action="update-appointment-status" data-id="'+escapeHTML(a.id)+'" data-status="no_show">'+t("Não compareceu","Nieobecność")+'</button> '+
+          '<button class="secondary-btn" style="padding:4px 8px;font-size:10px;" data-action="cancel-firebase-appointment" data-id="'+escapeHTML(a.id)+'">'+t("Cancelar","Anuluj")+'</button>')
      ];
    });
-   const tableHtml=(headers,rows)=>'<div class="panel table-wrap"><table class="data-table"><thead><tr>'+headers.map(h=>"<th>"+h+"</th>").join("")+'</tr></thead><tbody>'+(rows.length?rows.map(r=>"<tr>"+r.map(c=>"<td>"+c+"</td>").join("")+"</tr>").join(""):'<tr><td colspan="'+headers.length+'" class="empty-state">Nenhum registo encontrado.</td></tr>')+'</tbody></table></div>';
+   const tableHtml=(headers,rows)=>'<div class="panel table-wrap"><table class="data-table"><thead><tr>'+headers.map(h=>"<th>"+h+"</th>").join("")+'</tr></thead><tbody>'+(rows.length?rows.map(r=>"<tr>"+r.map(c=>"<td>"+c+"</td>").join("")+"</tr>").join(""):'<tr><td colspan="'+headers.length+'" class="empty-state">'+t("Nenhum registo encontrado.","Brak wyników.")+'</td></tr>')+'</tbody></table></div>';
    const firebaseModeLabel=window.BookingFirebaseRuntime?.mode==="firebase-emulator"?"Firebase Emulator":"Firebase";
-   const firebaseModeDescription=window.BookingFirebaseRuntime?.mode==="firebase-emulator"?"Esta integração utiliza emuladores locais.":"Esta integração utiliza o projeto Firebase configurado.";
-   const demoNotice='<div class="demo-banner">Dados carregados do '+firebaseModeLabel+'. Nenhum dado fictício será exibido aqui. '+firebaseModeDescription+'</div>';
+   const firebaseModeDescription=window.BookingFirebaseRuntime?.mode==="firebase-emulator"?t("Esta integração utiliza emuladores locais.","Połączenie z lokalnym emulatorem."):t("Esta integração utiliza o projeto Firebase configurado.","Dane firmy są bezpiecznie zapisywane w chmurze.");
+   const demoNotice=I18N.isPl?'<div class="demo-banner">Dane pobrane z '+firebaseModeLabel+'. '+firebaseModeDescription+'</div>':'<div class="demo-banner">Dados carregados do '+firebaseModeLabel+'. Nenhum dado fictício será exibido aqui. '+firebaseModeDescription+'</div>';
    let body="";
    if(state.view==="overview"){
     let trialBanner="";
+    const isPlTenant=activeTenant?.market==="pl"||I18N.isPl;
     if(activeTenant&&activeTenant.subscriptionStatus==="trialing"){
      const daysLeft=Number.isFinite(activeTenant.daysRemaining)?activeTenant.daysRemaining:7;
-     trialBanner='<div class="trial-banner"><div><strong>Teste gratuito ativo · '+daysLeft+' dia'+(daysLeft===1?'':'s')+' restante'+(daysLeft===1?'':'s')+'</strong><small>Garanta a oferta de lançamento (10 primeiros clientes) por R$ 20,00/mês via Pix antes do término.</small></div><button type="button" class="primary-btn" data-view="billing">Ver oferta R$ 20/mês e Pix →</button></div>';
+     trialBanner=isPlTenant
+      ?'<div class="trial-banner"><div><strong>Okres próbny aktywny · pozostało '+daysLeft+' '+(daysLeft===1?'dzień':'dni')+'</strong><small>Zarezerwuj ofertę startową (10 pierwszych firm) za 20,00 zł/mies. przez BLIK na telefon (786 847 620).</small></div><button type="button" class="primary-btn" data-view="billing">Zobacz ofertę 20 PLN i BLIK →</button></div>'
+      :'<div class="trial-banner"><div><strong>Teste gratuito ativo · '+daysLeft+' dia'+(daysLeft===1?'':'s')+' restante'+(daysLeft===1?'':'s')+'</strong><small>Garanta a oferta de lançamento (10 primeiros clientes) por R$ 20,00/mês via Pix antes do término.</small></div><button type="button" class="primary-btn" data-view="billing">Ver oferta R$ 20/mês e Pix →</button></div>';
     }else if(activeTenant&&activeTenant.subscriptionStatus==="active"&&Number.isFinite(activeTenant.daysRemaining)&&activeTenant.daysRemaining<=5){
-     trialBanner='<div class="trial-banner"><div><strong>Renovação próxima · '+activeTenant.daysRemaining+' dia'+(activeTenant.daysRemaining===1?'':'s')+' restante'+(activeTenant.daysRemaining===1?'':'s')+'</strong><small>Renove via Pix para manter o painel e sua página pública sempre ativos.</small></div><button type="button" class="secondary-btn" data-view="billing">Renovar via Pix →</button></div>';
+     trialBanner=isPlTenant
+      ?'<div class="trial-banner"><div><strong>Zbliża się odnowienie · pozostało '+activeTenant.daysRemaining+' '+(activeTenant.daysRemaining===1?'dzień':'dni')+'</strong><small>Przedłuż dostęp przelewem BLIK, aby panel i strona rezerwacji pozostały aktywne.</small></div><button type="button" class="secondary-btn" data-view="billing">Odnów przez BLIK →</button></div>'
+      :'<div class="trial-banner"><div><strong>Renovação próxima · '+activeTenant.daysRemaining+' dia'+(activeTenant.daysRemaining===1?'':'s')+' restante'+(activeTenant.daysRemaining===1?'':'s')+'</strong><small>Renove via Pix para manter o painel e sua página pública sempre ativos.</small></div><button type="button" class="secondary-btn" data-view="billing">Renovar via Pix →</button></div>';
     }
-    body=heading("Visão geral","Resumo dos dados reais desta empresa.",'<button class="primary-btn" data-action="new-firebase-appointment">＋ Novo agendamento</button>')+
+    body=heading(t("Visão geral","Przegląd"),t("Resumo dos dados reais desta empresa.","Podsumowanie bieżącej działalności Twojej firmy."),'<button class="primary-btn" data-action="new-firebase-appointment">'+t("＋ Novo agendamento","＋ Nowa rezerwacja")+'</button>')+
      trialBanner+
-     '<div class="stats-grid"><div class="stat-card"><div class="stat-top">Agendamentos no período</div><div class="stat-value">'+items.length+'</div><div class="stat-foot">Consulta limitada a 31 dias</div></div><div class="stat-card"><div class="stat-top">Profissionais ativos</div><div class="stat-value">'+pros.length+'</div><div class="stat-foot">Catálogo da empresa</div></div><div class="stat-card"><div class="stat-top">Serviços ativos</div><div class="stat-value">'+services.length+'</div><div class="stat-foot">Catálogo da empresa</div></div></div>'+
-     '<div class="panel settings-card"><h2>Agendamentos recentes</h2>'+tableHtml(["DATA / HORÁRIO","CLIENTE","SERVIÇO","PROFISSIONAL","ESTADO","AÇÕES"],rowItems.slice(0,8))+'</div>';
+     '<div class="stats-grid"><div class="stat-card"><div class="stat-top">'+t("Agendamentos no período","Rezerwacje w okresie")+'</div><div class="stat-value">'+items.length+'</div><div class="stat-foot">'+t("Consulta limitada a 31 dias","Zakres 31 dni")+'</div></div><div class="stat-card"><div class="stat-top">'+t("Profissionais ativos","Aktywni specjaliści")+'</div><div class="stat-value">'+pros.length+'</div><div class="stat-foot">'+t("Catálogo da empresa","Zespół firmy")+'</div></div><div class="stat-card"><div class="stat-top">'+t("Serviços ativos","Aktywne usługi")+'</div><div class="stat-value">'+services.length+'</div><div class="stat-foot">'+t("Catálogo da empresa","Oferta firmy")+'</div></div></div>'+
+     '<div class="panel settings-card"><h2>'+t("Agendamentos recentes","Najbliższe rezerwacje")+'</h2>'+tableHtml([t("DATA / HORÁRIO","DATA / GODZINA"),t("CLIENTE","KLIENT"),t("SERVIÇO","USŁUGA"),t("PROFISSIONAL","SPECJALISTA"),t("ESTADO","STATUS"),t("AÇÕES","AKCJE")],rowItems.slice(0,8))+'</div>';
    }else if(state.view==="calendar"){
     const anchor=addDays(isoDate(today),state.weekOffset*7);
     const dates=availability.weekDates(anchor);
-    const labels=["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"];
-    const fmt=d=>new Date(d+"T12:00:00").toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});
+    const labels=I18N.isPl?["Pon","Wt","Śr","Czw","Pt","Sob","Nd"]:["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"];
+    const fmt=d=>new Date(d+"T12:00:00").toLocaleDateString(I18N.locale,{day:"2-digit",month:"2-digit"});
     const people=pros.map(p=>p.name);
     const filter=state.calendarProfessional;
     const companySched=scheduleSettings?.companySchedule||{};
@@ -375,13 +436,13 @@ function renderFirebaseView(){
 
       return '<div class="week-day '+(isClosed?"closed":"")+'">'+
         '<div class="week-day-head"><strong>'+labels[i]+'</strong><span>'+fmt(date)+'</span></div>'+
-        (isClosed?'<div class="day-closed">'+(isClosedException?"Fechado (exceção)":"Fechado")+'</div>':
+        (isClosed?'<div class="day-closed">'+(isClosedException?t("Fechado (exceção)","Zamknięte (wyjątek)"):t("Fechado","Zamknięte"))+'</div>':
           '<div class="day-hours">'+hours.start+' – '+hours.end+'</div>'+
           (dayAppts.length?dayAppts.sort((a,b)=>a.startAtMs-b.startAtMs).map(a=>{
-            const timeStr=new Date(a.startAtMs).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
+            const timeStr=new Date(a.startAtMs).toLocaleTimeString(I18N.locale,{hour:"2-digit",minute:"2-digit"});
             const sName=serviceName(a.serviceId);
             const pName=proName(a.professionalId);
-            const cName=a.clientName||"Cliente";
+            const cName=a.clientName||t("Cliente","Klient");
             return '<div class="calendar-event '+(a.status==="pending"?"event-pending":"")+'">'+
               '<strong>'+escapeHTML(timeStr)+' · '+escapeHTML(cName)+'</strong>'+
               '<small>'+escapeHTML(sName)+'<br>'+escapeHTML(pName)+' · '+escapeHTML(statusLabel[a.status]||a.status)+'</small>'+
@@ -391,116 +452,117 @@ function renderFirebaseView(){
                   '<button class="secondary-btn" style="padding:2px 5px;font-size:8px;" data-action="cancel-firebase-appointment" data-id="'+escapeHTML(a.id)+'">✕</button>':
                   '') +
               '</div></div>';
-          }).join(""): '<div class="day-empty">Sem reservas</div>')+
-          dayBlocks.map(b=>'<div class="calendar-block"><strong>'+escapeHTML(b.start)+'–'+escapeHTML(b.end)+'</strong><small>'+escapeHTML(b.reason||"Bloqueio")+'</small></div>').join('')
+          }).join(""): '<div class="day-empty">'+t("Sem reservas","Brak rezerwacji")+'</div>')+
+          dayBlocks.map(b=>'<div class="calendar-block"><strong>'+escapeHTML(b.start)+'–'+escapeHTML(b.end)+'</strong><small>'+escapeHTML(b.reason||t("Bloqueio","Blokada"))+'</small></div>').join('')
         )+
       '</div>';
     }).join("");
 
-    body=heading("Agenda semanal","Visualize horários, reservas e bloqueios da equipa.",'<button class="primary-btn" data-action="new-firebase-appointment">＋ Novo agendamento</button>')+
+    body=heading(t("Agenda semanal","Grafik tygodniowy"),t("Visualize horários, reservas e bloqueios da equipa.","Przeglądaj godziny pracy, rezerwacje i blokady zespołu."),'<button class="primary-btn" data-action="new-firebase-appointment">'+t("＋ Novo agendamento","＋ Nowa rezerwacja")+'</button>')+
       '<div class="calendar-toolbar"><div class="toolbar">'+
-      '<button class="secondary-btn" data-action="week-prev">← Anterior</button>'+
-      '<button class="secondary-btn" data-action="week-current">Esta semana</button>'+
-      '<button class="secondary-btn" data-action="week-next">Próxima →</button>'+
-      '</div><label class="filter-label">Profissional <select id="calendarProfessional"><option>Todos</option>'+
+      '<button class="secondary-btn" data-action="week-prev">'+t("← Anterior","← Poprzedni")+'</button>'+
+      '<button class="secondary-btn" data-action="week-current">'+t("Esta semana","Ten tydzień")+'</button>'+
+      '<button class="secondary-btn" data-action="week-next">'+t("Próxima →","Następny →")+'</button>'+
+      '</div><label class="filter-label">'+t("Profissional","Specjalista")+' <select id="calendarProfessional"><option value="Todos">'+t("Todos","Wszyscy")+'</option>'+
       people.map(p=>'<option '+(p===filter?"selected":"")+'>'+escapeHTML(p)+'</option>').join("")+
       '</select></label></div><div class="week-grid">'+columns+'</div>'+
-      '<div class="schedule-legend"><span><i></i> Confirmado</span><span><i class="pending-dot"></i> Pendente</span><span><i class="blocked-dot"></i> Bloqueio</span></div>';
+      '<div class="schedule-legend"><span><i></i> '+t("Confirmado","Potwierdzona")+'</span><span><i class="pending-dot"></i> '+t("Pendente","Oczekująca")+'</span><span><i class="blocked-dot"></i> '+t("Bloqueio","Blokada")+'</span></div>';
    }else if(state.view==="appointments"){
-    body=heading("Agendamentos","Registos devolvidos pelo backend da empresa.",'<button class="primary-btn" data-action="new-firebase-appointment">＋ Novo agendamento</button>')+
-     '<div class="toolbar"><input class="search-input" id="search" placeholder="Pesquisar serviço ou profissional..." value="'+escapeHTML(state.query)+'"></div>'+
-     tableHtml(["DATA / HORÁRIO","CLIENTE","SERVIÇO","PROFISSIONAL","ESTADO","AÇÕES"],rowItems.filter(r=>r.join(" ").toLowerCase().includes(state.query.toLowerCase())));
+    body=heading(t("Agendamentos","Rezerwacje"),t("Registos devolvidos pelo backend da empresa.","Lista wszystkich rezerwacji Twojej firmy."),'<button class="primary-btn" data-action="new-firebase-appointment">'+t("＋ Novo agendamento","＋ Nowa rezerwacja")+'</button>')+
+     '<div class="toolbar"><input class="search-input" id="search" placeholder="'+t("Pesquisar serviço ou profissional...","Szukaj klienta, usługi lub specjalisty...")+'" value="'+escapeHTML(state.query)+'"></div>'+
+     tableHtml([t("DATA / HORÁRIO","DATA / GODZINA"),t("CLIENTE","KLIENT"),t("SERVIÇO","USŁUGA"),t("PROFISSIONAL","SPECJALISTA"),t("ESTADO","STATUS"),t("AÇÕES","AKCJE")],rowItems.filter(r=>r.join(" ").toLowerCase().includes(state.query.toLowerCase())));
    }else if(state.view==="professionals"){
-    body=heading("Profissionais","Cadastre, edite ou desative membros da equipa.")+
-     '<div class="panel settings-card"><form id="firebaseProfessionalForm" class="form-grid"><input type="hidden" name="itemId"><label>Nome<input name="name" required minlength="2" maxlength="100"></label><label>Cor<input name="color" type="color" value="#336699"></label><button class="primary-btn" type="submit">Guardar profissional</button><button class="secondary-btn" type="button" data-action="clear-catalog-form">Limpar</button></form></div>'+
-     tableHtml(["PROFISSIONAL","ESTADO","AÇÕES"],pros.map(p=>["<strong>"+escapeHTML(p.name)+"</strong>",'<span class="status">'+escapeHTML(p.status||"Ativo")+'</span>','<button class="secondary-btn" data-action="edit-catalog" data-kind="professional" data-id="'+escapeHTML(p.id)+'" data-name="'+escapeHTML(p.name)+'" data-color="'+escapeHTML(p.color||"#336699")+'">Editar</button> <button class="secondary-btn" data-action="deactivate-catalog" data-kind="professional" data-id="'+escapeHTML(p.id)+'">Desativar</button>']));
+    body=heading(t("Profissionais","Specjaliści"),t("Cadastre, edite ou desative membros da equipa.","Dodawaj, edytuj lub dezaktywuj członków zespołu."))+
+     '<div class="panel settings-card"><form id="firebaseProfessionalForm" class="form-grid"><input type="hidden" name="itemId"><label>'+t("Nome","Imię i nazwisko")+'<input name="name" required minlength="2" maxlength="100"></label><label>'+t("Cor","Kolor")+'<input name="color" type="color" value="#336699"></label><button class="primary-btn" type="submit">'+t("Guardar profissional","Zapisz specjalistę")+'</button><button class="secondary-btn" type="button" data-action="clear-catalog-form">'+t("Limpar","Wyczyść")+'</button></form></div>'+
+     tableHtml([t("PROFISSIONAL","SPECJALISTA"),t("ESTADO","STATUS"),t("AÇÕES","AKCJE")],pros.map(p=>["<strong>"+escapeHTML(p.name)+"</strong>",'<span class="status">'+escapeHTML(p.status==="active"?t("Ativo","Aktywny"):(p.status||t("Ativo","Aktywny")))+'</span>','<button class="secondary-btn" data-action="edit-catalog" data-kind="professional" data-id="'+escapeHTML(p.id)+'" data-name="'+escapeHTML(p.name)+'" data-color="'+escapeHTML(p.color||"#336699")+'">'+t("Editar","Edytuj")+'</button> <button class="secondary-btn" data-action="deactivate-catalog" data-kind="professional" data-id="'+escapeHTML(p.id)+'">'+t("Desativar","Dezaktywuj")+'</button>']));
    }else if(state.view==="services"){
-    body=heading("Serviços","Cadastre preços e duração, edite ou desative serviços.")+
-     '<div class="panel settings-card"><form id="firebaseServiceForm" class="form-grid"><input type="hidden" name="itemId"><label>Nome<input name="name" required minlength="2" maxlength="100"></label><label>Duração (minutos)<input name="durationMinutes" type="number" min="5" max="480" step="5" value="30" required></label><label>Preço (unidades mínimas)<input name="priceMinor" type="number" min="0" step="1" value="5000" required></label><label>Moeda<input name="currency" value="PLN" minlength="3" maxlength="3" required></label><button class="primary-btn" type="submit">Guardar serviço</button><button class="secondary-btn" type="button" data-action="clear-catalog-form">Limpar</button></form><small>Exemplo: 5000 = 50,00 PLN.</small></div>'+
-     tableHtml(["SERVIÇO","DURAÇÃO","PREÇO","ESTADO","AÇÕES"],services.map(s=>["<strong>"+escapeHTML(s.name)+"</strong>",(s.durationMinutes??"—")+" min",escapeHTML(money(s.priceMinor,s.currency)),'<span class="status">'+escapeHTML(s.status||"Ativo")+'</span>','<button class="secondary-btn" data-action="edit-catalog" data-kind="service" data-id="'+escapeHTML(s.id)+'" data-name="'+escapeHTML(s.name)+'" data-duration="'+escapeHTML(s.durationMinutes)+'" data-price="'+escapeHTML(s.priceMinor)+'" data-currency="'+escapeHTML(s.currency||"PLN")+'">Editar</button> <button class="secondary-btn" data-action="deactivate-catalog" data-kind="service" data-id="'+escapeHTML(s.id)+'">Desativar</button>']));
+    const defCur=activeTenant?.currency||I18N.defaultCurrency||"PLN";
+    body=heading(t("Serviços","Usługi"),t("Cadastre preços e duração, edite ou desative serviços.","Dodawaj ceny i czas trwania usług, edytuj lub dezaktywuj."))+
+     '<div class="panel settings-card"><form id="firebaseServiceForm" class="form-grid"><input type="hidden" name="itemId"><label>'+t("Nome","Nazwa usługi")+'<input name="name" required minlength="2" maxlength="100"></label><label>'+t("Duração (minutos)","Czas trwania (minuty)")+'<input name="durationMinutes" type="number" min="5" max="480" step="5" value="30" required></label><label>'+t("Preço (unidades mínimas)","Cena (w groszach)")+'<input name="priceMinor" type="number" min="0" step="1" value="5000" required></label><label>'+t("Moeda","Waluta")+'<input name="currency" value="'+escapeHTML(defCur)+'" minlength="3" maxlength="3" required></label><button class="primary-btn" type="submit">'+t("Guardar serviço","Zapisz usługę")+'</button><button class="secondary-btn" type="button" data-action="clear-catalog-form">'+t("Limpar","Wyczyść")+'</button></form><small>'+t("Exemplo: 5000 = 50,00 "+defCur+".","Przykład: 5000 = 50,00 "+defCur+".")+'</small></div>'+
+     tableHtml([t("SERVIÇO","USŁUGA"),t("DURAÇÃO","CZAS"),t("PREÇO","CENA"),t("ESTADO","STATUS"),t("AÇÕES","AKCJE")],services.map(s=>["<strong>"+escapeHTML(s.name)+"</strong>",(s.durationMinutes??"—")+" min",escapeHTML(money(s.priceMinor,s.currency)),'<span class="status">'+escapeHTML(s.status==="active"?t("Ativo","Aktywna"):(s.status||t("Ativo","Aktywna")))+'</span>','<button class="secondary-btn" data-action="edit-catalog" data-kind="service" data-id="'+escapeHTML(s.id)+'" data-name="'+escapeHTML(s.name)+'" data-duration="'+escapeHTML(s.durationMinutes)+'" data-price="'+escapeHTML(s.priceMinor)+'" data-currency="'+escapeHTML(s.currency||defCur)+'">'+t("Editar","Edytuj")+'</button> <button class="secondary-btn" data-action="deactivate-catalog" data-kind="service" data-id="'+escapeHTML(s.id)+'">'+t("Desativar","Dezaktywuj")+'</button>']));
    }else if(state.view==="clients"){
-    body=heading("Clientes","Dados de contacto privados da empresa, disponíveis apenas a membros autenticados.")+
-     '<div class="panel settings-card"><form id="firebaseClientForm" class="form-grid"><input type="hidden" name="clientId"><label>Nome<input name="name" required minlength="2" maxlength="100"></label><label>Telefone<input name="phone" type="tel" maxlength="30"></label><label>E-mail<input name="email" type="email" maxlength="254"></label><label>Notas<textarea name="notes" maxlength="300"></textarea></label><button class="primary-btn" type="submit">Guardar cliente</button><button class="secondary-btn" type="button" data-action="clear-client-form">Limpar</button></form></div>'+
-     '<div class="toolbar"><input class="search-input" id="search" placeholder="Pesquisar nome ou contacto..." value="'+escapeHTML(state.query)+'"></div>'+
-     tableHtml(["CLIENTE","TELEFONE","E-MAIL","NOTAS","AÇÕES"],clients.filter(x=>(x.name+" "+x.phone+" "+x.email).toLowerCase().includes(state.query.toLowerCase())).map(x=>["<strong>"+escapeHTML(x.name)+"</strong>",escapeHTML(x.phone||"—"),escapeHTML(x.email||"—"),escapeHTML(x.notes||"—"),'<button class="secondary-btn" data-action="edit-client" data-id="'+escapeHTML(x.id)+'" data-name="'+escapeHTML(x.name)+'" data-phone="'+escapeHTML(x.phone||"")+'" data-email="'+escapeHTML(x.email||"")+'" data-notes="'+escapeHTML(x.notes||"")+'">Editar</button> <button class="secondary-btn" data-action="deactivate-client" data-id="'+escapeHTML(x.id)+'">Desativar</button>']));
+    body=heading(t("Clientes","Klienci"),t("Dados de contacto privados da empresa, disponíveis apenas a membros autenticados.","Prywatna baza klientów Twojej firmy, widoczna wyłącznie dla zalogowanego zespołu."))+
+     '<div class="panel settings-card"><form id="firebaseClientForm" class="form-grid"><input type="hidden" name="clientId"><label>'+t("Nome","Imię i nazwisko")+'<input name="name" required minlength="2" maxlength="100"></label><label>'+t("Telefone","Telefon")+'<input name="phone" type="tel" maxlength="30"></label><label>E-mail<input name="email" type="email" maxlength="254"></label><label>'+t("Notas","Notatki")+'<textarea name="notes" maxlength="300"></textarea></label><button class="primary-btn" type="submit">'+t("Guardar cliente","Zapisz klienta")+'</button><button class="secondary-btn" type="button" data-action="clear-client-form">'+t("Limpar","Wyczyść")+'</button></form></div>'+
+     '<div class="toolbar"><input class="search-input" id="search" placeholder="'+t("Pesquisar nome ou contacto...","Szukaj po nazwisku, telefonie lub e-mailu...")+'" value="'+escapeHTML(state.query)+'"></div>'+
+     tableHtml([t("CLIENTE","KLIENT"),t("TELEFONE","TELEFON"),"E-MAIL",t("NOTAS","NOTATKI"),t("AÇÕES","AKCJE")],clients.filter(x=>(x.name+" "+x.phone+" "+x.email).toLowerCase().includes(state.query.toLowerCase())).map(x=>["<strong>"+escapeHTML(x.name)+"</strong>",escapeHTML(x.phone||"—"),escapeHTML(x.email||"—"),escapeHTML(x.notes||"—"),'<button class="secondary-btn" data-action="edit-client" data-id="'+escapeHTML(x.id)+'" data-name="'+escapeHTML(x.name)+'" data-phone="'+escapeHTML(x.phone||"")+'" data-email="'+escapeHTML(x.email||"")+'" data-notes="'+escapeHTML(x.notes||"")+'">'+t("Editar","Edytuj")+'</button> <button class="secondary-btn" data-action="deactivate-client" data-id="'+escapeHTML(x.id)+'">'+t("Desativar","Dezaktywuj")+'</button>']));
    }else if(state.view==="team"){
     if(window.BookingTeam?.configureLive){
       window.BookingTeam.configureLive({ workspaceAdapter: firebaseWorkspaceAdapter, tenantId });
       body=window.BookingTeam.render();
       setTimeout(()=>window.BookingTeam.mount(),0);
     } else {
-      body=heading("Equipe e acessos","Gestão de equipa.")+'<div class="panel settings-card">Módulo de equipa não carregado.</div>';
+      body=heading(t("Equipe e acessos","Zespół i dostępy"),t("Gestão de equipa.","Zarządzanie zespołem."))+'<div class="panel settings-card">'+t("Módulo de equipa não carregado.","Moduł zespołu nie został załadowany.")+'</div>';
     }
    }else if(state.view==="settings"){
-    const days=["Domingo","Segunda-feira","Terça-feira","Quarta-feira","Quinta-feira","Sexta-feira","Sábado"];
+    const days=I18N.isPl?["Niedziela","Poniedziałek","Wtorek","Środa","Czwartek","Piątek","Sobota"]:["Domingo","Segunda-feira","Terça-feira","Quarta-feira","Quinta-feira","Sexta-feira","Sábado"];
     const compSched=scheduleSettings?.companySchedule||{};
     const exceptions=scheduleSettings?.exceptions||[];
     const proExceptions=scheduleSettings?.professionalExceptions||[];
     const blocks=scheduleSettings?.blocks||[];
 
-    const companyFormHtml='<section class="panel settings-card schedule-editor"><div class="panel-heading"><div><h2>Funcionamento semanal da empresa</h2><p>Limite máximo para qualquer agendamento.</p></div></div><form id="firebaseCompanyScheduleForm">'+
+    const companyFormHtml='<section class="panel settings-card schedule-editor"><div class="panel-heading"><div><h2>'+t("Funcionamento semanal da empresa","Godziny otwarcia firmy")+'</h2><p>'+t("Limite máximo para qualquer agendamento.","Maksymalny zakres godzin dla wszystkich rezerwacji.")+'</p></div></div><form id="firebaseCompanyScheduleForm">'+
       days.map((d,i)=>{
         const ps=compSched[i]||[];
         const p=ps[0],q=ps[1];
-        return '<div class="multi-period-row"><strong>'+d+'</strong><label><input type="checkbox" name="open-'+i+'" '+(p?'checked':'')+'> Aberto</label>'+
-          '<div class="period-fields"><span>Período 1</span><input type="time" name="start-'+i+'" value="'+(p?.start||'09:00')+'"><span>até</span><input type="time" name="end-'+i+'" value="'+(p?.end||'18:00')+'">'+
-          '<span>pausa</span><input type="time" name="break-start-'+i+'" value="'+(p?.breaks?.[0]?.start||'')+'"><span>até</span><input type="time" name="break-end-'+i+'" value="'+(p?.breaks?.[0]?.end||'')+'"></div>'+
-          '<div class="period-fields"><span>Período 2</span><input type="time" name="start2-'+i+'" value="'+(q?.start||'')+'"><span>até</span><input type="time" name="end2-'+i+'" value="'+(q?.end||'')+'"></div></div>';
+        return '<div class="multi-period-row"><strong>'+d+'</strong><label><input type="checkbox" name="open-'+i+'" '+(p?'checked':'')+'> '+t("Aberto","Otwarte")+'</label>'+
+          '<div class="period-fields"><span>'+t("Período 1","Zmiana 1")+'</span><input type="time" name="start-'+i+'" value="'+(p?.start||'09:00')+'"><span>'+t("até","do")+'</span><input type="time" name="end-'+i+'" value="'+(p?.end||'18:00')+'">'+
+          '<span>'+t("pausa","przerwa")+'</span><input type="time" name="break-start-'+i+'" value="'+(p?.breaks?.[0]?.start||'')+'"><span>'+t("até","do")+'</span><input type="time" name="break-end-'+i+'" value="'+(p?.breaks?.[0]?.end||'')+'"></div>'+
+          '<div class="period-fields"><span>'+t("Período 2","Zmiana 2")+'</span><input type="time" name="start2-'+i+'" value="'+(q?.start||'')+'"><span>'+t("até","do")+'</span><input type="time" name="end2-'+i+'" value="'+(q?.end||'')+'"></div></div>';
       }).join('')+
-      '<div class="schedule-form-footer"><small>Desmarque o dia para fechar. O intervalo é opcional.</small><button class="primary-btn" type="submit">Guardar horário da empresa</button></div></form></section>';
+      '<div class="schedule-form-footer"><small>'+t("Desmarque o dia para fechar. O intervalo é opcional.","Odznacz dzień, aby ustawić jako zamknięty. Przerwa jest opcjonalna.")+'</small><button class="primary-btn" type="submit">'+t("Guardar horário da empresa","Zapisz godziny firmy")+'</button></div></form></section>';
 
-    const proFormHtml=pros.length?('<section class="panel settings-card schedule-editor"><div class="panel-heading"><div><h2>Horários individuais dos profissionais</h2><p>Defina horários específicos por profissional dentro do horário da empresa.</p></div></div><form id="firebaseProfessionalScheduleForm">'+
-      '<label class="schedule-person-label">Profissional <select name="professionalId">'+pros.map(p=>'<option value="'+escapeHTML(p.id)+'">'+escapeHTML(p.name)+'</option>').join('')+'</select></label>'+
+    const proFormHtml=pros.length?('<section class="panel settings-card schedule-editor"><div class="panel-heading"><div><h2>'+t("Horários individuais dos profissionais","Indywidualne grafiki specjalistów")+'</h2><p>'+t("Defina horários específicos por profissional dentro do horário da empresa.","Ustaw godziny pracy dla wybranego specjalisty w ramach godzin firmy.")+'</p></div></div><form id="firebaseProfessionalScheduleForm">'+
+      '<label class="schedule-person-label">'+t("Profissional","Specjalista")+' <select name="professionalId">'+pros.map(p=>'<option value="'+escapeHTML(p.id)+'">'+escapeHTML(p.name)+'</option>').join('')+'</select></label>'+
       days.map((d,i)=>{
-        return '<div class="multi-period-row"><strong>'+d+'</strong><label><input type="checkbox" name="pro-open-'+i+'" checked> Trabalha</label>'+
-          '<div class="period-fields"><span>Período 1</span><input type="time" name="pro-start-'+i+'" value="09:00"><span>até</span><input type="time" name="pro-end-'+i+'" value="18:00">'+
-          '<span>pausa</span><input type="time" name="pro-break-start-'+i+'" value="12:00"><span>até</span><input type="time" name="pro-break-end-'+i+'" value="13:00"></div></div>';
+        return '<div class="multi-period-row"><strong>'+d+'</strong><label><input type="checkbox" name="pro-open-'+i+'" checked> '+t("Trabalha","Pracuje")+'</label>'+
+          '<div class="period-fields"><span>'+t("Período 1","Zmiana 1")+'</span><input type="time" name="pro-start-'+i+'" value="09:00"><span>'+t("até","do")+'</span><input type="time" name="pro-end-'+i+'" value="18:00">'+
+          '<span>'+t("pausa","przerwa")+'</span><input type="time" name="pro-break-start-'+i+'" value="12:00"><span>'+t("até","do")+'</span><input type="time" name="pro-break-end-'+i+'" value="13:00"></div></div>';
       }).join('')+
-      '<div class="schedule-form-footer"><button class="primary-btn" type="submit">Guardar horário do profissional</button></div></form></section>'):'';
+      '<div class="schedule-form-footer"><button class="primary-btn" type="submit">'+t("Guardar horário do profissional","Zapisz grafik specjalisty")+'</button></div></form></section>'):'';
 
-    const closureHtml='<section class="panel settings-card schedule-editor"><div class="panel-heading"><div><h2>Feriados e fechamentos da empresa</h2><p>Datas em que toda a empresa estará fechada.</p></div></div><form id="firebaseCompanyExceptionForm" class="exception-form">'+
-      '<label>Data de início <input type="date" name="startDate" required></label>'+
-      '<label>Data de término <input type="date" name="endDate"></label>'+
-      '<label>Motivo <input name="reason" maxlength="100" placeholder="Ex.: Feriado nacional / reforma" required></label>'+
-      '<button class="secondary-btn" type="submit">Adicionar fechamento</button></form>'+
-      (exceptions.map(x=>'<div class="setting-row"><div><strong>'+escapeHTML(x.date.split("-").reverse().join("/"))+'</strong><small>'+escapeHTML(x.reason)+'</small></div></div>').join('')||'<p class="empty-state">Nenhum feriado cadastrado.</p>')+
+    const closureHtml='<section class="panel settings-card schedule-editor"><div class="panel-heading"><div><h2>'+t("Feriados e fechamentos da empresa","Święta i dni wolne firmy")+'</h2><p>'+t("Datas em que toda a empresa estará fechada.","Daty, w których cała firma będzie zamknięta.")+'</p></div></div><form id="firebaseCompanyExceptionForm" class="exception-form">'+
+      '<label>'+t("Data de início","Data od")+' <input type="date" name="startDate" required></label>'+
+      '<label>'+t("Data de término","Data do")+' <input type="date" name="endDate"></label>'+
+      '<label>'+t("Motivo","Powód")+' <input name="reason" maxlength="100" placeholder="'+t("Ex.: Feriado nacional / reforma","Np. Święto / remont")+'" required></label>'+
+      '<button class="secondary-btn" type="submit">'+t("Adicionar fechamento","Dodaj dzień zamknięty")+'</button></form>'+
+      (exceptions.map(x=>'<div class="setting-row"><div><strong>'+escapeHTML(x.date.split("-").reverse().join("/"))+'</strong><small>'+escapeHTML(x.reason)+'</small></div></div>').join('')||'<p class="empty-state">'+t("Nenhum feriado cadastrado.","Brak dodanych dni wolnych.")+'</p>')+
       '</section>';
 
-    const proAbsenceHtml=pros.length?('<section class="panel settings-card schedule-editor"><div class="panel-heading"><div><h2>Férias e ausências de profissionais</h2><p>Bloqueie a agenda de um profissional por uma data ou período.</p></div></div><form id="firebaseProExceptionForm" class="exception-form">'+
-      '<label>Profissional <select name="professionalId">'+pros.map(p=>'<option value="'+escapeHTML(p.id)+'">'+escapeHTML(p.name)+'</option>').join('')+'</select></label>'+
-      '<label>De <input type="date" name="startDate" required></label>'+
-      '<label>Até <input type="date" name="endDate"></label>'+
-      '<label>Motivo <input name="reason" maxlength="100" placeholder="Ex.: Férias" required></label>'+
-      '<button class="secondary-btn" type="submit">Adicionar ausência</button></form>'+
-      (proExceptions.map(x=>'<div class="setting-row"><div><strong>'+escapeHTML(proName(x.professionalId))+' · '+escapeHTML(x.date.split("-").reverse().join("/"))+'</strong><small>'+escapeHTML(x.reason)+'</small></div></div>').join('')||'<p class="empty-state">Nenhuma ausência cadastrada.</p>')+
+    const proAbsenceHtml=pros.length?('<section class="panel settings-card schedule-editor"><div class="panel-heading"><div><h2>'+t("Férias e ausências de profissionais","Urlopy i nieobecności specjalistów")+'</h2><p>'+t("Bloqueie a agenda de um profissional por uma data ou período.","Zablokuj kalendarz wybranego specjalisty na konkretny dzień lub okres.")+'</p></div></div><form id="firebaseProExceptionForm" class="exception-form">'+
+      '<label>'+t("Profissional","Specjalista")+' <select name="professionalId">'+pros.map(p=>'<option value="'+escapeHTML(p.id)+'">'+escapeHTML(p.name)+'</option>').join('')+'</select></label>'+
+      '<label>'+t("De","Od")+' <input type="date" name="startDate" required></label>'+
+      '<label>'+t("Até","Do")+' <input type="date" name="endDate"></label>'+
+      '<label>'+t("Motivo","Powód")+' <input name="reason" maxlength="100" placeholder="'+t("Ex.: Férias","Np. Urlop")+'" required></label>'+
+      '<button class="secondary-btn" type="submit">'+t("Adicionar ausência","Dodaj nieobecność")+'</button></form>'+
+      (proExceptions.map(x=>'<div class="setting-row"><div><strong>'+escapeHTML(proName(x.professionalId))+' · '+escapeHTML(x.date.split("-").reverse().join("/"))+'</strong><small>'+escapeHTML(x.reason)+'</small></div></div>').join('')||'<p class="empty-state">'+t("Nenhuma ausência cadastrada.","Brak dodanych nieobecności.")+'</p>')+
       '</section>'):'';
 
-    const blocksHtml='<section class="panel settings-card schedule-editor"><div class="panel-heading"><div><h2>Bloqueios pontuais de horário</h2><p>Impeça reservas em intervalos de tempo específicos.</p></div></div><form id="firebaseBlockForm" class="exception-form">'+
-      '<label>Data <input type="date" name="date" required></label>'+
-      '<label>Início <input type="time" name="start" required></label>'+
-      '<label>Término <input type="time" name="end" required></label>'+
-      '<label>Profissional <select name="professionalId"><option value="">Toda a empresa</option>'+pros.map(p=>'<option value="'+escapeHTML(p.id)+'">'+escapeHTML(p.name)+'</option>').join('')+'</select></label>'+
-      '<label>Motivo <input name="reason" maxlength="120" placeholder="Ex.: Reunião / almoço externo" required></label>'+
-      '<button class="secondary-btn" type="submit">Adicionar bloqueio</button></form>'+
-      (blocks.map(b=>'<div class="setting-row"><div><strong>'+escapeHTML(b.date.split("-").reverse().join("/"))+' · '+escapeHTML(b.start)+'–'+escapeHTML(b.end)+' ('+(b.professionalId?escapeHTML(proName(b.professionalId)):'Todos')+')</strong><small>'+escapeHTML(b.reason||"Bloqueio")+'</small></div><button class="secondary-btn" data-action="remove-block" data-id="'+escapeHTML(b.id)+'" data-date="'+escapeHTML(b.date)+'">Remover</button></div>').join('')||'<p class="empty-state">Nenhum bloqueio pontual cadastrado.</p>')+
+    const blocksHtml='<section class="panel settings-card schedule-editor"><div class="panel-heading"><div><h2>'+t("Bloqueios pontuais de horário","Jednorazowe blokady godzin")+'</h2><p>'+t("Impeça reservas em intervalos de tempo específicos.","Zablokuj wybrane przedziały godzinowe przed rezerwacjami.")+'</p></div></div><form id="firebaseBlockForm" class="exception-form">'+
+      '<label>'+t("Data","Data")+' <input type="date" name="date" required></label>'+
+      '<label>'+t("Início","Od")+' <input type="time" name="start" required></label>'+
+      '<label>'+t("Término","Do")+' <input type="time" name="end" required></label>'+
+      '<label>'+t("Profissional","Specjalista")+' <select name="professionalId"><option value="">'+t("Toda a empresa","Cała firma")+'</option>'+pros.map(p=>'<option value="'+escapeHTML(p.id)+'">'+escapeHTML(p.name)+'</option>').join('')+'</select></label>'+
+      '<label>'+t("Motivo","Powód")+' <input name="reason" maxlength="120" placeholder="'+t("Ex.: Reunião / almoço externo","Np. Spotkanie / szkolenie")+'" required></label>'+
+      '<button class="secondary-btn" type="submit">'+t("Adicionar bloqueio","Dodaj blokadę")+'</button></form>'+
+      (blocks.map(b=>'<div class="setting-row"><div><strong>'+escapeHTML(b.date.split("-").reverse().join("/"))+' · '+escapeHTML(b.start)+'–'+escapeHTML(b.end)+' ('+(b.professionalId?escapeHTML(proName(b.professionalId)):t("Todos","Wszyscy"))+')</strong><small>'+escapeHTML(b.reason||t("Bloqueio","Blokada"))+'</small></div><button class="secondary-btn" data-action="remove-block" data-id="'+escapeHTML(b.id)+'" data-date="'+escapeHTML(b.date)+'">'+t("Remover","Usuń")+'</button></div>').join('')||'<p class="empty-state">'+t("Nenhum bloqueio pontual cadastrado.","Brak aktywnych blokad.")+'</p>')+
       '</section>';
 
-    body=heading("Configuração de Horários e Disponibilidade","Gerencie horários da empresa, equipa, folgas e bloqueios.")+
+    body=heading(t("Configuração de Horários e Disponibilidade","Ustawienia godzin i dostępności"),t("Gerencie horários da empresa, equipa, folgas e bloqueios.","Zarządzaj godzinami otwarcia firmy, grafikiem zespołu, urlopami i blokadami."))+
       companyFormHtml+proFormHtml+closureHtml+proAbsenceHtml+blocksHtml;
    }else{
     const currentTenant=(firebaseWorkspaceSession?.tenants||[]).find(t=>t.tenantId===tenantId);
     const slug=currentTenant?.slug||"";
     const publicUrl=window.location.origin+window.location.pathname+"?s="+encodeURIComponent(slug);
     const branding=currentTenant?.branding||{};
-    body=heading("Página pública de agendamento","Personalize a vitrine da sua empresa e compartilhe seu link de reservas.")+
-      '<section class="panel settings-card public-link-card"><div class="panel-heading"><div><h2>Endereço público</h2><p>Escolha o endereço que seus clientes vão compartilhar.</p></div><span class="status">Ativo</span></div>'+
-      '<form id="publicSlugForm" class="public-slug-form"><div class="form-field"><label for="publicSlugInput">Seu endereço personalizado</label><div class="slug-input-wrap"><span>'+escapeHTML(window.location.host+window.location.pathname+'?s=')+'</span><input id="publicSlugInput" name="slug" value="'+escapeHTML(slug)+'" minlength="3" maxlength="40" pattern="[a-z0-9]+(-[a-z0-9]+)*" required></div><small>Use letras minúsculas, números e hífens. Mínimo de 3 caracteres.</small></div><button class="primary-btn" type="submit">Salvar endereço</button></form>'+
-      '<div class="setting-row"><div><strong>Link para seus clientes</strong><small id="publicBookingUrl">'+escapeHTML(publicUrl)+'</small></div><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="secondary-btn" data-action="copy-public-link" data-url="'+escapeHTML(publicUrl)+'">Copiar link</button><a class="primary-btn" style="text-decoration:none;" href="'+escapeHTML(publicUrl)+'" target="_blank" rel="noopener">Pré-visualizar página ↗</a></div></div></section>'+
-      '<section class="panel settings-card public-branding-card"><div class="panel-heading"><div><h2>Identidade da página</h2><p>Logo, apresentação, cores e estilo da página de agendamento.</p></div></div>'+
-      '<form id="publicBrandingForm" class="public-branding-form" data-current-logo="'+escapeHTML(branding.logoDataUrl||'')+'"><div class="form-grid"><div class="form-field"><label>Nome público da empresa</label><input name="name" maxlength="80" value="'+escapeHTML(branding.name||currentTenant?.name||"")+'" required></div><div class="form-field"><label>Localização</label><input name="location" maxlength="160" value="'+escapeHTML(branding.location||"")+'" placeholder="Cidade, bairro ou endereço"></div><div class="form-field"><label>WhatsApp / telefone</label><input name="phone" maxlength="40" value="'+escapeHTML(branding.phone||"")+'" placeholder="+55 ..."></div><div class="form-field"><label>Apresentação</label><textarea name="description" maxlength="400" rows="3" placeholder="Conte aos clientes sobre sua empresa">'+escapeHTML(branding.description||"")+'</textarea></div></div>'+
-      '<div class="branding-logo-field"><div><strong>Logotipo</strong><small>PNG, JPG ou WebP · até 180 KB</small></div><input type="file" name="logo" accept="image/png,image/jpeg,image/webp"><div class="logo-preview">'+(branding.logoDataUrl?'<img src="'+escapeHTML(branding.logoDataUrl)+'" alt="Logotipo atual">':'<span>Prévia do logotipo</span>')+'</div></div>'+
-      '<div class="branding-controls"><label>Cor principal <input type="color" name="primaryColor" value="'+escapeHTML(branding.primaryColor||"#4568e8")+'"></label><label>Cor de destaque <input type="color" name="accentColor" value="'+escapeHTML(branding.accentColor||"#159b72")+'"></label><label>Layout <select name="layout"><option value="classic" '+((branding.layout||"classic")==="classic"?"selected":"")+'>Clássico</option><option value="editorial" '+(branding.layout==="editorial"?"selected":"")+'>Editorial</option><option value="minimal" '+(branding.layout==="minimal"?"selected":"")+'>Minimalista</option></select></label></div>'+
-      '<div class="schedule-form-footer"><small>As alterações são salvas na conta da empresa e aparecem na página pública.</small><button class="primary-btn" type="submit">Salvar personalização</button></div></form></section>';
+    body=heading(t("Página pública de agendamento","Publiczna strona rezerwacji"),t("Personalize a vitrine da sua empresa e compartilhe seu link de reservas.","Dostosuj wygląd strony swojej firmy i udostępnij link klientom."))+
+      '<section class="panel settings-card public-link-card"><div class="panel-heading"><div><h2>'+t("Endereço público","Adres publiczny")+'</h2><p>'+t("Escolha o endereço que seus clientes vão compartilhar.","Wybierz krótki adres, który udostępnisz swoim klientom.")+'</p></div><span class="status">'+t("Ativo","Aktywny")+'</span></div>'+
+      '<form id="publicSlugForm" class="public-slug-form"><div class="form-field"><label for="publicSlugInput">'+t("Seu endereço personalizado","Twój własny adres")+'</label><div class="slug-input-wrap"><span>'+escapeHTML(window.location.host+window.location.pathname+'?s=')+'</span><input id="publicSlugInput" name="slug" value="'+escapeHTML(slug)+'" minlength="3" maxlength="40" pattern="[a-z0-9]+(-[a-z0-9]+)*" required></div><small>'+t("Use letras minúsculas, números e hífens. Mínimo de 3 caracteres.","Używaj małych liter, cyfr i myślników. Minimum 3 znaki.")+'</small></div><button class="primary-btn" type="submit">'+t("Salvar endereço","Zapisz adres")+'</button></form>'+
+      '<div class="setting-row"><div><strong>'+t("Link para seus clientes","Link dla Twoich klientów")+'</strong><small id="publicBookingUrl">'+escapeHTML(publicUrl)+'</small></div><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="secondary-btn" data-action="copy-public-link" data-url="'+escapeHTML(publicUrl)+'">'+t("Copiar link","Kopiuj link")+'</button><a class="primary-btn" style="text-decoration:none;" href="'+escapeHTML(publicUrl)+'" target="_blank" rel="noopener">'+t("Pré-visualizar página ↗","Podgląd strony ↗")+'</a></div></div></section>'+
+      '<section class="panel settings-card public-branding-card"><div class="panel-heading"><div><h2>'+t("Identidade da página","Wygląd strony")+'</h2><p>'+t("Logo, apresentação, cores e estilo da página de agendamento.","Logo, opis firmy, kolory i styl strony rezerwacji.")+'</p></div></div>'+
+      '<form id="publicBrandingForm" class="public-branding-form" data-current-logo="'+escapeHTML(branding.logoDataUrl||'')+'"><div class="form-grid"><div class="form-field"><label>'+t("Nome público da empresa","Publiczna nazwa firmy")+'</label><input name="name" maxlength="80" value="'+escapeHTML(branding.name||currentTenant?.name||"")+'" required></div><div class="form-field"><label>'+t("Localização","Lokalizacja")+'</label><input name="location" maxlength="160" value="'+escapeHTML(branding.location||"")+'" placeholder="'+t("Cidade, bairro ou endereço","Miasto, dzielnica lub adres")+'"></div><div class="form-field"><label>'+t("WhatsApp / telefone","Telefon / WhatsApp")+'</label><input name="phone" maxlength="40" value="'+escapeHTML(branding.phone||"")+'" placeholder="'+t("+55 ...","+48 ...")+'"></div><div class="form-field"><label>'+t("Apresentação","Opis firmy")+'</label><textarea name="description" maxlength="400" rows="3" placeholder="'+t("Conte aos clientes sobre sua empresa","Opowiedz klientom o swojej firmie")+'">'+escapeHTML(branding.description||"")+'</textarea></div></div>'+
+      '<div class="branding-logo-field"><div><strong>'+t("Logotipo","Logo")+'</strong><small>PNG, JPG / WebP · max 180 KB</small></div><input type="file" name="logo" accept="image/png,image/jpeg,image/webp"><div class="logo-preview">'+(branding.logoDataUrl?'<img src="'+escapeHTML(branding.logoDataUrl)+'" alt="Logo">':'<span>'+t("Prévia do logotipo","Podgląd logo")+'</span>')+'</div></div>'+
+      '<div class="branding-controls"><label>'+t("Cor principal","Kolor główny")+' <input type="color" name="primaryColor" value="'+escapeHTML(branding.primaryColor||"#4568e8")+'"></label><label>'+t("Cor de destaque","Kolor akcentu")+' <input type="color" name="accentColor" value="'+escapeHTML(branding.accentColor||"#159b72")+'"></label><label>'+t("Layout","Układ")+' <select name="layout"><option value="classic" '+((branding.layout||"classic")==="classic"?"selected":"")+'>'+t("Clássico","Klasyczny")+'</option><option value="editorial" '+(branding.layout==="editorial"?"selected":"")+'>Editorial</option><option value="minimal" '+(branding.layout==="minimal"?"selected":"")+'>'+t("Minimalista","Minimalistyczny")+'</option></select></label></div>'+
+      '<div class="schedule-form-footer"><small>'+t("As alterações são salvas na conta da empresa e aparecem na página pública.","Zmiany są zapisywane od razu na Twojej publicznej stronie rezerwacji.")+'</small><button class="primary-btn" type="submit">'+t("Salvar personalização","Zapisz zmiany")+'</button></div></form></section>';
    }
    content.innerHTML=body+demoNotice;
   }catch(error){
@@ -533,7 +595,7 @@ window.BookingApp=Object.freeze({
   const gate=document.getElementById("authGate");if(gate)gate.hidden=true;
   const adminNav=document.getElementById("platformAdminNav");if(adminNav)adminNav.hidden=!session?.isPlatformAdmin;
   workspaceSelect.innerHTML="";
-  const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Selecione uma empresa";placeholder.disabled=true;placeholder.selected=true;workspaceSelect.appendChild(placeholder);
+  const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent=t("Selecione uma empresa","Wybierz firmę");placeholder.disabled=true;placeholder.selected=true;workspaceSelect.appendChild(placeholder);
   (session.tenants||[]).forEach(tenant=>{
    const option=document.createElement("option");option.value=tenant.tenantId;option.textContent=tenant.name;
    workspaceSelect.appendChild(option);
@@ -541,11 +603,11 @@ window.BookingApp=Object.freeze({
   const selected=adapter.getSelectedTenantId()||(session.tenants.length===1?session.tenants[0].tenantId:"");
   if(selected){await adapter.selectTenant(selected);workspaceSelect.value=selected;}
   const tenant=(session.tenants||[]).find(t=>t.tenantId===selected);
-  if(tenant){activeWorkspaceName=tenant.name;workspaceName.textContent=tenant.name;workspaceRole.textContent=(tenant.role==="owner"?"Proprietário":tenant.role==="admin"?"Administrador":"Equipa")+" · Firebase";}
+  if(tenant){activeWorkspaceName=tenant.name;workspaceName.textContent=tenant.name;workspaceRole.textContent=(tenant.role==="owner"?t("Proprietário","Właściciel"):tenant.role==="admin"?t("Administrador","Administrator"):t("Equipa","Zespół"))+" · Firebase";}
   if(selected&&window.BookingTeam?.configureLive){
    window.BookingTeam.configureLive({workspaceAdapter:adapter,tenantId:selected});
   }
-  document.querySelector(".demo-pill").textContent=window.BookingFirebaseRuntime?.mode==="firebase-emulator"?"FIREBASE EMULATOR":"FIREBASE CONECTADO";
+  document.querySelector(".demo-pill").textContent=window.BookingFirebaseRuntime?.mode==="firebase-emulator"?"FIREBASE EMULATOR":t("FIREBASE CONECTADO","POŁĄCZONO");
   syncAccountUI({
    name:session.user?.displayName||"",
    email:session.user?.email||"",
@@ -563,10 +625,10 @@ window.BookingApp=Object.freeze({
   firebaseMode=false;firebaseWorkspaceAdapter=null;firebaseWorkspaceSession=null;firebaseCatalog=null;
   const adminNav=document.getElementById("platformAdminNav");if(adminNav)adminNav.hidden=true;
   workspaceSelect.innerHTML="";
-  activeWorkspaceName="Barbearia Modelo";
-  workspaceName.textContent="Barbearia Modelo";
-  workspaceRole.textContent="Plano demonstração";
-  document.querySelector(".demo-pill").textContent="MODO DEMONSTRAÇÃO";
+  activeWorkspaceName=t("Barbearia Modelo","Salon Przykładowy");
+  workspaceName.textContent=activeWorkspaceName;
+  workspaceRole.textContent=t("Plano demonstração","Plan demo");
+  document.querySelector(".demo-pill").textContent=t("MODO DEMONSTRAÇÃO","TRYB DEMO");
   syncAccountUI({authenticated:false});
   window.BookingDashboardControls?.setNotifications?.([]);
   updateAppointmentsBadge(0);
@@ -598,7 +660,7 @@ async function openFirebaseAppointmentModal(){
  const clientRes=await firebaseWorkspaceAdapter.getClients({tenantId}).catch(()=>({clients:[]}));
  const clients=clientRes.clients||[],pros=catalog.professionals||[],services=catalog.services||[];
 
- wrap.innerHTML=`<form class="modal" id="firebaseAppointmentModalForm"><h2>Novo agendamento</h2><p>Gravação no backend da empresa via Cloud Functions.</p><div class="form-grid"><div class="form-field"><label>Cliente</label><select name="clientId" id="firebaseModalClientSelect"><option value="new">+ Cadastrar novo cliente</option>${clients.map(c=>`<option value="${escapeHTML(c.id)}">${escapeHTML(c.name)} ${c.phone?'('+escapeHTML(c.phone)+')':''}</option>`).join("")}</select></div><div id="newClientFields" class="form-grid" style="gap:8px;"><div class="form-field"><label>Nome do cliente</label><input name="newClientName" placeholder="Nome completo" required maxlength="100"></div><div class="form-field"><label>Telefone / WhatsApp</label><input name="newClientPhone" placeholder="(11) 99999-9999" maxlength="30"></div></div><div class="form-field"><label>Serviço</label><select name="serviceId" required>${services.map(s=>`<option value="${escapeHTML(s.id)}" data-duration="${s.durationMinutes||30}">${escapeHTML(s.name)} · ${s.durationMinutes||30} min</option>`).join("")}</select></div><div class="form-field"><label>Profissional</label><select name="professionalId" required>${pros.map(p=>`<option value="${escapeHTML(p.id)}">${escapeHTML(p.name)}</option>`).join("")}</select></div><div class="form-field"><label>Data</label><input name="date" type="date" required value="${isoDate(today)}"></div><div class="form-field"><label>Horário</label><select name="time" id="firebaseModalTimeSelect" required></select></div><div class="form-field"><label>Observações (opcional)</label><input name="notes" maxlength="300" placeholder="Ex.: Preferência de horário"></div></div><p id="firebaseAvailabilityMsg" class="availability-message" aria-live="polite"></p><div class="modal-actions"><button type="button" class="secondary-btn" data-action="close-modal">Cancelar</button><button class="primary-btn" type="submit">Confirmar agendamento</button></div></form>`;
+ wrap.innerHTML=`<form class="modal" id="firebaseAppointmentModalForm"><h2>${t("Novo agendamento","Nowa rezerwacja")}</h2><p>${t("Gravação no backend da empresa via Cloud Functions.","Zapis bezpośrednio w kalendarzu Twojej firmy.")}</p><div class="form-grid"><div class="form-field"><label>${t("Cliente","Klient")}</label><select name="clientId" id="firebaseModalClientSelect"><option value="new">${t("+ Cadastrar novo cliente","+ Dodaj nowego klienta")}</option>${clients.map(c=>`<option value="${escapeHTML(c.id)}">${escapeHTML(c.name)} ${c.phone?'('+escapeHTML(c.phone)+')':''}</option>`).join("")}</select></div><div id="newClientFields" class="form-grid" style="gap:8px;"><div class="form-field"><label>${t("Nome do cliente","Imię i nazwisko klienta")}</label><input name="newClientName" placeholder="${t("Nome completo","Imię i nazwisko")}" required maxlength="100"></div><div class="form-field"><label>${t("Telefone / WhatsApp","Telefon")}</label><input name="newClientPhone" placeholder="${t("(11) 99999-9999","+48 600 123 456")}" maxlength="30"></div></div><div class="form-field"><label>${t("Serviço","Usługa")}</label><select name="serviceId" required>${services.map(s=>`<option value="${escapeHTML(s.id)}" data-duration="${s.durationMinutes||30}">${escapeHTML(s.name)} · ${s.durationMinutes||30} min</option>`).join("")}</select></div><div class="form-field"><label>${t("Profissional","Specjalista")}</label><select name="professionalId" required>${pros.map(p=>`<option value="${escapeHTML(p.id)}">${escapeHTML(p.name)}</option>`).join("")}</select></div><div class="form-field"><label>${t("Data","Data")}</label><input name="date" type="date" required value="${isoDate(today)}"></div><div class="form-field"><label>${t("Horário","Godzina")}</label><select name="time" id="firebaseModalTimeSelect" required></select></div><div class="form-field"><label>${t("Observações (opcional)","Uwagi (opcjonalnie)")}</label><input name="notes" maxlength="300" placeholder="${t("Ex.: Preferência de horário","Np. Dodatkowe uwagi")}"></div></div><p id="firebaseAvailabilityMsg" class="availability-message" aria-live="polite"></p><div class="modal-actions"><button type="button" class="secondary-btn" data-action="close-modal">${t("Cancelar","Anuluj")}</button><button class="primary-btn" type="submit">${t("Confirmar agendamento","Potwierdź rezerwację")}</button></div></form>`;
  document.body.append(wrap);
 
  const form=wrap.querySelector("form"),clientSelect=form.elements.clientId,newClientFields=wrap.querySelector("#newClientFields"),serviceSelect=form.elements.serviceId,proSelect=form.elements.professionalId,dateInput=form.elements.date,timeSelect=form.elements.time,availMsg=wrap.querySelector("#firebaseAvailabilityMsg");
@@ -609,7 +671,7 @@ async function openFirebaseAppointmentModal(){
  });
 
  async function updateSlots(){
-  availMsg.textContent="A consultar disponibilidade...";timeSelect.innerHTML="<option>A carregar...</option>";
+  availMsg.textContent=t("A consultar disponibilidade...","Sprawdzanie wolnych godzin...");timeSelect.innerHTML='<option>'+t("A carregar...","Ładowanie...")+'</option>';
   try{
    const curTenant=(firebaseWorkspaceSession?.tenants||[]).find(t=>t.tenantId===tenantId);
    const slug=curTenant?.slug||"";
@@ -618,12 +680,12 @@ async function openFirebaseAppointmentModal(){
    const slots=(avail?.slots||[]).filter(s=>s.available);
    if(slots.length){
     timeSelect.innerHTML=slots.map(s=>`<option value="${escapeHTML(s.time)}">${escapeHTML(s.time)}</option>`).join("");
-    availMsg.textContent=`${slots.length} horários disponíveis encontrados.`;form.querySelector('[type="submit"]').disabled=false;
+    availMsg.textContent=t(`${slots.length} horários disponíveis encontrados.`,`Znaleziono ${slots.length} wolnych godzin.`);form.querySelector('[type="submit"]').disabled=false;
    }else{
-    timeSelect.innerHTML="<option value=\"\" disabled selected>Sem horários</option>";
-    availMsg.textContent="Nenhum horário livre nesta data para este serviço e profissional.";form.querySelector('[type="submit"]').disabled=true;
+    timeSelect.innerHTML='<option value="" disabled selected>'+t("Sem horários","Brak terminów")+'</option>';
+    availMsg.textContent=t("Nenhum horário livre nesta data para este serviço e profissional.","Brak wolnych terminów w tym dniu dla tej usługi i specjalisty.");form.querySelector('[type="submit"]').disabled=true;
    }
-  }catch(err){availMsg.textContent=err.message||"Erro ao consultar disponibilidade.";}
+  }catch(err){availMsg.textContent=err.message||t("Erro ao consultar disponibilidade.","Błąd sprawdzania dostępności.");}
  }
 
  [serviceSelect,proSelect,dateInput].forEach(el=>el.addEventListener("change",updateSlots));
@@ -744,11 +806,13 @@ document.addEventListener("click",async e=>{
   }
   return;
  }
- if(button.dataset.action==="copy-pix-key"||button.dataset.action==="copy-pix-brcode"){
+ if(button.dataset.action==="copy-pix-key"||button.dataset.action==="copy-pix-brcode"||button.dataset.action==="copy-blik-phone"||button.dataset.action==="copy-blik-title"){
   const val=button.dataset.value||"";
   if(val){
    navigator.clipboard?.writeText(val).catch(()=>{});
-   toast(button.dataset.action==="copy-pix-key"?"Chave Pix 34776327880 copiada!":"Código Pix Copia e Cola copiado!");
+   if(button.dataset.action==="copy-blik-phone")toast("Skopiowano numer BLIK: 786 847 620!");
+   else if(button.dataset.action==="copy-blik-title")toast("Skopiowano tytuł przelewu BLIK!");
+   else toast(button.dataset.action==="copy-pix-key"?"Chave Pix 34776327880 copiada!":"Código Pix Copia e Cola copiado!");
   }
   return;
  }
@@ -925,20 +989,24 @@ async function initPublicCustomerBooking(slug){
   const accent=/^#[0-9a-fA-F]{6}$/.test(branding.accentColor||"")?branding.accentColor:"#159b72";
   const layout=["classic","editorial","minimal"].includes(branding.layout)?branding.layout:"classic";
   const publicName=branding.name||tenant.name;
-  document.title=publicName+" — Agendamento Online | AlanSM Booking";
+  const isPlPublic=I18N.isPl||tenant.market==="pl";
+  const pubLocale=isPlPublic?"pl-PL":"pt-BR";
+  const pubCurrency=tenant.currency||(isPlPublic?"PLN":"BRL");
+  const ptPl=(ptStr,plStr)=>isPlPublic?plStr:ptStr;
+  document.title=publicName+ptPl(" — Agendamento Online | AlanSM Booking"," — Rezerwacja online | AlanSM Booking");
   const metaDesc=document.querySelector('meta[name="description"]');
   if(metaDesc){
-   metaDesc.setAttribute("content",branding.description||("Agende seu horário online em "+publicName+" com confirmação imediata pelo AlanSM Booking."));
+   metaDesc.setAttribute("content",branding.description||ptPl("Agende seu horário online em "+publicName+" com confirmação imediata pelo AlanSM Booking.","Umów wizytę online w "+publicName+" z natychmiastowym potwierdzeniem przez AlanSM Booking."));
   }
   const logo=typeof branding.logoDataUrl==="string"&&/^data:image\/(png|jpeg|webp);base64,/.test(branding.logoDataUrl)?branding.logoDataUrl:"";
   content.innerHTML=`<main class="public-site layout-${layout}" style="--site-primary:${primary};--site-accent:${accent};"><div class="site-wrap">
-   <nav class="site-nav"><div class="site-brand">${logo?'<img class="site-logo" src="'+escapeHTML(logo)+'" alt="Logo '+escapeHTML(publicName)+'">':'<span class="site-mark">'+escapeHTML(publicName.charAt(0).toUpperCase())+'</span>'}<span>${escapeHTML(publicName)}</span></div><span class="site-kicker">Agendamento online</span></nav>
-   <section class="site-hero"><div><div class="site-kicker">SEJA BEM-VINDO(A)</div><h1>${escapeHTML(publicName)}</h1><p>${escapeHTML(branding.description||"Agende seu próximo atendimento de forma simples, rápida e segura. Escolha o serviço, o profissional e o melhor horário para você.")}</p><a class="site-cta" href="#booking">Agendar agora ↓</a><div class="site-meta">${branding.location?'<span>⌖ '+escapeHTML(branding.location)+'</span>':""}${branding.phone?'<span>WhatsApp: '+escapeHTML(branding.phone)+'</span>':""}</div></div><div class="site-hero-art">${logo?'<img src="'+escapeHTML(logo)+'" alt="" style="max-width:72%;max-height:160px;object-fit:contain;filter:drop-shadow(0 5px 15px #0002)">':escapeHTML(publicName.charAt(0).toUpperCase())}</div></section>
-   <section class="site-section"><h2>Nossos serviços</h2><p>Escolha o atendimento ideal para você.</p><div class="site-cards">${services.map(s=>'<article class="site-card"><strong>'+escapeHTML(s.name)+'</strong><small>'+s.durationMinutes+' minutos de atendimento</small><div class="site-price">'+new Intl.NumberFormat('pt-BR',{style:'currency',currency:s.currency||'BRL'}).format(s.priceMinor/100)+'</div></article>').join("")||'<article class="site-card">Consulte nossos serviços disponíveis.</article>'}</div></section>
-   ${pros.length?'<section class="site-section"><h2>Conheça nossa equipe</h2><p>Profissionais preparados para atender você.</p><div class="site-cards">'+pros.map(p=>'<article class="site-card"><strong>'+escapeHTML(p.name)+'</strong><small>Profissional</small></article>').join("")+'</div></section>':""}
-   <section class="site-booking" id="booking"><div class="panel" style="padding:24px 20px;margin-bottom:16px;"><div class="site-kicker">RESERVE SEU HORÁRIO</div><h2 style="font:800 26px Manrope;margin:8px 0 5px;">Faça seu agendamento</h2><p style="font-size:12px;color:#758196;margin:0;">Selecione o serviço, profissional e horário disponíveis.</p></div>
-   <form id="publicBookingForm" class="panel settings-card" style="max-width:100%;"><div class="panel-heading"><div><h2>1. Selecione o serviço</h2><p>Preço e duração do serviço</p></div></div><div class="form-grid" style="grid-template-columns:repeat(auto-fill, minmax(200px, 1fr));gap:10px;margin-bottom:24px;">${services.map(s=>`<label style="border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;align-items:center;gap:10px;cursor:pointer;background:#fff;"><input type="radio" name="publicService" value="${escapeHTML(s.id)}" ${s.id===selectedServiceId?'checked':''}><div><strong>${escapeHTML(s.name)}</strong><small style="display:block;color:#7d8798;">${s.durationMinutes} min · ${new Intl.NumberFormat('pt-BR',{style:'currency',currency:s.currency||'BRL'}).format(s.priceMinor/100)}</small></div></label>`).join("")}</div><div class="panel-heading"><div><h2>2. Profissional</h2><p>Escolha um profissional ou qualquer disponível</p></div></div><div class="form-grid" style="grid-template-columns:repeat(auto-fill, minmax(160px, 1fr));gap:10px;margin-bottom:24px;"><label style="border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;align-items:center;gap:10px;cursor:pointer;background:#fff;"><input type="radio" name="publicPro" value="" checked><div><strong>Qualquer profissional</strong><small style="display:block;color:#7d8798;">Primeiro disponível</small></div></label>${pros.map(p=>`<label style="border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;align-items:center;gap:10px;cursor:pointer;background:#fff;"><input type="radio" name="publicPro" value="${escapeHTML(p.id)}"><div><strong>${escapeHTML(p.name)}</strong></div></label>`).join("")}</div><div class="panel-heading"><div><h2>3. Data e horário</h2><p>Disponibilidade real da agenda</p></div></div><div class="form-grid" style="grid-template-columns:1fr 1fr;gap:12px;margin-bottom:24px;"><div class="form-field"><label>Data</label><input type="date" id="publicBookingDate" value="${selectedDate}" min="${isoDate(today)}" required></div><div class="form-field"><label>Horário disponível</label><select id="publicBookingSlotSelect" required><option value="">A procurar horários...</option></select></div></div><p id="publicSlotMsg" class="availability-message" style="margin-top:-14px;margin-bottom:20px;"></p><div class="panel-heading"><div><h2>4. Seus dados</h2><p>Para confirmar sua reserva</p></div></div><div class="form-grid" style="gap:12px;margin-bottom:24px;"><div class="form-field"><label>Nome completo</label><input name="clientName" required maxlength="100" placeholder="Seu nome"></div><div class="form-field"><label>WhatsApp / Telefone</label><input name="clientPhone" type="tel" required maxlength="30" placeholder="(11) 98888-7777"></div><div class="form-field"><label>E-mail (opcional)</label><input name="clientEmail" type="email" maxlength="254" placeholder="voce@email.com"></div><div class="form-field"><label>Observações (opcional)</label><input name="notes" maxlength="300" placeholder="Alguma informação adicional"></div></div><div style="border-top:1px solid var(--line);padding-top:16px;display:flex;justify-content:flex-end;"><button class="primary-btn" type="submit" id="btnConfirmPublicBooking" style="padding:14px 28px;font-size:13px;">Confirmar agendamento</button></div></form></section>
-   <footer style="text-align:center;color:#8b95a5;font-size:10px;margin-top:35px;">Agendamento online seguro · ${escapeHTML(publicName)}</footer>
+   <nav class="site-nav"><div class="site-brand">${logo?'<img class="site-logo" src="'+escapeHTML(logo)+'" alt="Logo '+escapeHTML(publicName)+'">':'<span class="site-mark">'+escapeHTML(publicName.charAt(0).toUpperCase())+'</span>'}<span>${escapeHTML(publicName)}</span></div><span class="site-kicker">${ptPl("Agendamento online","Rezerwacja online")}</span></nav>
+   <section class="site-hero"><div><div class="site-kicker">${ptPl("SEJA BEM-VINDO(A)","ZAPRASZAMY")}</div><h1>${escapeHTML(publicName)}</h1><p>${escapeHTML(branding.description||ptPl("Agende seu próximo atendimento de forma simples, rápida e segura. Escolha o serviço, o profissional e o melhor horário para você.","Umów kolejną wizytę szybko, wygodnie i bezpiecznie. Wybierz usługę, specjalistę oraz najlepszy termin dla siebie."))}</p><a class="site-cta" href="#booking">${ptPl("Agendar agora ↓","Umów wizytę ↓")}</a><div class="site-meta">${branding.location?'<span>⌖ '+escapeHTML(branding.location)+'</span>':""}${branding.phone?'<span>'+ptPl("WhatsApp: ","Tel.: ")+escapeHTML(branding.phone)+'</span>':""}</div></div><div class="site-hero-art">${logo?'<img src="'+escapeHTML(logo)+'" alt="" style="max-width:72%;max-height:160px;object-fit:contain;filter:drop-shadow(0 5px 15px #0002)">':escapeHTML(publicName.charAt(0).toUpperCase())}</div></section>
+   <section class="site-section"><h2>${ptPl("Nossos serviços","Nasze usługi")}</h2><p>${ptPl("Escolha o atendimento ideal para você.","Wybierz idealną usługę dla siebie.")}</p><div class="site-cards">${services.map(s=>'<article class="site-card"><strong>'+escapeHTML(s.name)+'</strong><small>'+s.durationMinutes+' '+ptPl("minutos de atendimento","minut")+'</small><div class="site-price">'+new Intl.NumberFormat(pubLocale,{style:'currency',currency:s.currency||pubCurrency}).format(s.priceMinor/100)+'</div></article>').join("")||'<article class="site-card">'+ptPl("Consulte nossos serviços disponíveis.","Sprawdź dostępne usługi.")+'</article>'}</div></section>
+   ${pros.length?'<section class="site-section"><h2>'+ptPl("Conheça nossa equipe","Poznaj nasz zespół")+'</h2><p>'+ptPl("Profissionais preparados para atender você.","Specjaliści gotowi zadbać o Twoją wizytę.")+'</p><div class="site-cards">'+pros.map(p=>'<article class="site-card"><strong>'+escapeHTML(p.name)+'</strong><small>'+ptPl("Profissional","Specjalista")+'</small></article>').join("")+'</div></section>':""}
+   <section class="site-booking" id="booking"><div class="panel" style="padding:24px 20px;margin-bottom:16px;"><div class="site-kicker">${ptPl("RESERVE SEU HORÁRIO","ZAREZERWUJ TERMIN")}</div><h2 style="font:800 26px Manrope;margin:8px 0 5px;">${ptPl("Faça seu agendamento","Umów wizytę online")}</h2><p style="font-size:12px;color:#758196;margin:0;">${ptPl("Selecione o serviço, profissional e horário disponíveis.","Wybierz usługę, specjalistę i dostępny termin.")}</p></div>
+   <form id="publicBookingForm" class="panel settings-card" style="max-width:100%;"><div class="panel-heading"><div><h2>${ptPl("1. Selecione o serviço","1. Wybierz usługę")}</h2><p>${ptPl("Preço e duração do serviço","Cena i czas trwania usługi")}</p></div></div><div class="form-grid" style="grid-template-columns:repeat(auto-fill, minmax(200px, 1fr));gap:10px;margin-bottom:24px;">${services.map(s=>`<label style="border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;align-items:center;gap:10px;cursor:pointer;background:#fff;"><input type="radio" name="publicService" value="${escapeHTML(s.id)}" ${s.id===selectedServiceId?'checked':''}><div><strong>${escapeHTML(s.name)}</strong><small style="display:block;color:#7d8798;">${s.durationMinutes} min · ${new Intl.NumberFormat(pubLocale,{style:'currency',currency:s.currency||pubCurrency}).format(s.priceMinor/100)}</small></div></label>`).join("")}</div><div class="panel-heading"><div><h2>${ptPl("2. Profissional","2. Specjalista")}</h2><p>${ptPl("Escolha um profissional ou qualquer disponível","Wybierz konkretnego specjalistę lub dowolnego dostępnego")}</p></div></div><div class="form-grid" style="grid-template-columns:repeat(auto-fill, minmax(160px, 1fr));gap:10px;margin-bottom:24px;"><label style="border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;align-items:center;gap:10px;cursor:pointer;background:#fff;"><input type="radio" name="publicPro" value="" checked><div><strong>${ptPl("Qualquer profissional","Dowolny specjalista")}</strong><small style="display:block;color:#7d8798;">${ptPl("Primeiro disponível","Pierwszy wolny termin")}</small></div></label>${pros.map(p=>`<label style="border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;align-items:center;gap:10px;cursor:pointer;background:#fff;"><input type="radio" name="publicPro" value="${escapeHTML(p.id)}"><div><strong>${escapeHTML(p.name)}</strong></div></label>`).join("")}</div><div class="panel-heading"><div><h2>${ptPl("3. Data e horário","3. Data i godzina")}</h2><p>${ptPl("Disponibilidade real da agenda","Aktualna dostępność w kalendarzu")}</p></div></div><div class="form-grid" style="grid-template-columns:1fr 1fr;gap:12px;margin-bottom:24px;"><div class="form-field"><label>${ptPl("Data","Data")}</label><input type="date" id="publicBookingDate" value="${selectedDate}" min="${isoDate(today)}" required></div><div class="form-field"><label>${ptPl("Horário disponível","Dostępna godzina")}</label><select id="publicBookingSlotSelect" required><option value="">${ptPl("A procurar horários...","Szukanie wolnych godzin...")}</option></select></div></div><p id="publicSlotMsg" class="availability-message" style="margin-top:-14px;margin-bottom:20px;"></p><div class="panel-heading"><div><h2>${ptPl("4. Seus dados","4. Twoje dane")}</h2><p>${ptPl("Para confirmar sua reserva","Potrzebne do potwierdzenia wizyty")}</p></div></div><div class="form-grid" style="gap:12px;margin-bottom:24px;"><div class="form-field"><label>${ptPl("Nome completo","Imię i nazwisko")}</label><input name="clientName" required maxlength="100" placeholder="${ptPl("Seu nome","Twoje imię i nazwisko")}"></div><div class="form-field"><label>${ptPl("WhatsApp / Telefone","Telefon")}</label><input name="clientPhone" type="tel" required maxlength="30" placeholder="${ptPl("(11) 98888-7777","+48 600 123 456")}"></div><div class="form-field"><label>${ptPl("E-mail (opcional)","E-mail (opcjonalnie)")}</label><input name="clientEmail" type="email" maxlength="254" placeholder="${ptPl("voce@email.com","twoj@email.pl")}"></div><div class="form-field"><label>${ptPl("Observações (opcional)","Uwagi (opcjonalnie)")}</label><input name="notes" maxlength="300" placeholder="${ptPl("Alguma informação adicional","Dodatkowe informacje do wizyty")}"></div></div><div style="border-top:1px solid var(--line);padding-top:16px;display:flex;justify-content:flex-end;"><button class="primary-btn" type="submit" id="btnConfirmPublicBooking" style="padding:14px 28px;font-size:13px;">${ptPl("Confirmar agendamento","Potwierdź rezerwację")}</button></div></form></section>
+   <footer style="text-align:center;color:#8b95a5;font-size:10px;margin-top:35px;">${ptPl("Agendamento online seguro","Bezpieczna rezerwacja online")} · ${escapeHTML(publicName)}</footer>
   </div></main>`;
   const form=document.getElementById("publicBookingForm"),dateEl=document.getElementById("publicBookingDate"),slotSelect=document.getElementById("publicBookingSlotSelect"),slotMsg=document.getElementById("publicSlotMsg"),submitBtn=document.getElementById("btnConfirmPublicBooking");
 
@@ -946,19 +1014,19 @@ async function initPublicCustomerBooking(slug){
    const sId=form.querySelector('input[name="publicService"]:checked')?.value;
    const pId=form.querySelector('input[name="publicPro"]:checked')?.value||"";
    const dVal=dateEl.value;
-   slotSelect.innerHTML="<option value=\"\">A verificar...</option>";submitBtn.disabled=true;
+   slotSelect.innerHTML='<option value="">'+ptPl("A verificar...","Sprawdzanie...")+'</option>';submitBtn.disabled=true;
    if(!sId||!dVal)return;
    try{
     const avail=await adapter.getPublicAvailability({slug,serviceId:sId,professionalId:pId,date:dVal});
     const slots=avail?.slots||[];
     if(slots.length){
      slotSelect.innerHTML=slots.map(s=>`<option value="${escapeHTML(s.time)}" data-pro="${escapeHTML(s.professionalId||'')}">${escapeHTML(s.time)}</option>`).join("");
-     slotMsg.textContent=`${slots.length} horários disponíveis encontrados.`;submitBtn.disabled=false;
+     slotMsg.textContent=ptPl(`${slots.length} horários disponíveis encontrados.`,`Znaleziono ${slots.length} wolnych terminów.`);submitBtn.disabled=false;
     }else{
-     slotSelect.innerHTML="<option value=\"\" disabled selected>Sem horários</option>";
-     slotMsg.textContent="Sem horários disponíveis para esta data. Escolha outro dia ou profissional.";submitBtn.disabled=true;
+     slotSelect.innerHTML='<option value="" disabled selected>'+ptPl("Sem horários","Brak terminów")+'</option>';
+     slotMsg.textContent=ptPl("Sem horários disponíveis para esta data. Escolha outro dia ou profissional.","Brak wolnych godzin w tym dniu. Wybierz inny dzień lub specjalistę.");submitBtn.disabled=true;
     }
-   }catch(err){slotMsg.textContent=err.message||"Erro ao consultar disponibilidade.";}
+   }catch(err){slotMsg.textContent=err.message||ptPl("Erro ao consultar disponibilidade.","Błąd sprawdzania dostępności.");}
   }
 
   form.querySelectorAll('input[name="publicService"], input[name="publicPro"]').forEach(el=>el.addEventListener("change",refreshSlots));
@@ -966,13 +1034,13 @@ async function initPublicCustomerBooking(slug){
   refreshSlots();
 
   form.addEventListener("submit",async e=>{
-   e.preventDefault();submitBtn.disabled=true;submitBtn.textContent="A confirmar agendamento...";
+   e.preventDefault();submitBtn.disabled=true;submitBtn.textContent=ptPl("A confirmar agendamento...","Potwierdzanie rezerwacji...");
    try{
     const sId=form.querySelector('input[name="publicService"]:checked')?.value;
     const opt=slotSelect.selectedOptions[0];
     const timeVal=slotSelect.value;
     const proId=opt?.dataset.pro||form.querySelector('input[name="publicPro"]:checked')?.value||"";
-    const startAtMs=toTzMs(dateEl.value,timeVal,tenant.timezone||"America/Sao_Paulo");
+    const startAtMs=toTzMs(dateEl.value,timeVal,tenant.timezone||(isPlPublic?"Europe/Warsaw":"America/Sao_Paulo"));
     const clientName=form.elements.clientName.value.trim();
     const clientPhone=form.elements.clientPhone.value.trim();
     const clientEmail=form.elements.clientEmail.value.trim();
@@ -983,17 +1051,17 @@ async function initPublicCustomerBooking(slug){
     });
 
     const chosenSvc=services.find(s=>s.id===sId);
-    const chosenPro=pros.find(p=>p.id===proId)||{name:"Profissional disponível"};
-    const formattedDate=new Date(`${dateEl.value}T12:00:00`).toLocaleDateString("pt-BR",{weekday:"long",day:"2-digit",month:"long"});
+    const chosenPro=pros.find(p=>p.id===proId)||{name:ptPl("Profissional disponível","Dostępny specjalista")};
+    const formattedDate=new Date(`${dateEl.value}T12:00:00`).toLocaleDateString(pubLocale,{weekday:"long",day:"2-digit",month:"long"});
 
-    content.innerHTML=`<div style="max-width:540px;margin:40px auto;padding:0 16px;"><div class="panel" style="text-align:center;padding:36px 24px;"><div style="width:56px;height:56px;background:#edf8f3;color:#159b72;border-radius:50%;display:grid;place-items:center;font-size:28px;margin:0 auto 16px;">✓</div><h1 style="font:800 24px Manrope;margin:0 0 8px;">Agendamento Confirmado!</h1><p style="color:#7d8798;font-size:12px;margin:0 0 24px;">O seu agendamento foi registado com sucesso no sistema.</p><div style="background:#f8f9fc;border:1px solid var(--line);border-radius:12px;padding:20px;text-align:left;display:grid;gap:10px;font-size:11px;margin-bottom:24px;"><div><strong>Empresa:</strong> <span>${escapeHTML(tenant.name)}</span></div><div><strong>Serviço:</strong> <span>${escapeHTML(chosenSvc?.name||'Serviço')} (${chosenSvc?.durationMinutes||30} min)</span></div><div><strong>Profissional:</strong> <span>${escapeHTML(chosenPro.name)}</span></div><div><strong>Data e Hora:</strong> <span>${escapeHTML(formattedDate)} às ${escapeHTML(timeVal)}</span></div><div><strong>Cliente:</strong> <span>${escapeHTML(clientName)} (${escapeHTML(clientPhone)})</span></div><div><strong>Código da Reserva:</strong> <code>${escapeHTML(res.appointmentId)}</code></div></div><div style="display:flex;gap:10px;justify-content:center;"><a class="primary-btn" style="text-decoration:none;padding:12px 20px;" href="?s=${encodeURIComponent(slug)}">Novo agendamento</a></div></div></div>`;
+    content.innerHTML=`<div style="max-width:540px;margin:40px auto;padding:0 16px;"><div class="panel" style="text-align:center;padding:36px 24px;"><div style="width:56px;height:56px;background:#edf8f3;color:#159b72;border-radius:50%;display:grid;place-items:center;font-size:28px;margin:0 auto 16px;">✓</div><h1 style="font:800 24px Manrope;margin:0 0 8px;">${ptPl("Agendamento Confirmado!","Rezerwacja potwierdzona!")}</h1><p style="color:#7d8798;font-size:12px;margin:0 0 24px;">${ptPl("O seu agendamento foi registado com sucesso no sistema.","Twoja wizyta została pomyślnie zapisana w kalendarzu.")}</p><div style="background:#f8f9fc;border:1px solid var(--line);border-radius:12px;padding:20px;text-align:left;display:grid;gap:10px;font-size:11px;margin-bottom:24px;"><div><strong>${ptPl("Empresa:","Firma:")}</strong> <span>${escapeHTML(tenant.name)}</span></div><div><strong>${ptPl("Serviço:","Usługa:")}</strong> <span>${escapeHTML(chosenSvc?.name||ptPl('Serviço','Usługa'))} (${chosenSvc?.durationMinutes||30} min)</span></div><div><strong>${ptPl("Profissional:","Specjalista:")}</strong> <span>${escapeHTML(chosenPro.name)}</span></div><div><strong>${ptPl("Data e Hora:","Data i godzina:")}</strong> <span>${escapeHTML(formattedDate)} ${ptPl("às","o")} ${escapeHTML(timeVal)}</span></div><div><strong>${ptPl("Cliente:","Klient:")}</strong> <span>${escapeHTML(clientName)} (${escapeHTML(clientPhone)})</span></div><div><strong>${ptPl("Código da Reserva:","Kod rezerwacji:")}</strong> <code>${escapeHTML(res.appointmentId)}</code></div></div><div style="display:flex;gap:10px;justify-content:center;"><a class="primary-btn" style="text-decoration:none;padding:12px 20px;" href="?s=${encodeURIComponent(slug)}">${ptPl("Novo agendamento","Nowa rezerwacja")}</a></div></div></div>`;
    }catch(err){
-    slotMsg.textContent=err.message||"Não foi possível concluir o agendamento.";
-    submitBtn.disabled=false;submitBtn.textContent="Confirmar agendamento";
+    slotMsg.textContent=err.message||ptPl("Não foi possível concluir o agendamento.","Nie udało się dokończyć rezerwacji.");
+    submitBtn.disabled=false;submitBtn.textContent=ptPl("Confirmar agendamento","Potwierdź rezerwację");
    }
   });
  }catch(err){
-  content.innerHTML=`<div class="panel settings-card" style="margin:40px auto;text-align:center;"><h2>Página não disponível</h2><p>${escapeHTML(err.message||"Empresa não encontrada.")}</p><a class="secondary-btn" href="./">Voltar ao início</a></div>`;
+  content.innerHTML=`<div class="panel settings-card" style="margin:40px auto;text-align:center;"><h2>${t("Página não disponível","Strona niedostępna")}</h2><p>${escapeHTML(err.message||t("Empresa não encontrada.","Nie znaleziono firmy."))}</p><a class="secondary-btn" href="./">${t("Voltar ao início","Powrót na stronę główną")}</a></div>`;
  }
 }
 

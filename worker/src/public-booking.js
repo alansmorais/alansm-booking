@@ -1,5 +1,5 @@
 import { createFirestoreRest } from "./firestore-rest.js";
-import { evaluateTenantAccess } from "./billing.js";
+import { evaluateTenantAccess, inferTenantMarket } from "./billing.js";
 const clean=(v,n)=>typeof v==="string"?v.trim().replace(/\s+/g," ").slice(0,n):"";
 const fail=(code,message,status=400)=>Object.assign(new Error(message),{code,status});
 const f=s=>s?.fields||{};
@@ -23,7 +23,7 @@ export async function getPublicBookingPage(input,env){
  const slug=slugify(clean(input?.slug,80));if(slug.length<3||reserved.has(slug))throw fail("invalid-argument","Endereço público inválido.");
  return readTx(env,async tx=>{const {tenantId,tenant}=await tenantBySlug(tx,slug),parent="tenants/"+tenantId;
  const [pros,services]=await Promise.all([tx.query({from:[{collectionId:"professionals"}],where:eq("status","active"),limit:100},parent),tx.query({from:[{collectionId:"services"}],where:eq("status","active"),limit:200},parent)]);
- return{ok:true,tenant:{tenantId,name:clean(tenant.name,80),slug,timezone:clean(tenant.timezone||"America/Sao_Paulo",80),currency:clean(tenant.currency||"BRL",3),branding:tenant.publicBranding&&typeof tenant.publicBranding==="object"?tenant.publicBranding:{}},professionals:pros.map(d=>({id:d.id,name:clean(d.fields.name||d.fields.displayName,100),color:typeof d.fields.color==="string"?clean(d.fields.color,20):"#336699"})),services:services.map(d=>({id:d.id,name:clean(d.fields.name||d.fields.title,100),durationMinutes:Number.isInteger(d.fields.durationMinutes)?d.fields.durationMinutes:30,priceMinor:Number.isSafeInteger(d.fields.priceMinor)?d.fields.priceMinor:0,currency:/^[A-Z]{3}$/.test(d.fields.currency||"")?d.fields.currency:"BRL"}))};});
+ return{ok:true,tenant:{tenantId,name:clean(tenant.name,80),slug,market:inferTenantMarket(tenant),timezone:clean(tenant.timezone||"America/Sao_Paulo",80),currency:clean(tenant.currency||"BRL",3),branding:tenant.publicBranding&&typeof tenant.publicBranding==="object"?tenant.publicBranding:{}},professionals:pros.map(d=>({id:d.id,name:clean(d.fields.name||d.fields.displayName,100),color:typeof d.fields.color==="string"?clean(d.fields.color,20):"#336699"})),services:services.map(d=>({id:d.id,name:clean(d.fields.name||d.fields.title,100),durationMinutes:Number.isInteger(d.fields.durationMinutes)?d.fields.durationMinutes:30,priceMinor:Number.isSafeInteger(d.fields.priceMinor)?d.fields.priceMinor:0,currency:/^[A-Z]{3}$/.test(d.fields.currency||"")?d.fields.currency:(clean(tenant.currency||"BRL",3))}))};});
 }
 export async function getPublicAvailability(input,env){
  const slug=slugify(clean(input?.slug,80)),serviceId=clean(input?.serviceId,128),professionalId=clean(input?.professionalId,128),date=input?.date;

@@ -26,7 +26,9 @@
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) {
-          const error = new Error(data?.error?.message || "Não foi possível concluir a operação.");
+          const rawMessage = data?.error?.message || "Não foi possível concluir a operação.";
+          const translated = window.BookingI18n?.translateError ? window.BookingI18n.translateError(rawMessage) : rawMessage;
+          const error = new Error(translated);
           error.code = data?.error?.code || "internal"; error.status = response.status; throw error;
         }
         return data;
@@ -256,17 +258,20 @@
         const id = await requireSelectedTenant(tenantId);
         return invoke("getBillingStatus", { tenantId: id });
       },
-      async notifyRegistration({ displayName = "", businessName = "", slug = "" } = {}) {
+      async notifyRegistration({ displayName = "", businessName = "", slug = "", market = "" } = {}) {
         return invoke("notifyRegistration", {
           displayName: String(displayName || "").trim(),
           businessName: String(businessName || "").trim(),
-          slug: String(slug || "").trim()
+          slug: String(slug || "").trim(),
+          market: String(market || window.BookingI18n?.market || "br").trim().toLowerCase()
         });
       },
       async reportPixPayment({ tenantId, payerName, note = "" } = {}) {
         const id = await requireSelectedTenant(tenantId);
         const cleanPayer = String(payerName || "").trim();
-        if (cleanPayer.length < 2) throw new Error("Informe o nome do titular que fez o Pix.");
+        if (cleanPayer.length < 2) {
+          throw new Error(window.BookingI18n?.isPl ? "Podaj imię i nazwisko nadawcy przelewu BLIK." : "Informe o nome do titular que fez o Pix.");
+        }
         return invoke("reportPixPayment", { tenantId: id, payerName: cleanPayer, note: String(note || "").trim() });
       },
       async adminListTenants() {
