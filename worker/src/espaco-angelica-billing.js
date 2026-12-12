@@ -20,7 +20,7 @@ export const ESPACO_ANGELICA_PRICE_MINOR = STUDIO_BR_PRICE_MINOR;
 export const ESPACO_ANGELICA_BILLING_DAY = 10;
 export const ESPACO_ANGELICA_NOTICE_START_DAY = 7;
 export const ESPACO_ANGELICA_GRACE_DAYS = 2;
-export const ESPACO_ANGELICA_BILLING_START_CYCLE = "2026-12";
+export const ESPACO_ANGELICA_BILLING_START_CYCLE = "2027-01";
 export const DEFAULT_ESPACO_ANGELICA_APPS_SCRIPT_URL =
   "https://script.google.com/macros/s/AKfycbysNBMLthA_GvAZJR1irBGcS-3Lspbfz0NIsvz0P2ax6jzE4M01RwVJ0za6zFsq8bGojw/exec";
 
@@ -109,7 +109,11 @@ export function isCyclePaidInTenant(tenant = {}, cycleMonth = "") {
  */
 export function evaluateEspacoAngelicaCycle(tenant = {}, nowMs = Date.now()) {
   const parts = getSaoPauloDateParts(nowMs);
-  const billingStartCycle = text(tenant.billingStartCycle, 7) || ESPACO_ANGELICA_BILLING_START_CYCLE;
+  const rawStart = text(tenant.billingStartCycle, 7);
+  const billingStartCycle =
+    /^\d{4}-\d{2}$/.test(rawStart) && rawStart > ESPACO_ANGELICA_BILLING_START_CYCLE
+      ? rawStart
+      : ESPACO_ANGELICA_BILLING_START_CYCLE;
   const dueDayStr = String(ESPACO_ANGELICA_BILLING_DAY).padStart(2, "0");
   const graceEndDay = ESPACO_ANGELICA_BILLING_DAY + ESPACO_ANGELICA_GRACE_DAYS;
   const graceEndDayStr = String(graceEndDay).padStart(2, "0");
@@ -398,7 +402,8 @@ async function loadOrSeedEspacoAngelicaTenant(env) {
     billingStartCycle: ESPACO_ANGELICA_BILLING_START_CYCLE,
     asaasPlanId: ESPACO_ANGELICA_PLAN_ID,
     asaasExpectedMinor: ESPACO_ANGELICA_PRICE_MINOR,
-    asaasPaidCycles: [],
+    asaasLastPaidCycle: "2026-12",
+    asaasPaidCycles: ["2026-12"],
     externalStandalone: true
   };
 
