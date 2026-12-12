@@ -7,6 +7,7 @@ import { createMemberInvitation, acceptMemberInvitation, updateMemberAccess, get
 import { getPublicBookingPage, getPublicAvailability, createPublicAppointment } from "./public-booking.js";
 import { evaluateTenantAccess, getBillingStatus, reportPixPayment, adminListTenants, adminUpdateSubscription } from "./billing.js";
 import { createAsaasPixSubscription, handleAsaasWebhook } from "./asaas.js";
+import { getEspacoAngelicaBillingStatus, createEspacoAngelicaAsaasCharge } from "./espaco-angelica-billing.js";
 import { notifyRegistration } from "./notifications.js";
 const PROJECT_ID = "gen-lang-client-0623364466";
 const FIREBASE_ISSUER = `https://securetoken.google.com/${PROJECT_ID}`;
@@ -214,6 +215,28 @@ export default {
         const code = error.code || "internal";
         const status = error.status || (code === "not-found" ? 404 : code === "failed-precondition" ? 412 : code === "invalid-argument" ? 400 : code === "already-exists" ? 409 : code === "resource-exhausted" ? 429 : 500);
         return json({ error: { code, message: status >= 500 ? "Não foi possível concluir a consulta. Tente novamente." : error.message } }, status, cors);
+      }
+    }
+    if (url.pathname === "/api/espaco-angelica/billing-status" || url.pathname === "/api/espaco-angelica/billing-charge") {
+      if (request.method !== "POST") {
+        return json({ error: { code: "method-not-allowed", message: "Método não permitido." } }, 405, cors);
+      }
+      try {
+        const authorization = request.headers.get("Authorization") || "";
+        const match = authorization.match(/^Bearer\s+(.+)$/i);
+        if (!match) {
+          return json({ error: { code: "unauthenticated", message: "Sessão administrativa ausente." } }, 401, cors);
+        }
+        const body = await request.json().catch(() => ({}));
+        const apiEnv = { ...env, getGoogleAccessToken: () => getGoogleAccessToken(env) };
+        const result = url.pathname === "/api/espaco-angelica/billing-status"
+          ? await getEspacoAngelicaBillingStatus(match[1], apiEnv)
+          : await createEspacoAngelicaAsaasCharge(match[1], body, apiEnv);
+        return json(result, 200, { ...cors, "cache-control": "no-store" });
+      } catch (error) {
+        const code = error.code || (error.status === 401 ? "unauthenticated" : "internal");
+        const status = error.status || (code === "permission-denied" ? 403 : code === "invalid-argument" ? 400 : code === "failed-precondition" ? 503 : 500);
+        return json({ error: { code, message: status >= 500 ? "Não foi possível consultar a cobrança no momento." : error.message } }, status, { ...cors, "cache-control": "no-store" });
       }
     }
     if (url.pathname.startsWith("/api/")) {

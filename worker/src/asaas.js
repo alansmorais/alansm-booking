@@ -148,7 +148,7 @@ function todaySaoPauloIso() {
   return `${y}-${m}-${d}`;
 }
 
-async function asaasRequest(env, path, init = {}) {
+export async function asaasRequest(env, path, init = {}) {
   const apiKey = text(env?.ASAAS_API_KEY, 400);
   if (!apiKey) {
     throw fail("failed-precondition", "A integração automática Asaas ainda não está ativa neste ambiente.", 503);
@@ -504,9 +504,28 @@ export async function handleAsaasWebhook(request, env, ctx) {
         return { ok: true, duplicate: true, tenantId, paymentId: payment.id };
       }
 
-      const existingEndMs = typeof tenant.subscriptionEndsAt === "string" ? Date.parse(tenant.subscriptionEndsAt) : NaN;
-      const baseMs = Number.isFinite(existingEndMs) && existingEndMs > nowMs ? existingEndMs : nowMs;
-      const nextEndIso = new Date(baseMs + DEFAULT_BILLING_DAYS * 86400000).toISOString();
+      const isDayTenMonthlyTenant = Number(tenant.billingDayOfMonth) === 10 || tenantId === "espaco-angelica";
+      let nextEndIso;
+      let cyclePatch = {};
+      if (isDayTenMonthlyTenant) {
+        const rawDue = typeof payment.dueDate === "string" ? payment.dueDate.trim() : "";
+        const paidCycle = /^\d{4}-\d{2}/.test(rawDue) ? rawDue.slice(0, 7) : todaySaoPauloIso().slice(0, 7);
+        const [py, pm] = paidCycle.split("-").map(Number);
+        const nextY = pm === 12 ? py + 1 : py;
+        const nextM = pm === 12 ? 1 : pm + 1;
+        const nextMonthStr = `${String(nextY).padStart(4, "0")}-${String(nextM).padStart(2, "0")}`;
+        nextEndIso = new Date(`${nextMonthStr}-10T23:59:59.999-03:00`).toISOString();
+        const prevCycles = Array.isArray(tenant.asaasPaidCycles) ? tenant.asaasPaidCycles.filter((c) => typeof c === "string" && /^\d{4}-\d{2}$/.test(c)) : [];
+        const updatedCycles = Array.from(new Set([...prevCycles, paidCycle])).sort().slice(-24);
+        cyclePatch = {
+          asaasLastPaidCycle: paidCycle,
+          asaasPaidCycles: updatedCycles
+        };
+      } else {
+        const existingEndMs = typeof tenant.subscriptionEndsAt === "string" ? Date.parse(tenant.subscriptionEndsAt) : NaN;
+        const baseMs = Number.isFinite(existingEndMs) && existingEndMs > nowMs ? existingEndMs : nowMs;
+        nextEndIso = new Date(baseMs + DEFAULT_BILLING_DAYS * 86400000).toISOString();
+      }
       const paidMinor = Number.isFinite(Number(payment.value)) ? Math.round(Number(payment.value) * 100) : (tenant.asaasExpectedMinor || FOUNDER_PRICE_MINOR);
 
       tx.transform(
@@ -524,7 +543,8 @@ export async function handleAsaasWebhook(request, env, ctx) {
           asaasPixExpirationDate: "",
           lastPaymentApprovedAt: nowIso,
           lastPaymentApprovedBy: "asaas-webhook",
-          lastPaymentAdminNote: `Pix automático Asaas (${text(payment.id, 40)}) · ${formatBrlMinor(paidMinor)}`
+          lastPaymentAdminNote: `Pix automático Asaas (${text(payment.id, 40)}) · ${formatBrlMinor(paidMinor)}`,
+          ...cyclePatch
         },
         ["updatedAt"],
         { merge: true }
@@ -587,12 +607,23 @@ export async function handleAsaasWebhook(request, env, ctx) {
 
     if (handledRefundEvents.has(event)) {
       if (text(tenant.asaasLastConfirmedPaymentId, 80) === text(payment.id, 80)) {
+        const isDayTenMonthlyTenant = Number(tenant.billingDayOfMonth) === 10 || tenantId === "espaco-angelica";
+        const refundCyclePatch = {};
+        if (isDayTenMonthlyTenant) {
+          const rawDue = typeof payment.dueDate === "string" ? payment.dueDate.trim() : "";
+          const refundedCycle = /^\d{4}-\d{2}/.test(rawDue) ? rawDue.slice(0, 7) : text(tenant.asaasLastPaidCycle, 7);
+          const prevCycles = Array.isArray(tenant.asaasPaidCycles) ? tenant.asaasPaidCycles : [];
+          const remaining = prevCycles.filter((c) => c !== refundedCycle);
+          refundCyclePatch.asaasPaidCycles = remaining;
+          refundCyclePatch.asaasLastPaidCycle = remaining.length ? remaining[remaining.length - 1] : "";
+        }
         tx.transform(
           `tenants/${tenantId}`,
           {
             subscriptionStatus: "expired",
             paymentStatus: "refunded",
-            lastPaymentAdminNote: `Estorno/chargeback Asaas (${text(payment.id, 40)})`
+            lastPaymentAdminNote: `Estorno/chargeback Asaas (${text(payment.id, 40)})`,
+            ...refundCyclePatch
           },
           ["updatedAt"],
           { merge: true }
