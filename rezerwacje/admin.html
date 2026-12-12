@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Painel Master da Plataforma | AlanSM Solutions</title>
+
+  <!-- Fontes Oficiais -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Ícones Font Awesome 6 -->
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  
+  <!-- Tailwind CSS & Design System -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="css/saas-theme.css">
+</head>
+<body class="selection:bg-blue-600 selection:text-white pb-16">
+
+  <!-- Banner de Identificação -->
+  <div class="demo-banner">
+    <span class="badge-pill" id="admin-mode-pill">Master Admin</span>
+    <span>Painel Central da Plataforma AlanSM Solutions • Gestão Global de Tenants, Planos e MRR</span>
+  </div>
+
+  <!-- Header Master -->
+  <header class="border-b border-[#1C2739] bg-[#090D16]/95 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-18 py-3.5 flex items-center justify-between">
+      
+      <div class="flex items-center gap-3">
+        <a href="index.html" class="w-10 h-10 rounded-xl bg-[#155DFC] flex items-center justify-center text-white p-0.5 shadow">
+          <img src="https://raw.githubusercontent.com/alansmorais/alans.morais/main/images/logo.svg" alt="AlanSM" class="w-full h-full object-cover">
+        </a>
+        <div>
+          <h1 class="text-lg font-extrabold text-white leading-tight">AlanSM Solutions — Gestão SaaS</h1>
+          <span class="text-xs text-[#38BDF8] font-bold">Painel Administrativo Master</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <a href="index.html" class="btn-secondary text-xs py-2 px-3">
+          <i class="fas fa-home text-blue-400"></i> Portal SaaS
+        </a>
+        <button onclick="resetDemoData()" class="btn-secondary text-xs py-2 px-3 text-red-300 hover:text-red-200">
+          <i class="fas fa-redo-alt"></i> Redefinir Dados Demo
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-8 space-y-8">
+
+    <!-- KPIs da Plataforma -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div class="glass-panel p-5">
+        <span class="text-[11px] text-slate-400 uppercase font-bold block mb-1">Total de Estabelecimentos</span>
+        <span id="kpi-total-tenants" class="text-3xl font-extrabold text-white">0</span>
+        <span class="text-[11px] text-slate-500 block mt-1">Salões e Barbearias cadastrados</span>
+      </div>
+
+      <div class="glass-panel p-5">
+        <span class="text-[11px] text-emerald-400 uppercase font-bold block mb-1">Assinaturas Ativas</span>
+        <span id="kpi-active-subs" class="text-3xl font-extrabold text-emerald-400">0</span>
+        <span class="text-[11px] text-slate-500 block mt-1">Clientes pagantes recorrentes</span>
+      </div>
+
+      <div class="glass-panel p-5">
+        <span class="text-[11px] text-indigo-400 uppercase font-bold block mb-1">Em Degustação (Trial 7d)</span>
+        <span id="kpi-trial-subs" class="text-3xl font-extrabold text-indigo-400">0</span>
+        <span class="text-[11px] text-slate-500 block mt-1">Contas ativas em teste gratuito</span>
+      </div>
+
+      <div class="glass-panel p-5 border-blue-500/30">
+        <span class="text-[11px] text-blue-400 uppercase font-bold block mb-1">MRR Estimado (Mensal)</span>
+        <span id="kpi-mrr-total" class="text-3xl font-extrabold text-white">R$ 0,00</span>
+        <span class="text-[11px] text-slate-500 block mt-1">Receita recorrente contratada</span>
+      </div>
+    </div>
+
+    <!-- Aviso de Arquitetura & Segurança Master Admin -->
+    <div id="admin-security-notice" class="p-4 rounded-xl border border-blue-500/30 bg-[#0F172A] flex items-start gap-3">
+      <i class="fas fa-shield-alt text-blue-400 mt-1"></i>
+      <div class="text-xs space-y-1">
+        <p class="font-bold text-white">Controle de Acesso Master Admin e Isolamento de Tenants</p>
+        <p class="text-slate-400" id="admin-security-desc">
+          No modo <strong>local_mock</strong>, as alterações afetam apenas dados de demonstração em memória/localStorage. 
+          No modo <strong>firebase</strong>, operações sensíveis (como prorrogação de trial e ativação de assinaturas) exigem autenticação do Administrador Master com Custom Claim <code>{ admin: true }</code> e validação segura no backend via Cloud Functions, preservando a imutabilidade do Firestore.
+        </p>
+      </div>
+    </div>
+
+    <!-- Tabela Geral de Estabelecimentos Multi-tenant -->
+    <div class="glass-panel overflow-hidden">
+      <div class="p-5 border-b border-[#1C2739] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold text-white">Estabelecimentos Cadastrados</h2>
+          <p class="text-xs text-slate-400">Gerenciamento direto de isolamento de tenants, planos e renovações manuais.</p>
+        </div>
+        <span id="tenants-count-label" class="text-xs text-slate-400">0 cadastrados</span>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs text-slate-300">
+          <thead class="bg-[#0A1122] text-slate-400 uppercase text-[10px] tracking-wider border-b border-[#1C2739]">
+            <tr>
+              <th class="py-3.5 px-4">Estabelecimento / Slug</th>
+              <th class="py-3.5 px-4">Categoria / Cidade</th>
+              <th class="py-3.5 px-4">Plano</th>
+              <th class="py-3.5 px-4">Equipe (Uso / Limite)</th>
+              <th class="py-3.5 px-4">Situação da Assinatura</th>
+              <th class="py-3.5 px-4 text-right">Ações de Gestão</th>
+            </tr>
+          </thead>
+          <tbody id="master-tenants-tbody" class="divide-y divide-[#1C2739]">
+            <!-- Preenchido via JS -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Seção de Arquitetura & Conectores Modulares -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      
+      <!-- Conectores de Armazenamento -->
+      <div class="glass-panel p-6">
+        <div class="flex items-center gap-3 mb-4">
+          <div class="w-10 h-10 rounded-lg bg-blue-600/20 text-[#155DFC] flex items-center justify-center text-lg">
+            <i class="fas fa-database"></i>
+          </div>
+          <div>
+            <h3 class="text-sm font-bold text-white">Adaptador de Armazenamento (Storage)</h3>
+            <span class="text-[11px] text-slate-400">Padrão Adapter com Isolamento Estrito</span>
+          </div>
+        </div>
+
+        <div class="space-y-3 text-xs">
+          <div class="p-3 rounded-lg border border-[#155DFC]/40 bg-[#101A31] flex items-center justify-between">
+            <div>
+              <span class="font-bold text-white block">LocalMockStorage (Ativo)</span>
+              <span class="text-slate-400 text-[11px]">Armazenamento local isolado por tenant com seed demo data</span>
+            </div>
+            <span class="status-pill confirmado">Operante</span>
+          </div>
+
+          <div class="p-3 rounded-lg border border-[#1C2739] bg-[#0A1122] flex items-center justify-between opacity-70">
+            <div>
+              <span class="font-bold text-white block">Firebase Firestore + Auth</span>
+              <span class="text-slate-400 text-[11px]">Banco NoSQL em nuvem com transações atômicas anti-overbooking</span>
+            </div>
+            <span class="text-[10px] text-slate-400 font-semibold">Pronto p/ Chaves</span>
+          </div>
+
+          <div class="p-3 rounded-lg border border-[#1C2739] bg-[#0A1122] flex items-center justify-between opacity-70">
+            <div>
+              <span class="font-bold text-white block">Google Apps Script REST API</span>
+              <span class="text-slate-400 text-[11px]">Conector para ecossistema Google Sheets legado</span>
+            </div>
+            <span class="text-[10px] text-slate-400 font-semibold">Disponível</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Conectores de Pagamento Recorrente -->
+      <div class="glass-panel p-6">
+        <div class="flex items-center gap-3 mb-4">
+          <div class="w-10 h-10 rounded-lg bg-emerald-600/20 text-emerald-400 flex items-center justify-center text-lg">
+            <i class="fas fa-credit-card"></i>
+          </div>
+          <div>
+            <h3 class="text-sm font-bold text-white">Gateway Unificado de Pagamentos</h3>
+            <span class="text-[11px] text-slate-400">Recorrência para o Mercado Brasileiro</span>
+          </div>
+        </div>
+
+        <div class="space-y-3 text-xs">
+          <div class="p-3 rounded-lg border border-emerald-500/40 bg-[#101A31] flex items-center justify-between">
+            <div>
+              <span class="font-bold text-white block">Sandbox / Simulador (Ativo)</span>
+              <span class="text-slate-400 text-[11px]">Gera QR Code Pix e cartões de teste com aviso explícito de demo</span>
+            </div>
+            <span class="status-pill confirmado">Operante</span>
+          </div>
+
+          <div class="p-3 rounded-lg border border-[#1C2739] bg-[#0A1122] flex items-center justify-between opacity-70">
+            <div>
+              <span class="font-bold text-white block">Asaas Gateway (Brasil)</span>
+              <span class="text-slate-400 text-[11px]">Cobrança recorrente com Pix automático, boleto e cartão</span>
+            </div>
+            <span class="text-[10px] text-slate-400 font-semibold">Pronto p/ Chaves</span>
+          </div>
+
+          <div class="p-3 rounded-lg border border-[#1C2739] bg-[#0A1122] flex items-center justify-between opacity-70">
+            <div>
+              <span class="font-bold text-white block">Stripe Brasil</span>
+              <span class="text-slate-400 text-[11px]">Checkout hosted global com suporte a BRL e cartões nacionais</span>
+            </div>
+            <span class="text-[10px] text-slate-400 font-semibold">Pronto p/ Chaves</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <div id="toast-container"></div>
+
+  <!-- Firebase Web SDK Compat (Carregamento para modo nuvem) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
+
+  <!-- Scripts do SaaS -->
+  <script src="js/config.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/core/types.js"></script>
+  <script src="js/core/security.js"></script>
+  <script src="js/core/scheduler.js"></script>
+  <script src="js/mock-data.js"></script>
+  <script src="js/adapters/storage-adapter.js"></script>
+  <script src="js/adapters/firebase-storage-adapter.js"></script>
+  <script src="js/adapters/payment-gateway.js"></script>
+  <script src="js/services/tenant-service.js"></script>
+  <script src="js/services/subscription-service.js"></script>
+  <script src="js/services/booking-service.js"></script>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      await loadMasterDashboard();
+    });
+
+    async function loadMasterDashboard() {
+      const cfg = window.SAAS_CONFIG || {};
+      const isCloud = cfg.activeStorageProvider === 'firebase';
+      const modePill = document.getElementById('admin-mode-pill');
+      if (modePill) {
+        modePill.textContent = isCloud ? 'Master Admin (Nuvem)' : 'Master Admin (Demonstração)';
+      }
+
+      const storage = window.SaasStorage.getInstance();
+      let tenants = [];
+      if (isCloud && typeof window.firebase !== 'undefined' && window.firebase.functions) {
+        try {
+          const region = (window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.region) || 'southamerica-east1';
+          let fn = null;
+          try { fn = window.firebase.app().functions(region).httpsCallable('adminListAllTenants'); }
+          catch(e) { fn = window.firebase.functions(region).httpsCallable('adminListAllTenants'); }
+          const res = await fn({});
+          tenants = (res.data && res.data.tenants) || [];
+        } catch (err) {
+          console.warn('Consulta a adminListAllTenants falhou ou requer permissão Master:', err);
+          tenants = await storage.listTenants();
+        }
+      } else {
+        tenants = await storage.listTenants();
+      }
+      const plans = window.SAAS_CONFIG.plans;
+
+      let totalMRR = 0;
+      let activeCount = 0;
+      let trialCount = 0;
+
+      const tbody = document.getElementById('master-tenants-tbody');
+      document.getElementById('tenants-count-label').textContent = `${tenants.length} estabelecimento(s) ativo(s)`;
+
+      const rows = [];
+
+      for (const t of tenants) {
+        const subState = window.SaasSubscriptionService.getSubscriptionState(t);
+        const plan = subState.plan;
+        const pros = await storage.listProfessionals(t.id);
+
+        if (subState.status === 'active') {
+          activeCount++;
+          totalMRR += plan.priceMonth;
+        } else if (subState.status === 'trialing') {
+          trialCount++;
+        }
+
+        rows.push(`
+          <tr class="hover:bg-[#0A1122]/50 transition-colors">
+            <td class="py-3.5 px-4">
+              <span class="font-bold text-white block">${t.name}</span>
+              <span class="text-blue-400 text-[11px] font-mono">/agendar.html?s=${t.slug}</span>
+            </td>
+            <td class="py-3.5 px-4">
+              <span class="capitalize block font-medium">${t.category.replace('_', ' ')}</span>
+              <span class="text-slate-400 text-[11px]">${t.city}</span>
+            </td>
+            <td class="py-3.5 px-4">
+              <span class="font-bold text-white block">Plano ${plan.name}</span>
+              <span class="text-slate-400 text-[11px]">${plan.priceFormatted}/mês</span>
+            </td>
+            <td class="py-3.5 px-4">
+              <span class="font-semibold text-white">${pros.length} / ${plan.maxProfessionals}</span>
+              <span class="text-slate-500 text-[10px] block">${pros.length >= plan.maxProfessionals ? '⚠️ Limite atingido' : 'Vagas livres'}</span>
+            </td>
+            <td class="py-3.5 px-4">
+              <span class="status-pill ${subState.badgeClass}">
+                ● ${subState.isTrial ? `${subState.daysLeft}d de Trial` : 'Ativo'}
+              </span>
+            </td>
+            <td class="py-3.5 px-4 text-right space-x-1.5">
+              <a href="agendar.html?s=${t.slug}" target="_blank" title="Abrir Página Pública" class="p-1.5 rounded bg-blue-600/20 text-blue-400 hover:bg-blue-600 hover:text-white transition-colors">
+                <i class="fas fa-external-link-alt"></i>
+              </a>
+              <a href="painel.html?tenantId=${t.id}" title="Acessar Painel do Salão" class="p-1.5 rounded bg-indigo-600/20 text-indigo-400 hover:bg-indigo-600 hover:text-white transition-colors">
+                <i class="fas fa-tachometer-alt"></i>
+              </a>
+              <button onclick="extendTrial('${t.id}')" title="Prorrogar +7 Dias de Trial" class="p-1.5 rounded bg-amber-600/20 text-amber-400 hover:bg-amber-600 hover:text-white transition-colors">
+                <i class="fas fa-clock"></i>
+              </button>
+              <button onclick="activateSubscription('${t.id}')" title="Ativar Assinatura Manualmente" class="p-1.5 rounded bg-green-600/20 text-green-400 hover:bg-green-600 hover:text-white transition-colors">
+                <i class="fas fa-check-circle"></i>
+              </button>
+            </td>
+          </tr>
+        `);
+      }
+
+      tbody.innerHTML = rows.join('');
+
+      document.getElementById('kpi-total-tenants').textContent = tenants.length;
+      document.getElementById('kpi-active-subs').textContent = activeCount;
+      document.getElementById('kpi-trial-subs').textContent = trialCount;
+      document.getElementById('kpi-mrr-total').textContent = window.SaasSecurity.formatBRL(totalMRR);
+    }
+
+    async function extendTrial(tenantId) {
+      const cfg = window.SAAS_CONFIG || {};
+      if (cfg.activeStorageProvider === 'firebase') {
+        if (typeof window.firebase !== 'undefined' && window.firebase.functions) {
+          try {
+            const region = (window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.region) || 'southamerica-east1';
+            let fn = null;
+            try { fn = window.firebase.app().functions(region).httpsCallable('adminUpdateTenantSubscription'); }
+            catch(e) { fn = window.firebase.functions(region).httpsCallable('adminUpdateTenantSubscription'); }
+            
+            await fn({ tenantId, action: 'extend_trial' });
+            showToast('Trial prorrogado com sucesso via Cloud Function!', 'success');
+            await loadMasterDashboard();
+            return;
+          } catch (err) {
+            showToast(`Acesso negado: ${err.message || 'Operação restrita ao Administrador Master.'}`, 'error');
+            return;
+          }
+        }
+        showToast('Acesso negado: requer Administrador Master com Custom Claim { admin: true }.', 'error');
+        return;
+      }
+
+      // Modo Demonstração Local
+      const storage = window.SaasStorage.getInstance();
+      const t = await storage.getTenantById(tenantId);
+      if (!t) return;
+
+      const currentEnd = new Date(t.trialEndsAt || Date.now());
+      const newEnd = new Date(currentEnd.getTime() + 7 * 24 * 3600 * 1000);
+      t.trialEndsAt = newEnd.toISOString();
+      t.subscriptionStatus = 'trialing';
+
+      await storage.saveTenant(t);
+      showToast(`[Demo] Trial de ${t.name} prorrogado em +7 dias!`, 'success');
+      await loadMasterDashboard();
+    }
+
+    async function activateSubscription(tenantId) {
+      const cfg = window.SAAS_CONFIG || {};
+      if (cfg.activeStorageProvider === 'firebase') {
+        if (typeof window.firebase !== 'undefined' && window.firebase.functions) {
+          try {
+            const region = (window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.region) || 'southamerica-east1';
+            let fn = null;
+            try { fn = window.firebase.app().functions(region).httpsCallable('adminUpdateTenantSubscription'); }
+            catch(e) { fn = window.firebase.functions(region).httpsCallable('adminUpdateTenantSubscription'); }
+            
+            await fn({ tenantId, action: 'activate_subscription' });
+            showToast('Assinatura ativada com sucesso via Cloud Function!', 'success');
+            await loadMasterDashboard();
+            return;
+          } catch (err) {
+            showToast(`Acesso negado: ${err.message || 'Operação restrita ao Administrador Master.'}`, 'error');
+            return;
+          }
+        }
+        showToast('Acesso negado: requer Administrador Master com Custom Claim { admin: true }.', 'error');
+        return;
+      }
+
+      // Modo Demonstração Local
+      const storage = window.SaasStorage.getInstance();
+      const t = await storage.getTenantById(tenantId);
+      if (!t) return;
+
+      t.subscriptionStatus = 'active';
+      await storage.saveTenant(t);
+      showToast(`[Demo] Assinatura de ${t.name} ativada como ativa!`, 'success');
+      await loadMasterDashboard();
+    }
+
+    function resetDemoData() {
+      if (!confirm('Deseja recarregar os dados de demonstração originais?')) return;
+      localStorage.removeItem('alansm_saas_data_v1');
+      location.reload();
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+      toast.innerHTML = `
+        <i class="fas ${type === 'success' ? 'fa-check-circle text-green-400' : 'fa-exclamation-circle text-red-400'}"></i>
+        <span>${message}</span>
+      `;
+      container.appendChild(toast);
+      setTimeout(() => toast.remove(), 4500);
+    }
+  </script>
+</body>
+</html>
