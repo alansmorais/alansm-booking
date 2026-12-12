@@ -215,7 +215,7 @@
 
   function openHelp(trigger = $("#helpButton")) {
     return openDialog({
-      title: t("Guia rápido do AlanSM Booking", "Szybki poradnik AlanSM Booking"),
+      title: t("Guia rápido do Bookei", "Szybki poradnik Bookei"),
       subtitle: t("Siga estes passos para configurar e gerir a agenda da sua empresa.", "Wykonaj te kroki, aby skonfigurować i zarządzać grafikiem swojej firmy."),
       body: `
         <div class="utility-guide-list">

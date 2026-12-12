@@ -127,13 +127,13 @@ function renderBillingViewHtml(data){
    '<div class="billing-locked-banner"><div><strong>Dostęp zablokowany · Oczekiwanie na przelew BLIK</strong><p>'+escapeHTML(access.message||"7-dniowy okres próbny dobiegł końca. Wyślij przelew BLIK na numer 786 847 620 (20,00 zł) i zgłoś płatność poniżej, aby odblokować panel oraz publiczną stronę rezerwacji.")+'</p></div></div>':"";
   const pendingBanner=isPending?
    '<div class="billing-pending-banner"><strong>✓ Zgłoszenie przelewu BLIK wysłane</strong><span>Otrzymaliśmy Twoje zgłoszenie dnia '+escapeHTML(formatDateBr(access.paymentReportedAt))+' (Tytuł: <code>'+escapeHTML(blik.title||blik.txid||"")+'</code>). Zaraz po potwierdzeniu wpłaty na numer <b>'+escapeHTML(blik.phoneFormatted||"786 847 620")+'</b> odblokujemy konto na kolejne +30 dni.</span></div>':"";
-  const mailSubject=encodeURIComponent("Potwierdzenie BLIK AlanSM Booking - "+(tenant.name||tenant.slug||""));
+  const mailSubject=encodeURIComponent("Potwierdzenie BLIK Bookei - "+(tenant.name||tenant.slug||""));
   const mailBody=encodeURIComponent("Cześć Alan,\n\nWysłałem przelew BLIK na kwotę 20,00 zł dla firmy "+(tenant.name||"")+" ("+(tenant.slug||"")+").\nTytuł przelewu: "+(blik.title||blik.txid||"")+"\n\nPozdrawiam.");
   return heading(isLocked?"Odblokuj konto przez BLIK":"Plan i płatność BLIK na telefon",isLocked?"Twój okres próbny lub abonament wygasł. Opłać dostęp przez BLIK, aby dalej przyjmować rezerwacje online.":"Śledź swój 7-dniowy okres próbny i zarezerwuj miejsce w ofercie startowej.")+
    lockBanner+pendingBanner+
    '<div class="billing-grid">'+
     '<section class="panel settings-card pix-card">'+
-     '<div class="panel-heading"><div><h2>'+(offer.eligible?'Oferta startowa · 20,00 zł/mies.':'Plan miesięczny AlanSM Booking')+'</h2><p>30 dni pełnego dostępu do panelu firmy oraz publicznej strony rezerwacji (0% prowizji).</p></div>'+statusBadge+'</div>'+
+     '<div class="panel-heading"><div><h2>'+(offer.eligible?'Oferta startowa · 20,00 zł/mies.':'Plan miesięczny Bookei')+'</h2><p>30 dni pełnego dostępu do panelu firmy oraz publicznej strony rezerwacji (0% prowizji).</p></div>'+statusBadge+'</div>'+
      '<div class="billing-meta-grid">'+
       '<div><small>Aktualny status</small><strong>'+(isLocked?"Zablokowane":access.status==="trialing"?"Okres próbny":access.status==="active"?"Aktywne":"Aktywne")+'</strong></div>'+
       '<div><small>'+(access.status==="active"?"Ważne do":"Okres próbny do")+'</small><strong>'+escapeHTML(formatDateBr(endIso))+(Number.isFinite(access.daysRemaining)&&access.allowed?" ("+access.daysRemaining+" "+(access.daysRemaining===1?"dzień":"dni")+")":"")+'</strong></div>'+
@@ -166,13 +166,13 @@ function renderBillingViewHtml(data){
   '<div class="billing-locked-banner"><div><strong>Acesso bloqueado · Pagamento Pix pendente</strong><p>'+escapeHTML(access.message||"O período gratuito de 7 dias terminou. Faça o Pix para a chave 34776327880 e avise abaixo para liberarmos o acesso da sua empresa e da sua página pública.")+'</p></div></div>':"";
  const pendingBanner=isPending?
   '<div class="billing-pending-banner"><strong>✓ Aviso de pagamento enviado</strong><span>Recebemos seu aviso em '+escapeHTML(formatDateBr(access.paymentReportedAt))+' (TXID: <code>'+escapeHTML(pix.txid||"")+'</code>). Assim que confirmarmos o Pix na chave <b>'+escapeHTML(pix.key||"34776327880")+'</b>, sua conta será liberada por +30 dias.</span></div>':"";
- const mailSubject=encodeURIComponent("Comprovante Pix AlanSM Booking - "+(tenant.name||tenant.slug||""));
+ const mailSubject=encodeURIComponent("Comprovante Pix Bookei - "+(tenant.name||tenant.slug||""));
  const mailBody=encodeURIComponent("Olá Alan,\n\nRealizei o Pix de R$ 20,00 para liberar a empresa "+(tenant.name||"")+" ("+(tenant.slug||"")+").\nTXID: "+(pix.txid||"")+"\n\nSegue o comprovante em anexo.");
  return heading(isLocked?"Libere sua conta via Pix":"Plano e assinatura via Pix",isLocked?"Seu período de teste ou assinatura expirou. Regularize via Pix para voltar a receber agendamentos.":"Acompanhe seu período de teste de 7 dias e garanta a oferta de lançamento.")+
   lockBanner+pendingBanner+
   '<div class="billing-grid">'+
    '<section class="panel settings-card pix-card">'+
-    '<div class="panel-heading"><div><h2>'+(offer.eligible?'Oferta de Lançamento · R$ 20,00/mês':'Plano Mensal AlanSM Booking')+'</h2><p>30 dias de acesso completo ao painel e à página pública de reservas.</p></div>'+statusBadge+'</div>'+
+    '<div class="panel-heading"><div><h2>'+(offer.eligible?'Oferta de Lançamento · R$ 20,00/mês':'Plano Mensal Bookei')+'</h2><p>30 dias de acesso completo ao painel e à página pública de reservas.</p></div>'+statusBadge+'</div>'+
     '<div class="billing-meta-grid">'+
      '<div><small>Estado atual</small><strong>'+(isLocked?"Bloqueado":access.status==="trialing"?"Teste gratuito":access.status==="active"?"Ativo":"Ativo")+'</strong></div>'+
      '<div><small>'+(access.status==="active"?"Válido até":"Teste válido até")+'</small><strong>'+escapeHTML(formatDateBr(endIso))+(Number.isFinite(access.daysRemaining)&&access.allowed?" ("+access.daysRemaining+" dia"+(access.daysRemaining===1?"":"s")+")":"")+'</strong></div>'+
@@ -993,10 +993,10 @@ async function initPublicCustomerBooking(slug){
   const pubLocale=isPlPublic?"pl-PL":"pt-BR";
   const pubCurrency=tenant.currency||(isPlPublic?"PLN":"BRL");
   const ptPl=(ptStr,plStr)=>isPlPublic?plStr:ptStr;
-  document.title=publicName+ptPl(" — Agendamento Online | AlanSM Booking"," — Rezerwacja online | AlanSM Booking");
+  document.title=publicName+ptPl(" — Agendamento Online | Bookei"," — Rezerwacja online | Bookei");
   const metaDesc=document.querySelector('meta[name="description"]');
   if(metaDesc){
-   metaDesc.setAttribute("content",branding.description||ptPl("Agende seu horário online em "+publicName+" com confirmação imediata pelo AlanSM Booking.","Umów wizytę online w "+publicName+" z natychmiastowym potwierdzeniem przez AlanSM Booking."));
+   metaDesc.setAttribute("content",branding.description||ptPl("Agende seu horário online em "+publicName+" com confirmação imediata pelo Bookei.","Umów wizytę online w "+publicName+" z natychmiastowym potwierdzeniem przez Bookei."));
   }
   const logo=typeof branding.logoDataUrl==="string"&&/^data:image\/(png|jpeg|webp);base64,/.test(branding.logoDataUrl)?branding.logoDataUrl:"";
   content.innerHTML=`<main class="public-site layout-${layout}" style="--site-primary:${primary};--site-accent:${accent};"><div class="site-wrap">

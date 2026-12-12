@@ -207,7 +207,7 @@ function selectTab(tab) {
     ? t("Conclua o espaço da sua empresa", "Dokończ konfigurację swojej firmy")
     : isRegister
       ? t("Crie o espaço da sua empresa", "Utwórz przestrzeń dla swojej firmy")
-      : t("Bem-vindo ao AlanSM Booking", "Witaj w AlanSM Booking");
+      : t("Bem-vindo ao Bookei", "Witaj w Bookei");
   if (subtitle) {
     subtitle.textContent = isCompanyCompletion
       ? t(
