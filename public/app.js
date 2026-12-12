@@ -160,12 +160,83 @@ function renderBillingViewHtml(data){
  }
 
  const pix=data?.pix||{};
- const qrSvg=window.BookingPixQr&&pix.brCode?window.BookingPixQr.renderPixQrSvg(pix.brCode,204):"";
+ const asaas=data?.asaas||{};
+ const asaasActive=Boolean(asaas.enabled);
+ const liveCharge=(window.__bookeiAsaasCharge&&window.__bookeiAsaasCharge.tenantId===tenant.tenantId)?window.__bookeiAsaasCharge:null;
+ const activeAsaasPayment=liveCharge||asaas.pendingPayment||null;
+ const plans=Array.isArray(asaas.plans)&&asaas.plans.length?asaas.plans:[
+  {id:offer.eligible?"founder-20":"solo-br",name:offer.eligible?"Solo (Oferta Fundadora)":"Solo",staffLabel:"1 profissional",priceFormatted:offer.eligible?"R$ 20,00":"R$ 29,00",description:"Assinatura mensal Pix · 0% comissão"},
+  {id:"studio-br",name:"Studio",staffLabel:"3 a 5 profissionais",priceFormatted:"R$ 150,00",description:"Assinatura mensal Pix · até 5 profissionais"}
+ ];
+ const selectedPlanId=activeAsaasPayment?.planId||asaas.planId||plans[0].id;
  const statusBadge=isLocked?'<span class="status cancelled">Conta bloqueada</span>':access.status==="trialing"?'<span class="status pending">Teste grátis (7 dias)</span>':'<span class="status">Plano ativo</span>';
  const lockBanner=isLocked?
-  '<div class="billing-locked-banner"><div><strong>Acesso bloqueado · Pagamento Pix pendente</strong><p>'+escapeHTML(access.message||"O período gratuito de 7 dias terminou. Faça o Pix para a chave 34776327880 e avise abaixo para liberarmos o acesso da sua empresa e da sua página pública.")+'</p></div></div>':"";
- const pendingBanner=isPending?
+  '<div class="billing-locked-banner"><div><strong>Acesso bloqueado · Pagamento Pix pendente</strong><p>'+escapeHTML(access.message||"O período gratuito de 7 dias terminou. Conclua o Pix abaixo para liberar automaticamente o acesso da sua empresa e da sua página pública.")+'</p></div></div>':"";
+ const pendingBanner=isPending&&!asaasActive?
   '<div class="billing-pending-banner"><strong>✓ Aviso de pagamento enviado</strong><span>Recebemos seu aviso em '+escapeHTML(formatDateBr(access.paymentReportedAt))+' (TXID: <code>'+escapeHTML(pix.txid||"")+'</code>). Assim que confirmarmos o Pix na chave <b>'+escapeHTML(pix.key||"34776327880")+'</b>, sua conta será liberada por +30 dias.</span></div>':"";
+ if(asaasActive){
+  const asaasQrHtml=activeAsaasPayment?.encodedImage
+   ?'<div class="pix-qr-box" aria-label="QR Code Pix Asaas"><img class="asaas-qr-img" src="data:image/png;base64,'+escapeHTML(activeAsaasPayment.encodedImage)+'" alt="QR Code Pix Asaas"></div>'
+   :(window.BookingPixQr&&activeAsaasPayment?.pixPayload?'<div class="pix-qr-box" aria-label="QR Code Pix Asaas">'+window.BookingPixQr.renderPixQrSvg(activeAsaasPayment.pixPayload,204)+'</div>':"");
+  const planRadios=plans.map(pl=>{
+   const checked=pl.id===selectedPlanId?" checked":"";
+   return '<label class="asaas-plan-option'+(checked?' is-selected':'')+'">'+
+    '<input type="radio" name="planId" value="'+escapeHTML(pl.id)+'"'+checked+'>'+
+    '<div><strong>'+escapeHTML(pl.name)+'</strong><small>'+escapeHTML(pl.staffLabel)+' · '+escapeHTML(pl.description||"")+'</small></div>'+
+    '<span class="asaas-plan-price">'+escapeHTML(pl.priceFormatted)+'<small>/mês</small></span>'+
+   '</label>';
+  }).join("");
+  const rightCard=activeAsaasPayment&&activeAsaasPayment.pixPayload
+   ?'<section class="panel settings-card pix-card">'+
+     '<div class="panel-heading"><div><h2>QR Code Pix pronto · '+escapeHTML(activeAsaasPayment.amountFormatted||"R$ 20,00")+'</h2><p>Pague no app do seu banco — a liberação acontece automaticamente em segundos.</p></div><span class="asaas-auto-badge">Liberação automática</span></div>'+
+     '<div class="pix-payment-box">'+
+      '<div class="pix-qr-col">'+asaasQrHtml+'<small>Escaneie com a câmera do app bancário</small></div>'+
+      '<div class="pix-details-col">'+
+       '<div class="founder-pill">Assinatura Mensal Recorrente · Asaas Pix</div>'+
+       '<div class="pix-recipient-meta"><span><b>Cobrança:</b> <code>'+escapeHTML(activeAsaasPayment.paymentId||"—")+'</code></span>'+(activeAsaasPayment.dueDate?'<span><b>Vencimento:</b> '+escapeHTML(activeAsaasPayment.dueDate)+'</span>':"")+'</div>'+
+       '<div class="pix-code-wrap"><label>Pix Copia e Cola (Asaas)</label><textarea class="pix-code-box" readonly rows="3">'+escapeHTML(activeAsaasPayment.pixPayload)+'</textarea>'+
+        '<div class="billing-form-actions">'+
+         '<button type="button" class="primary-btn" data-action="copy-pix-brcode" data-value="'+escapeHTML(activeAsaasPayment.pixPayload)+'">Copiar Pix Copia e Cola</button>'+
+         '<button type="button" class="secondary-btn" data-action="check-asaas-payment">Já paguei · verificar agora</button>'+
+         (activeAsaasPayment.invoiceUrl?'<a class="secondary-btn" style="text-decoration:none;" target="_blank" rel="noopener noreferrer" href="'+escapeHTML(activeAsaasPayment.invoiceUrl)+'">Abrir fatura Asaas ↗</a>':"")+
+        '</div>'+
+       '</div>'+
+      '</div>'+
+     '</div>'+
+     '<p class="billing-footnote">Assim que o banco confirmar o Pix, o Asaas avisa o Bookei automaticamente e libera +30 dias na hora. Todo mês uma nova fatura Pix é enviada no seu e-mail.</p>'+
+    '</section>'
+   :'<section class="panel settings-card">'+
+     '<div class="panel-heading"><div><h2>Como funciona o Pix automático</h2><p>Sem cartão de crédito, sem fidelidade e com ativação imediata.</p></div><span class="asaas-auto-badge">Asaas Pix</span></div>'+
+     '<ol class="blik-steps">'+
+      '<li>Escolha o plano <b>Solo</b> (R$ 20,00/mês na oferta fundadora) ou <b>Studio</b> (3 a 5 profissionais · R$ 150,00/mês).</li>'+
+      '<li>Informe seu <b>CPF ou CNPJ</b> ao lado e clique em <b>Gerar QR Code Pix Automático</b>.</li>'+
+      '<li>Pague pelo app do seu banco — o sistema identifica o Pix em segundos e ativa/renova sua conta por +30 dias automaticamente.</li>'+
+      '<li>Nos próximos meses, o Asaas gera automaticamente a nova fatura Pix e avisa no seu e-mail.</li>'+
+     '</ol>'+
+    '</section>';
+  return heading(isLocked?"Libere sua conta via Pix Automático":"Plano e Assinatura Pix (Asaas)",isLocked?"Seu período de teste ou assinatura expirou. Pague o Pix automático abaixo para voltar a receber agendamentos na hora.":"Assinatura mensal recorrente via Pix com liberação instantânea e 0% de comissão.")+
+   lockBanner+
+   '<div class="billing-grid">'+
+    '<section class="panel settings-card">'+
+     '<div class="panel-heading"><div><h2>Escolha seu plano Bookei</h2><p>Cobrança mensal recorrente via Pix processada com segurança pelo Asaas.</p></div>'+statusBadge+'</div>'+
+     '<div class="billing-meta-grid">'+
+      '<div><small>Estado atual</small><strong>'+(isLocked?"Bloqueado":access.status==="trialing"?"Teste gratuito":"Ativo")+'</strong></div>'+
+      '<div><small>'+(access.status==="active"?"Válido até":"Teste válido até")+'</small><strong>'+escapeHTML(formatDateBr(endIso))+(Number.isFinite(access.daysRemaining)&&access.allowed?" ("+access.daysRemaining+" dia"+(access.daysRemaining===1?"":"s")+")":"")+'</strong></div>'+
+      '<div><small>Vagas oferta R$ 20</small><strong>'+escapeHTML(slotsRemaining+" de "+slotsMax+" livres")+'</strong></div>'+
+     '</div>'+
+     '<form id="asaasPixForm" class="form-grid">'+
+      '<div class="asaas-plan-picker">'+planRadios+'</div>'+
+      '<div class="form-field"><label>Nome completo ou Razão Social</label><input name="payerName" required minlength="2" maxlength="100" placeholder="Nome para emissão da cobrança" value="'+escapeHTML(tenant.name||firebaseWorkspaceSession?.user?.displayName||"")+'"></div>'+
+      '<div class="form-field"><label>CPF ou CNPJ (obrigatório para emissão Pix Asaas)</label><input name="cpfCnpj" '+(asaas.hasCpfCnpj?'':'required ')+'maxlength="18" inputmode="numeric" placeholder="'+(asaas.cpfCnpjMasked?'Salvo: '+escapeHTML(asaas.cpfCnpjMasked)+' (digite só se quiser alterar)':'Somente números (11 ou 14 dígitos)')+'"></div>'+
+      '<div class="form-field"><label>WhatsApp / Celular (opcional — avisos de renovação)</label><input name="mobilePhone" maxlength="20" inputmode="tel" placeholder="(12) 99999-9999"></div>'+
+      '<div class="billing-form-actions"><button type="submit" class="primary-btn">'+(activeAsaasPayment?"Atualizar / Gerar novo QR Code Pix":"Gerar QR Code Pix Automático")+'</button></div>'+
+     '</form>'+
+     '<p class="billing-footnote">Pagamento processado com criptografia via <b>Asaas</b>'+(asaas.environment==="sandbox"?' (Ambiente Sandbox)':'')+'. Nenhum dado da sua agenda é perdido durante bloqueios.</p>'+
+    '</section>'+
+    rightCard+
+   '</div>';
+ }
+ const qrSvg=window.BookingPixQr&&pix.brCode?window.BookingPixQr.renderPixQrSvg(pix.brCode,204):"";
  const mailSubject=encodeURIComponent("Comprovante Pix Bookei - "+(tenant.name||tenant.slug||""));
  const mailBody=encodeURIComponent("Olá Alan,\n\nRealizei o Pix de R$ 20,00 para liberar a empresa "+(tenant.name||"")+" ("+(tenant.slug||"")+").\nTXID: "+(pix.txid||"")+"\n\nSegue o comprovante em anexo.");
  return heading(isLocked?"Libere sua conta via Pix":"Plano e assinatura via Pix",isLocked?"Seu período de teste ou assinatura expirou. Regularize via Pix para voltar a receber agendamentos.":"Acompanhe seu período de teste de 7 dias e garanta a oferta de lançamento.")+
@@ -816,6 +887,25 @@ document.addEventListener("click",async e=>{
   }
   return;
  }
+ if(button.dataset.action==="check-asaas-payment"){
+  button.disabled=true;
+  try{
+   firebaseWorkspaceSession=await firebaseWorkspaceAdapter.getSession();
+   const tenantId=firebaseWorkspaceAdapter?.getSelectedTenantId();
+   const billingCheck=await firebaseWorkspaceAdapter.getBillingStatus({tenantId});
+   if(billingCheck?.access?.status==="active"&&billingCheck?.access?.allowed){
+    window.__bookeiAsaasCharge=null;
+    toast("✓ Pagamento Pix confirmado! Sua conta Bookei foi liberada por +30 dias.");
+   }else{
+    toast("Ainda aguardando confirmação do banco. Assim que compensar, a liberação é automática.");
+   }
+   render();
+  }catch(err){
+   toast(err.message||"Não foi possível verificar o status agora.");
+   button.disabled=false;
+  }
+  return;
+ }
  if(button.dataset.action==="admin-sub"){
   const targetTenantId=button.dataset.tenantId||"";
   const subAction=button.dataset.subAction||"";
@@ -838,7 +928,31 @@ document.addEventListener("click",async e=>{
 });
 document.addEventListener("submit",async e=>{
  const form=e.target;
- if(!firebaseMode||form.id!=="pixReportForm")return;
+ if(!firebaseMode)return;
+ if(form.id==="asaasPixForm"){
+  e.preventDefault();
+  const btn=form.querySelector('button[type="submit"]');
+  if(btn){btn.disabled=true;btn.textContent="Gerando Pix no Asaas...";}
+  try{
+   const values=new FormData(form);
+   const tenantId=firebaseWorkspaceAdapter?.getSelectedTenantId();
+   const res=await firebaseWorkspaceAdapter.createAsaasPixSubscription({
+    tenantId,
+    planId:String(values.get("planId")||"").trim(),
+    payerName:String(values.get("payerName")||"").trim(),
+    cpfCnpj:String(values.get("cpfCnpj")||"").trim(),
+    mobilePhone:String(values.get("mobilePhone")||"").trim()
+   });
+   window.__bookeiAsaasCharge={...res,tenantId};
+   toast("QR Code Pix gerado! Assim que pagar, sua conta libera automaticamente.");
+   render();
+  }catch(err){
+   toast(err.message||"Não foi possível gerar o Pix no Asaas.");
+   if(btn){btn.disabled=false;btn.textContent="Gerar QR Code Pix Automático";}
+  }
+  return;
+ }
+ if(form.id!=="pixReportForm")return;
  e.preventDefault();
  const btn=form.querySelector('button[type="submit"]');
  if(btn)btn.disabled=true;

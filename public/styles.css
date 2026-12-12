@@ -258,4 +258,14 @@ body.public-booking-mode .content{width:100%;max-width:none;min-height:100vh;mar
 .blik-steps{margin:0;padding-left:18px;display:grid;gap:6px;font-size:11px;color:#475467;line-height:1.5}
 .market-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;background:#eef2ff;color:#354ca1}
 .market-pill.is-pl{background:#fff1f2;color:#be123c}
+.asaas-auto-badge{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:#eaf8f2;color:#117a58;border:1px solid #b7e4d3;font:700 10px 'DM Sans';white-space:nowrap}
+.asaas-plan-picker{display:grid;gap:8px}
+.asaas-plan-option{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:11px 13px;border:1.5px solid #e2e8f4;border-radius:11px;background:#fafcff;cursor:pointer;transition:border-color .15s,background .15s}
+.asaas-plan-option:has(input:checked),.asaas-plan-option.is-selected{border-color:#4568e8;background:#f0f4ff}
+.asaas-plan-option input{accent-color:#4568e8;margin:0}
+.asaas-plan-option strong{display:block;font-size:12px;color:#172033}
+.asaas-plan-option small{display:block;font-size:10px;color:#64748b;margin-top:2px}
+.asaas-plan-price{font:800 14px Manrope;color:#172033;text-align:right;white-space:nowrap}
+.asaas-plan-price small{display:inline;font:600 10px 'DM Sans';color:#64748b;margin-left:2px}
+.asaas-qr-img{display:block;width:204px;height:204px;max-width:100%;object-fit:contain}
 @media(max-width:960px){.billing-grid{grid-template-columns:1fr}.pix-payment-box{grid-template-columns:1fr}.billing-meta-grid{grid-template-columns:1fr}}

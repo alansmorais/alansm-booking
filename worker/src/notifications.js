@@ -59,8 +59,15 @@ export function buildAdminWebhookPayload(env, event = {}) {
       const note = text(event.note, 300);
       message = `Cliente avisou que realizou o Pix de R$ 20,00! Empresa: ${businessName || "—"} (${publicUrl}) | Titular do Pix: ${userName} (${userEmail}) | TXID: ${txid || "—"}${note ? ` | Observação: ${note}` : ""} | Acesse https://alansmsolutions.com/bookei/ → Assinaturas (Admin) para conferir na chave 34776327880 e liberar +30 dias.`;
     }
+  } else if (kind === "asaas_pix_confirmed") {
+    origem = "Bookei [BR · Asaas Pix] — PAGAMENTO CONFIRMADO AUTOMATICAMENTE (+30d)";
+    packageName = `Assinatura Mensal Asaas (${text(event.planId, 40) || "solo"})`;
+    estimatedPrice = text(event.amountFormatted, 40) || "R$ 20,00/mês";
+    const txid = text(event.txid, 60);
+    const validUntil = formatDateBr(event.subscriptionEndsAt);
+    message = `Pagamento Pix confirmado automaticamente pelo Asaas! Empresa: ${businessName || "—"} (${publicUrl}) | Cliente: ${userName} (${userEmail}) | Valor: ${estimatedPrice} | Cobrança Asaas: ${txid || "—"} | Conta ativada/renovada automaticamente até: ${validUntil}.`;
   } else {
-    message = text(event.message, 500) || "Novo evento no AlanSM Booking.";
+    message = text(event.message, 500) || "Novo evento no Bookei.";
   }
 
   return {

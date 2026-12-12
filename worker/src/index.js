@@ -6,6 +6,7 @@ import { getTenantCatalog, getAgendaAppointments, getTenantClients, saveTenantCl
 import { createMemberInvitation, acceptMemberInvitation, updateMemberAccess, getTenantMembers, saveCatalogItem, updateAppointmentStatus } from "./team-catalog.js";
 import { getPublicBookingPage, getPublicAvailability, createPublicAppointment } from "./public-booking.js";
 import { evaluateTenantAccess, getBillingStatus, reportPixPayment, adminListTenants, adminUpdateSubscription } from "./billing.js";
+import { createAsaasPixSubscription, handleAsaasWebhook } from "./asaas.js";
 import { notifyRegistration } from "./notifications.js";
 const PROJECT_ID = "gen-lang-client-0623364466";
 const FIREBASE_ISSUER = `https://securetoken.google.com/${PROJECT_ID}`;
@@ -176,8 +177,22 @@ export default {
         ok: true,
         service: "alansm-booking-api",
         stage: "foundation",
-        credentialsConfigured: Boolean(env.GOOGLE_SERVICE_ACCOUNT_JSON)
+        credentialsConfigured: Boolean(env.GOOGLE_SERVICE_ACCOUNT_JSON),
+        asaasConfigured: Boolean(env.ASAAS_API_KEY)
       }, 200, cors);
+    }
+    if (url.pathname === "/webhooks/asaas") {
+      if (request.method !== "POST") {
+        return json({ error: { code: "method-not-allowed", message: "Método não permitido." } }, 405);
+      }
+      try {
+        const apiEnv = { ...env, getGoogleAccessToken: () => getGoogleAccessToken(env) };
+        const result = await handleAsaasWebhook(request, apiEnv, ctx);
+        return json(result, 200);
+      } catch (error) {
+        const status = error.status || (error.code === "unauthenticated" ? 401 : 400);
+        return json({ error: { code: error.code || "internal", message: status >= 500 ? "Erro interno." : error.message } }, status);
+      }
     }
     if (url.pathname === "/geo" && request.method === "GET") {
       const rawCountry = String(request.cf?.country || request.headers.get("CF-IPCountry") || "").trim().toUpperCase();
@@ -220,6 +235,7 @@ export default {
           "/api/getSession",
           "/api/getBillingStatus",
           "/api/reportPixPayment",
+          "/api/createAsaasPixSubscription",
           "/api/adminListTenants",
           "/api/adminUpdateSubscription"
         ]);
@@ -252,6 +268,7 @@ export default {
         else if (url.pathname === "/api/getSession") result = await getSession(authClaims, apiEnv);
         else if (url.pathname === "/api/getBillingStatus") result = await getBillingStatus(authClaims, body, apiEnv);
         else if (url.pathname === "/api/reportPixPayment") result = await reportPixPayment(authClaims, body, apiEnv, ctx);
+        else if (url.pathname === "/api/createAsaasPixSubscription") result = await createAsaasPixSubscription(authClaims, body, apiEnv);
         else if (url.pathname === "/api/adminListTenants") result = await adminListTenants(authClaims, apiEnv);
         else if (url.pathname === "/api/adminUpdateSubscription") result = await adminUpdateSubscription(authClaims, body, apiEnv);
         else if (url.pathname === "/api/createAppointment") result = await createAppointment(authClaims, body, {

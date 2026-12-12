@@ -274,6 +274,16 @@
         }
         return invoke("reportPixPayment", { tenantId: id, payerName: cleanPayer, note: String(note || "").trim() });
       },
+      async createAsaasPixSubscription({ tenantId, planId, cpfCnpj, payerName = "", mobilePhone = "" } = {}) {
+        const id = await requireSelectedTenant(tenantId);
+        return invoke("createAsaasPixSubscription", {
+          tenantId: id,
+          planId: String(planId || "").trim(),
+          cpfCnpj: String(cpfCnpj || "").replace(/\D+/g, ""),
+          payerName: String(payerName || "").trim(),
+          mobilePhone: String(mobilePhone || "").replace(/\D+/g, "")
+        });
+      },
       async adminListTenants() {
         return invoke("adminListTenants", {});
       },

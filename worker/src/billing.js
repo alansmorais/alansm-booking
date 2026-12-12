@@ -1,5 +1,12 @@
 import { createFirestoreRest } from "./firestore-rest.js";
 import { dispatchAdminAlert } from "./notifications.js";
+import {
+  formatBrlMinor,
+  getAsaasEnvironment,
+  getBrPlansCatalog,
+  isAsaasConfigured,
+  maskCpfCnpj
+} from "./asaas.js";
 
 const PROJECT_ID = "gen-lang-client-0623364466";
 const DOC_ROOT = `projects/${PROJECT_ID}/databases/(default)/documents`;
@@ -340,10 +347,26 @@ export async function getBillingStatus(claims, input, env) {
     txid
   });
 
+  const founderEligible = alreadyFounder || founderSlotsRemaining > 0;
+  const asaasEnabled = isAsaasConfigured(env);
+  const pendingPixPayload = text(tenant.asaasPixPayload, 600);
+  const pendingPayment = pendingPixPayload
+    ? {
+        paymentId: text(tenant.asaasLastPaymentId, 80),
+        planId: text(tenant.asaasPlanId, 40) || FOUNDER_PLAN_ID,
+        amountMinor: Number.isSafeInteger(tenant.asaasExpectedMinor) ? tenant.asaasExpectedMinor : FOUNDER_PRICE_MINOR,
+        amountFormatted: formatBrlMinor(Number.isSafeInteger(tenant.asaasExpectedMinor) ? tenant.asaasExpectedMinor : FOUNDER_PRICE_MINOR),
+        dueDate: text(tenant.asaasLastDueDate, 32),
+        invoiceUrl: text(tenant.asaasLastInvoiceUrl, 400),
+        pixPayload: pendingPixPayload,
+        expirationDate: text(tenant.asaasPixExpirationDate, 64)
+      }
+    : null;
+
   return {
     ok: true,
     market: "br",
-    paymentMethod: "pix",
+    paymentMethod: asaasEnabled ? "asaas_pix" : "pix",
     tenant: { tenantId, name: text(tenant.name, 80), slug: text(tenant.slug, 40), role: member.role, market: "br" },
     access,
     offer: {
@@ -355,7 +378,18 @@ export async function getBillingStatus(claims, input, env) {
       founderSlotsUsed,
       founderSlotsMax: FOUNDER_MAX_SLOTS,
       founderSlotsRemaining,
-      eligible: alreadyFounder || founderSlotsRemaining > 0
+      eligible: founderEligible
+    },
+    asaas: {
+      enabled: asaasEnabled,
+      environment: getAsaasEnvironment(env),
+      subscriptionId: text(tenant.asaasSubscriptionId, 80),
+      planId: text(tenant.asaasPlanId, 40) || (founderEligible ? FOUNDER_PLAN_ID : "solo-br"),
+      hasCpfCnpj: Boolean(text(tenant.asaasCpfCnpj, 20)),
+      cpfCnpjMasked: maskCpfCnpj(tenant.asaasCpfCnpj),
+      lastConfirmedPaymentId: text(tenant.asaasLastConfirmedPaymentId, 80),
+      plans: getBrPlansCatalog({ founderEligible }),
+      pendingPayment
     },
     pix: {
       key: pixKey,
