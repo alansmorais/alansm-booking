@@ -8,6 +8,7 @@ import { getPublicBookingPage, getPublicAvailability, createPublicAppointment } 
 import { evaluateTenantAccess, getBillingStatus, reportPixPayment, adminListTenants, adminUpdateSubscription } from "./billing.js";
 import { createAsaasPixSubscription, handleAsaasWebhook } from "./asaas.js";
 import { getEspacoAngelicaBillingStatus, createEspacoAngelicaAsaasCharge } from "./espaco-angelica-billing.js";
+import { getSalaoMichellyPublicStatus, getSalaoMichellyBillingStatus, createSalaoMichellyAsaasCharge } from "./salao-michelly-billing.js";
 import { notifyRegistration } from "./notifications.js";
 const PROJECT_ID = "gen-lang-client-0623364466";
 const FIREBASE_ISSUER = `https://securetoken.google.com/${PROJECT_ID}`;
@@ -236,6 +237,29 @@ export default {
       } catch (error) {
         const code = error.code || (error.status === 401 ? "unauthenticated" : "internal");
         const status = error.status || (code === "permission-denied" ? 403 : code === "invalid-argument" ? 400 : code === "failed-precondition" ? 503 : 500);
+        return json({ error: { code, message: status >= 500 ? "Não foi possível consultar a cobrança no momento." : error.message } }, status, { ...cors, "cache-control": "no-store" });
+      }
+    }
+    if (
+      url.pathname === "/api/salao-michelly/public-status" ||
+      url.pathname === "/api/salao-michelly/billing-status" ||
+      url.pathname === "/api/salao-michelly/billing-charge"
+    ) {
+      if (request.method !== "POST") {
+        return json({ error: { code: "method-not-allowed", message: "Método não permitido." } }, 405, cors);
+      }
+      try {
+        const body = await request.json().catch(() => ({}));
+        const apiEnv = { ...env, getGoogleAccessToken: () => getGoogleAccessToken(env) };
+        const result = url.pathname === "/api/salao-michelly/public-status"
+          ? await getSalaoMichellyPublicStatus(apiEnv)
+          : url.pathname === "/api/salao-michelly/billing-status"
+            ? await getSalaoMichellyBillingStatus(apiEnv)
+            : await createSalaoMichellyAsaasCharge(body, apiEnv);
+        return json(result, 200, { ...cors, "cache-control": "no-store" });
+      } catch (error) {
+        const code = error.code || "internal";
+        const status = error.status || (code === "invalid-argument" ? 400 : code === "failed-precondition" ? 503 : 500);
         return json({ error: { code, message: status >= 500 ? "Não foi possível consultar a cobrança no momento." : error.message } }, status, { ...cors, "cache-control": "no-store" });
       }
     }

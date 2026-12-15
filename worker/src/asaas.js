@@ -504,17 +504,31 @@ export async function handleAsaasWebhook(request, env, ctx) {
         return { ok: true, duplicate: true, tenantId, paymentId: payment.id };
       }
 
-      const isDayTenMonthlyTenant = Number(tenant.billingDayOfMonth) === 10 || tenantId === "espaco-angelica";
+      const billingDay = Number(tenant.billingDayOfMonth);
+      const isMonthlyDayTenant =
+        (Number.isInteger(billingDay) && billingDay >= 1 && billingDay <= 28) ||
+        tenantId === "espaco-angelica" ||
+        tenantId === "salao-michelly";
       let nextEndIso;
       let cyclePatch = {};
-      if (isDayTenMonthlyTenant) {
+      if (isMonthlyDayTenant) {
+        const dayStr = String(
+          Number.isInteger(billingDay) && billingDay >= 1 && billingDay <= 28
+            ? billingDay
+            : (tenantId === "salao-michelly" ? 28 : 10)
+        ).padStart(2, "0");
         const rawDue = typeof payment.dueDate === "string" ? payment.dueDate.trim() : "";
-        const paidCycle = /^\d{4}-\d{2}/.test(rawDue) ? rawDue.slice(0, 7) : todaySaoPauloIso().slice(0, 7);
+        const matchesCurrentCharge =
+          text(tenant.asaasLastPaymentId, 80) === text(payment.id, 80) &&
+          /^\d{4}-\d{2}$/.test(text(tenant.asaasCurrentCycle, 7));
+        const paidCycle = matchesCurrentCharge
+          ? text(tenant.asaasCurrentCycle, 7)
+          : (/^\d{4}-\d{2}/.test(rawDue) ? rawDue.slice(0, 7) : todaySaoPauloIso().slice(0, 7));
         const [py, pm] = paidCycle.split("-").map(Number);
         const nextY = pm === 12 ? py + 1 : py;
         const nextM = pm === 12 ? 1 : pm + 1;
         const nextMonthStr = `${String(nextY).padStart(4, "0")}-${String(nextM).padStart(2, "0")}`;
-        nextEndIso = new Date(`${nextMonthStr}-10T23:59:59.999-03:00`).toISOString();
+        nextEndIso = new Date(`${nextMonthStr}-${dayStr}T23:59:59.999-03:00`).toISOString();
         const prevCycles = Array.isArray(tenant.asaasPaidCycles) ? tenant.asaasPaidCycles.filter((c) => typeof c === "string" && /^\d{4}-\d{2}$/.test(c)) : [];
         const updatedCycles = Array.from(new Set([...prevCycles, paidCycle])).sort().slice(-24);
         cyclePatch = {
@@ -607,11 +621,17 @@ export async function handleAsaasWebhook(request, env, ctx) {
 
     if (handledRefundEvents.has(event)) {
       if (text(tenant.asaasLastConfirmedPaymentId, 80) === text(payment.id, 80)) {
-        const isDayTenMonthlyTenant = Number(tenant.billingDayOfMonth) === 10 || tenantId === "espaco-angelica";
+        const billingDay = Number(tenant.billingDayOfMonth);
+        const isMonthlyDayTenant =
+          (Number.isInteger(billingDay) && billingDay >= 1 && billingDay <= 28) ||
+          tenantId === "espaco-angelica" ||
+          tenantId === "salao-michelly";
         const refundCyclePatch = {};
-        if (isDayTenMonthlyTenant) {
+        if (isMonthlyDayTenant) {
           const rawDue = typeof payment.dueDate === "string" ? payment.dueDate.trim() : "";
-          const refundedCycle = /^\d{4}-\d{2}/.test(rawDue) ? rawDue.slice(0, 7) : text(tenant.asaasLastPaidCycle, 7);
+          const refundedCycle =
+            text(tenant.asaasLastPaidCycle, 7) ||
+            (/^\d{4}-\d{2}/.test(rawDue) ? rawDue.slice(0, 7) : "");
           const prevCycles = Array.isArray(tenant.asaasPaidCycles) ? tenant.asaasPaidCycles : [];
           const remaining = prevCycles.filter((c) => c !== refundedCycle);
           refundCyclePatch.asaasPaidCycles = remaining;
