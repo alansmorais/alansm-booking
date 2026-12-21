@@ -168,7 +168,7 @@ export function evaluateSalaoMichellyCycle(tenant = {}, nowMs = Date.now()) {
         daysUntilDue: 0,
         graceDaysRemaining: 0,
         headline: `Painel bloqueado · Mensalidade de ${formatIsoDateBr(dueDate)} em aberto`,
-        message: `O prazo extra de ${SALAO_MICHELLY_GRACE_DAYS} dias após o vencimento (${formatIsoDateBr(dueDate)}) encerrou. Efetue o pagamento via Pix automático (Asaas) abaixo para liberar o painel e o site de agendamentos imediatamente em segundos. Nenhum dado da agenda foi perdido.`
+        message: `O prazo extra de ${SALAO_MICHELLY_GRACE_DAYS} dias após o vencimento (${formatIsoDateBr(dueDate)}) encerrou. Efetue o pagamento único via Pix automático (Asaas) abaixo para liberar automaticamente o Salão Michelly e o Litoral em Movimento (painéis e sites) em segundos. Nenhum dado foi perdido.`
       };
     }
     cursor = nextCycleMonth(cursor);

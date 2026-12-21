@@ -107,25 +107,30 @@ test("stays locked in Jan 2027 until BOTH 2026-11 and 2026-12 are paid", () => {
   assert.equal(bothPaid.showNotice, false);
 });
 
-test("worker enforces POST and CORS for /api/salao-michelly/* routes", async () => {
+test("worker enforces POST and CORS for /api/salao-michelly/* routes (both Salão Michelly and Litoral em Movimento)", async () => {
   const env = {
-    ALLOWED_ORIGINS: "https://salaodamichelly.alansmsolutions.com"
+    ALLOWED_ORIGINS: "https://salaodamichelly.alansmsolutions.com,https://www.litoralemmovimento.alansmsolutions.com"
   };
 
-  const preflight = await worker.fetch(
-    new Request("https://worker.example/api/salao-michelly/public-status", {
-      method: "OPTIONS",
-      headers: { Origin: "https://salaodamichelly.alansmsolutions.com" }
-    }),
-    env
-  );
-  assert.equal(preflight.status, 204);
-  assert.equal(preflight.headers.get("access-control-allow-origin"), "https://salaodamichelly.alansmsolutions.com");
+  for (const origin of [
+    "https://salaodamichelly.alansmsolutions.com",
+    "https://www.litoralemmovimento.alansmsolutions.com"
+  ]) {
+    const preflight = await worker.fetch(
+      new Request("https://worker.example/api/salao-michelly/public-status", {
+        method: "OPTIONS",
+        headers: { Origin: origin }
+      }),
+      env
+    );
+    assert.equal(preflight.status, 204);
+    assert.equal(preflight.headers.get("access-control-allow-origin"), origin);
+  }
 
   const getResp = await worker.fetch(
     new Request("https://worker.example/api/salao-michelly/billing-status", {
       method: "GET",
-      headers: { Origin: "https://salaodamichelly.alansmsolutions.com" }
+      headers: { Origin: "https://www.litoralemmovimento.alansmsolutions.com" }
     }),
     env
   );
