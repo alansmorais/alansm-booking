@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agendamento Online | AlanSM Solutions</title>
+
+  <!-- Fontes Oficiais -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Ícones Font Awesome 6 -->
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  
+  <!-- Tailwind CSS & Design System -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="css/saas-theme.css">
+
+  <style>
+    .step-badge {
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 0.8rem;
+    }
+    .slot-btn {
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      font-size: 0.85rem;
+      font-weight: 600;
+      border: 1px solid var(--border-subtle);
+      background: #0A1122;
+      color: white;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: center;
+    }
+    .slot-btn:hover:not(:disabled) {
+      border-color: var(--blue-electric);
+      background: var(--surface-2);
+    }
+    .slot-btn.selected {
+      background: var(--blue-electric);
+      border-color: var(--blue-electric);
+      box-shadow: 0 0 15px rgba(21, 93, 252, 0.4);
+    }
+    .slot-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+      text-decoration: line-through;
+      background: #070B14;
+      border-color: #121A2A;
+    }
+  </style>
+</head>
+<body class="selection:bg-blue-600 selection:text-white pb-16">
+
+  <!-- Banner de Identificação de Demonstração -->
+  <div class="demo-banner">
+    <span class="badge-pill">Demonstração</span>
+    <span>Página Pública de Agendamento • Integração com WhatsApp & Anti-Overbooking</span>
+    <!-- Seletor Rápido de Salão para Testes -->
+    <div class="inline-flex items-center gap-1.5 ml-4 text-xs">
+      <span class="text-slate-400">Trocar Salão:</span>
+      <select id="demo-tenant-switcher" onchange="switchDemoTenant(this.value)" class="bg-[#0A1122] text-white border border-[#2A3B54] rounded px-2 py-0.5 text-[11px] outline-none">
+        <!-- Preenchido via JS -->
+      </select>
+    </div>
+  </div>
+
+  <!-- Header do Estabelecimento -->
+  <header class="border-b border-[#1C2739] bg-[#090D16]/95 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between">
+      <div class="flex items-center gap-3.5">
+        <div id="tenant-logo-icon" class="w-12 h-12 rounded-xl bg-blue-600 flex items-center justify-center text-white font-extrabold text-xl shadow-md border border-blue-400/30">
+          <i class="fas fa-cut"></i>
+        </div>
+        <div>
+          <h1 id="tenant-name" class="text-lg sm:text-xl font-extrabold text-white leading-tight">Carregando Estabelecimento...</h1>
+          <p id="tenant-location" class="text-xs text-slate-400 flex items-center gap-1 mt-0.5">
+            <i class="fas fa-map-marker-alt text-blue-400 text-[10px]"></i>
+            <span id="tenant-city">--</span>
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <a id="tenant-wa-btn" href="#" target="_blank" class="hidden sm:inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-[#25D366]/10 text-[#25D366] border border-[#25D366]/30 text-xs font-bold hover:bg-[#25D366]/20 transition-colors">
+          <i class="fab fa-whatsapp"></i> Falar no WhatsApp
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Banner de Aviso caso o Trial do Salão tenha Expirado -->
+  <div id="trial-expired-alert" class="hidden max-w-6xl mx-auto px-4 sm:px-6 mt-8">
+    <div class="p-6 rounded-2xl bg-red-950/40 border border-red-500/40 text-center">
+      <i class="fas fa-exclamation-triangle text-red-400 text-3xl mb-3"></i>
+      <h3 class="text-lg font-bold text-white">Agendamento Temporariamente Indisponível</h3>
+      <p class="text-xs sm:text-sm text-slate-300 max-w-lg mx-auto mt-2">
+        Este estabelecimento está atualizando seus horários e configurações no sistema. Por favor, entre em contato diretamente pelo WhatsApp para agendar seu horário.
+      </p>
+      <div class="mt-4">
+        <a id="expired-wa-link" href="#" target="_blank" class="btn-whatsapp text-xs py-2 px-5 rounded-lg inline-flex items-center gap-2">
+          <i class="fab fa-whatsapp"></i> Chamar no WhatsApp
+        </a>
+      </div>
+    </div>
+  <!-- Banner de Erro caso o Provedor de Armazenamento esteja Indisponível -->
+  <div id="provider-error-alert" class="hidden max-w-6xl mx-auto px-4 sm:px-6 mt-8">
+    <div class="p-6 rounded-2xl bg-amber-950/40 border border-amber-500/40 text-center">
+      <i class="fas fa-exclamation-circle text-amber-400 text-3xl mb-3"></i>
+      <h3 class="text-lg font-bold text-white">Serviço de Armazenamento Indisponível</h3>
+      <p id="provider-error-message" class="text-xs sm:text-sm text-slate-300 max-w-lg mx-auto mt-2">
+        Não foi possível conectar ao banco de dados configurado. Verifique as credenciais ou a conexão com a internet.
+      </p>
+    </div>
+  </div>
+
+  <!-- Container Principal do Fluxo de Agendamento -->
+  <main id="booking-container" class="max-w-6xl mx-auto px-4 sm:px-6 pt-8">
+    
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      
+      <!-- Coluna da Esquerda: Etapas do Agendamento (2 Colunas) -->
+      <div class="lg:col-span-2 space-y-6">
+
+        <!-- ETAPA 1: ESCOLHA DO SERVIÇO -->
+        <div class="glass-panel p-6">
+          <div class="flex items-center gap-3 mb-5">
+            <span class="step-badge bg-blue-600 text-white">1</span>
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-white leading-tight">Escolha o Serviço</h2>
+              <span class="text-xs text-slate-400">Selecione o procedimento que deseja realizar</span>
+            </div>
+          </div>
+
+          <div id="services-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- Preenchido via JS -->
+          </div>
+        </div>
+
+        <!-- ETAPA 2: ESCOLHA DO PROFISSIONAL -->
+        <div class="glass-panel p-6">
+          <div class="flex items-center gap-3 mb-5">
+            <span class="step-badge bg-indigo-600 text-white">2</span>
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-white leading-tight">Escolha o Especialista</h2>
+              <span class="text-xs text-slate-400">Quem você gostaria que realizasse seu atendimento?</span>
+            </div>
+          </div>
+
+          <div id="professionals-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <!-- Preenchido via JS -->
+          </div>
+        </div>
+
+        <!-- ETAPA 3: DATA E HORÁRIO DISPONÍVEL (COM ANTI-OVERBOOKING) -->
+        <div class="glass-panel p-6">
+          <div class="flex items-center gap-3 mb-5">
+            <span class="step-badge bg-emerald-600 text-white">3</span>
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-white leading-tight">Data & Horário</h2>
+              <span class="text-xs text-slate-400">Horários calculados em tempo real sem risco de conflito</span>
+            </div>
+          </div>
+
+          <!-- Seleção da Data -->
+          <div class="mb-5">
+            <label class="form-label">Data do Atendimento</label>
+            <input type="date" id="booking-date" onchange="handleDateChange()" class="form-input max-w-xs">
+          </div>
+
+          <!-- Grade de Horários -->
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <label class="form-label mb-0">Horários Disponíveis</label>
+              <span id="slots-count-label" class="text-xs text-slate-400">Selecione uma data</span>
+            </div>
+
+            <div id="slots-container" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
+              <!-- Preenchido dinamicamente com cálculo de sobreposição -->
+            </div>
+          </div>
+        </div>
+
+        <!-- ETAPA 4: DADOS DO CLIENTE -->
+        <div class="glass-panel p-6">
+          <div class="flex items-center gap-3 mb-5">
+            <span class="step-badge bg-blue-500 text-white">4</span>
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-white leading-tight">Seus Dados de Contato</h2>
+              <span class="text-xs text-slate-400">Necessário para confirmar e enviar o lembrete</span>
+            </div>
+          </div>
+
+          <div class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="form-label">Seu Nome Completo *</label>
+                <input type="text" id="client-name" placeholder="Ex: Lucas Ferreira" class="form-input">
+              </div>
+              <div>
+                <label class="form-label">WhatsApp com DDD *</label>
+                <input type="tel" id="client-phone" placeholder="(11) 99999-9999" class="form-input">
+              </div>
+            </div>
+
+            <div>
+              <label class="form-label">Observações / Preferências (Opcional)</label>
+              <textarea id="client-notes" rows="2" placeholder="Ex: Primeira vez no salão, alergia a produtos com formol..." class="form-input"></textarea>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Coluna da Direita: Resumo do Agendamento (Sticky) -->
+      <div class="lg:col-span-1">
+        <div class="glass-panel p-6 sticky top-28 border-blue-500/30">
+          <h3 class="text-base font-bold text-white pb-3 border-b border-[#1C2739] mb-4 flex items-center justify-between">
+            <span>Resumo da Reserva</span>
+            <span class="text-[10px] uppercase font-bold text-blue-400 bg-blue-950 px-2 py-0.5 rounded">Em Tempo Real</span>
+          </h3>
+
+          <div class="space-y-3.5 text-xs text-slate-300 mb-6">
+            <div class="flex justify-between items-start">
+              <span class="text-slate-400">Estabelecimento:</span>
+              <span id="sum-tenant" class="font-semibold text-white text-right">--</span>
+            </div>
+            <div class="flex justify-between items-start">
+              <span class="text-slate-400">Serviço:</span>
+              <span id="sum-service" class="font-semibold text-white text-right">Selecione o serviço</span>
+            </div>
+            <div class="flex justify-between items-start">
+              <span class="text-slate-400">Duração:</span>
+              <span id="sum-duration" class="font-semibold text-white text-right">--</span>
+            </div>
+            <div class="flex justify-between items-start">
+              <span class="text-slate-400">Profissional:</span>
+              <span id="sum-pro" class="font-semibold text-white text-right">Selecione o profissional</span>
+            </div>
+            <div class="flex justify-between items-start">
+              <span class="text-slate-400">Data:</span>
+              <span id="sum-date" class="font-semibold text-white text-right">Selecione a data</span>
+            </div>
+            <div class="flex justify-between items-start">
+              <span class="text-slate-400">Horário:</span>
+              <span id="sum-time" class="font-semibold text-white text-right">--</span>
+            </div>
+
+            <div class="pt-3 border-t border-[#1C2739] flex justify-between items-center text-sm font-bold text-white">
+              <span>Valor Total:</span>
+              <span id="sum-price" class="text-lg text-emerald-400 font-extrabold">R$ 0,00</span>
+            </div>
+          </div>
+
+          <button id="btn-submit-booking" onclick="submitBooking()" class="btn-primary w-full py-3.5 text-sm font-bold shadow-electric">
+            <i class="fab fa-whatsapp text-lg"></i>
+            <span>Confirmar via WhatsApp</span>
+          </button>
+
+          <p class="text-[10px] text-slate-400 text-center mt-3">
+            <i class="fas fa-lock text-[9px]"></i> Sem cobrança antecipada. Pagamento realizado diretamente no local.
+          </p>
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <div id="toast-container"></div>
+
+  <!-- Firebase Web SDK Compat (Carregamento opcional / fallback seguro) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
+
+  <!-- Scripts do SaaS -->
+  <script src="js/config.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/core/types.js"></script>
+  <script src="js/core/security.js"></script>
+  <script src="js/core/scheduler.js"></script>
+  <script src="js/mock-data.js"></script>
+  <script src="js/adapters/storage-adapter.js"></script>
+  <script src="js/adapters/firebase-storage-adapter.js"></script>
+  <script src="js/adapters/payment-gateway.js"></script>
+  <script src="js/services/tenant-service.js"></script>
+  <script src="js/services/subscription-service.js"></script>
+  <script src="js/services/booking-service.js"></script>
+
+  <script>
+    // Estado da Página
+    let currentTenant = null;
+    let currentTenantServices = [];
+    let currentTenantPros = [];
+    let selectedService = null;
+    let selectedProfessional = null;
+    let selectedTimeSlot = null;
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      // 1. Configura data mínima para hoje
+      const dateInput = document.getElementById('booking-date');
+      const todayISO = new Date().toISOString().split('T')[0];
+      dateInput.min = todayISO;
+      dateInput.value = todayISO;
+
+      // 2. Máscara de Telefone
+      const phoneInput = document.getElementById('client-phone');
+      phoneInput.addEventListener('input', (e) => {
+        e.target.value = window.SaasSecurity.maskPhoneBR(e.target.value);
+      });
+
+      // 3. Identifica o Tenant via Query String (?s=slug) ou primeiro demo
+      await loadTenantContext();
+    });
+
+    async function loadTenantContext() {
+      try {
+        const urlParams = new URLSearchParams(window.location.search);
+        let slug = urlParams.get('s');
+
+        const allTenants = await window.SaasTenantService.listAll();
+        
+        // Preenche o seletor demo no topo
+        const switcher = document.getElementById('demo-tenant-switcher');
+        switcher.innerHTML = allTenants.map(t => `
+          <option value="${t.slug}" ${t.slug === slug ? 'selected' : ''}>${t.name} (${t.category})</option>
+        `).join('');
+
+        if (!slug && allTenants.length > 0) {
+          slug = allTenants[0].slug;
+        }
+
+        currentTenant = await window.SaasTenantService.getBySlug(slug);
+
+        if (!currentTenant) {
+          showToast('Estabelecimento não encontrado. Redirecionando...', 'error');
+          setTimeout(() => window.location.href = 'index.html', 2000);
+          return;
+        }
+
+        // Atualiza Cabeçalho
+        document.getElementById('tenant-name').textContent = currentTenant.name;
+        document.getElementById('tenant-city').textContent = `${currentTenant.city} • ${currentTenant.address || ''}`;
+        document.getElementById('sum-tenant').textContent = currentTenant.name;
+
+        const waBtn = document.getElementById('tenant-wa-btn');
+        const cleanWa = window.SaasSecurity.cleanWhatsAppNumber(currentTenant.whatsapp || currentTenant.phone);
+        waBtn.href = `https://wa.me/${cleanWa}`;
+
+        // Verifica situação de assinatura/trial
+        const subState = window.SaasSubscriptionService.getSubscriptionState(currentTenant);
+        if (!subState.isValid) {
+          document.getElementById('booking-container').classList.add('hidden');
+          document.getElementById('trial-expired-alert').classList.remove('hidden');
+          document.getElementById('expired-wa-link').href = `https://wa.me/${cleanWa}`;
+          return;
+        }
+
+        // Carrega listas de serviços e profissionais e gera horários uma única vez após seleção completa
+        await renderServices();
+        await renderProfessionals();
+        await reloadSlots();
+      } catch (err) {
+        console.error('[agendar.html] Falha ao carregar contexto do estabelecimento:', err);
+        const bookingContainer = document.getElementById('booking-container');
+        if (bookingContainer) bookingContainer.classList.add('hidden');
+        const alertEl = document.getElementById('provider-error-alert');
+        if (alertEl) {
+          alertEl.classList.remove('hidden');
+          const msgEl = document.getElementById('provider-error-message');
+          if (msgEl) {
+            msgEl.textContent = err.message || 'Não foi possível conectar ao banco de dados configurado.';
+          }
+        }
+        showToast(err.message || 'Erro de inicialização do armazenamento.', 'error');
+      }
+    }
+
+    function switchDemoTenant(slug) {
+      window.location.href = `agendar.html?s=${slug}`;
+    }
+
+    // Renderiza Serviços
+    async function renderServices() {
+      const storage = window.SaasStorage.getInstance();
+      currentTenantServices = await storage.listServices(currentTenant.id);
+      const container = document.getElementById('services-grid');
+
+      if (currentTenantServices.length === 0) {
+        container.innerHTML = '<p class="text-xs text-slate-400 col-span-2">Nenhum serviço cadastrado no momento.</p>';
+        return;
+      }
+
+      container.innerHTML = currentTenantServices.map(s => `
+        <div onclick="selectService('${s.id}')" id="srv-card-${s.id}" class="p-4 rounded-xl border border-[#1C2739] bg-[#0A1122] hover:border-blue-500 cursor-pointer transition-all flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <h4 class="font-bold text-white text-sm leading-snug">${s.name}</h4>
+              <span class="text-xs font-bold text-emerald-400 shrink-0">${window.SaasSecurity.formatBRL(s.price)}</span>
+            </div>
+            ${s.description ? `<p class="text-[11px] text-slate-400 mb-2 line-clamp-2">${s.description}</p>` : ''}
+          </div>
+          <div class="text-[11px] text-slate-400 flex items-center gap-1.5 mt-2">
+            <i class="far fa-clock text-blue-400"></i> ${s.durationMinutes} minutos
+          </div>
+        </div>
+      `).join('');
+
+      // Auto-seleciona o primeiro sem disparar reloadSlots antecipado
+      if (currentTenantServices.length > 0) {
+        await selectService(currentTenantServices[0].id, false);
+      }
+    }
+
+    async function selectService(srvId, triggerReload = true) {
+      if (!currentTenantServices || currentTenantServices.length === 0) {
+        const storage = window.SaasStorage.getInstance();
+        currentTenantServices = await storage.listServices(currentTenant.id);
+      }
+      selectedService = currentTenantServices.find(s => s.id === srvId);
+      if (!selectedService) return;
+
+      document.querySelectorAll('#services-grid > div').forEach(el => {
+        el.classList.remove('border-blue-500', 'bg-blue-950/20', 'ring-1', 'ring-blue-500');
+      });
+      const el = document.getElementById(`srv-card-${srvId}`);
+      if (el) el.classList.add('border-blue-500', 'bg-blue-950/20', 'ring-1', 'ring-blue-500');
+
+      document.getElementById('sum-service').textContent = selectedService.name;
+      document.getElementById('sum-duration').textContent = `${selectedService.durationMinutes} min`;
+      document.getElementById('sum-price').textContent = window.SaasSecurity.formatBRL(selectedService.price);
+
+      if (triggerReload) {
+        await reloadSlots();
+      }
+    }
+
+    // Renderiza Profissionais
+    async function renderProfessionals() {
+      const storage = window.SaasStorage.getInstance();
+      currentTenantPros = await storage.listProfessionals(currentTenant.id);
+      const container = document.getElementById('professionals-grid');
+
+      if (currentTenantPros.length === 0) {
+        container.innerHTML = '<p class="text-xs text-slate-400 col-span-3">Nenhum profissional disponível.</p>';
+        return;
+      }
+
+      container.innerHTML = currentTenantPros.map(p => `
+        <div onclick="selectProfessional('${p.id}')" id="pro-card-${p.id}" class="p-3.5 rounded-xl border border-[#1C2739] bg-[#0A1122] hover:border-indigo-500 cursor-pointer transition-all flex items-center gap-3">
+          <img src="${p.avatarUrl}" alt="${p.name}" class="w-11 h-11 rounded-full object-cover border border-[#2A3B54] shrink-0">
+          <div class="min-w-0">
+            <h4 class="font-bold text-white text-xs truncate">${p.name}</h4>
+            <span class="text-[11px] text-slate-400 block truncate">${p.role}</span>
+          </div>
+        </div>
+      `).join('');
+
+      // Auto-seleciona o primeiro sem disparar reloadSlots antecipado
+      if (currentTenantPros.length > 0) {
+        await selectProfessional(currentTenantPros[0].id, false);
+      }
+    }
+
+    async function selectProfessional(proId, triggerReload = true) {
+      if (!currentTenantPros || currentTenantPros.length === 0) {
+        const storage = window.SaasStorage.getInstance();
+        currentTenantPros = await storage.listProfessionals(currentTenant.id);
+      }
+      selectedProfessional = currentTenantPros.find(p => p.id === proId);
+      if (!selectedProfessional) return;
+
+      document.querySelectorAll('#professionals-grid > div').forEach(el => {
+        el.classList.remove('border-indigo-500', 'bg-indigo-950/20', 'ring-1', 'ring-indigo-500');
+      });
+      const el = document.getElementById(`pro-card-${proId}`);
+      if (el) el.classList.add('border-indigo-500', 'bg-indigo-950/20', 'ring-1', 'ring-indigo-500');
+
+      document.getElementById('sum-pro').textContent = selectedProfessional.name;
+
+      if (triggerReload) {
+        await reloadSlots();
+      }
+    }
+
+    async function handleDateChange() {
+      const dateVal = document.getElementById('booking-date').value;
+      document.getElementById('sum-date').textContent = window.SaasSecurity.formatDateBR(dateVal);
+      await reloadSlots();
+    }
+
+    // Calcula e Renderiza Horários Livres (Anti-Overbooking)
+    async function reloadSlots() {
+      if (!selectedService || !selectedProfessional) return;
+
+      const dateVal = document.getElementById('booking-date').value;
+      const container = document.getElementById('slots-container');
+      const countLabel = document.getElementById('slots-count-label');
+
+      container.innerHTML = '<div class="col-span-6 text-xs text-slate-400 py-3">Verificando agenda em tempo real...</div>';
+
+      try {
+        const result = await window.SaasBookingService.getAvailableSlots({
+          tenantId: currentTenant.id,
+          professionalId: selectedProfessional.id,
+          serviceId: selectedService.id,
+          date: dateVal
+        });
+
+        if (result.blocked) {
+          container.innerHTML = `<div class="col-span-6 text-xs text-amber-400 py-2">${result.reason}</div>`;
+          return;
+        }
+
+        const availableSlots = result.slots.filter(s => s.available !== false);
+        countLabel.textContent = `${availableSlots.length} horário(s) livre(s)`;
+
+        if (result.slots.length === 0) {
+          container.innerHTML = '<div class="col-span-6 text-xs text-slate-400 py-3">Sem horários para esta data.</div>';
+          return;
+        }
+
+        container.innerHTML = result.slots.map(s => {
+          const isAvail = s.available !== false;
+          return `
+          <button type="button" 
+                  onclick="selectSlot('${s.time}', this)"
+                  ${isAvail ? '' : 'disabled'}
+                  title="${isAvail ? 'Disponível' : (s.reason || 'Ocupado')}"
+                  class="slot-btn ${selectedTimeSlot === s.time && isAvail ? 'selected' : ''}">
+            ${s.time}
+          </button>
+        `;
+        }).join('');
+
+      } catch (err) {
+        container.innerHTML = `<div class="col-span-6 text-xs text-red-400 py-3">Erro: ${err.message}</div>`;
+      }
+    }
+
+    function selectSlot(timeStr, btnEl) {
+      selectedTimeSlot = timeStr;
+      document.querySelectorAll('#slots-container .slot-btn').forEach(b => b.classList.remove('selected'));
+      btnEl.classList.add('selected');
+      document.getElementById('sum-time').textContent = timeStr;
+    }
+
+    // Submissão do Agendamento
+    async function submitBooking() {
+      if (!selectedService) return showToast('Selecione um serviço.', 'error');
+      if (!selectedProfessional) return showToast('Selecione um profissional.', 'error');
+      if (!selectedTimeSlot) return showToast('Selecione um horário disponível.', 'error');
+
+      const clientName = document.getElementById('client-name').value.trim();
+      const clientPhone = document.getElementById('client-phone').value.trim();
+      const clientNotes = document.getElementById('client-notes').value.trim();
+      const dateVal = document.getElementById('booking-date').value;
+
+      if (!clientName) return showToast('Informe seu nome completo.', 'error');
+      if (!clientPhone || clientPhone.replace(/\D/g, '').length < 10) {
+        return showToast('Informe um número de WhatsApp válido.', 'error');
+      }
+
+      const btn = document.getElementById('btn-submit-booking');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Confirmando reserva...';
+
+      try {
+        const appt = await window.SaasBookingService.createAppointment({
+          tenantId: currentTenant.id,
+          professionalId: selectedProfessional.id,
+          serviceId: selectedService.id,
+          clientName: clientName,
+          clientPhone: clientPhone,
+          clientNotes: clientNotes,
+          date: dateVal,
+          startTime: selectedTimeSlot,
+          durationMinutes: selectedService.durationMinutes,
+          price: selectedService.price
+        });
+
+        showToast('Reserva realizada com sucesso! Abrindo o WhatsApp...', 'success');
+
+        // Gera Link do WhatsApp
+        const waLink = window.SaasBookingService.generateWhatsAppLink(
+          currentTenant,
+          appt,
+          selectedProfessional,
+          selectedService
+        );
+
+        setTimeout(() => {
+          window.open(waLink, '_blank');
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fab fa-whatsapp text-lg"></i> <span>Confirmar via WhatsApp</span>';
+          // Recarrega slots para marcar como ocupado
+          reloadSlots();
+        }, 1200);
+
+      } catch (err) {
+        showToast(err.message || 'Erro ao agendar.', 'error');
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fab fa-whatsapp text-lg"></i> <span>Confirmar via WhatsApp</span>';
+      }
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+      toast.innerHTML = `
+        <i class="fas ${type === 'success' ? 'fa-check-circle text-green-400' : 'fa-exclamation-circle text-red-400'}"></i>
+        <span>${message}</span>
+      `;
+      container.appendChild(toast);
+      setTimeout(() => toast.remove(), 4500);
+    }
+  </script>
+</body>
+</html>

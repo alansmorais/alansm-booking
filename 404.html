@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Bookei — Online Booking System</title>
+    <meta name="robots" content="noindex" />
+    <script type="text/javascript">
+      // Case-insensitive GitHub Pages locale & city folder redirect
+      var rawPath = window.location.pathname || '/';
+      var path = rawPath.toLowerCase();
+      var search = window.location.search || '';
+      var hash = window.location.hash || '';
+
+      if (path === '/pl' || path.indexOf('/pl/') === 0) {
+        window.location.replace('/pl/' + search + hash);
+      } else if (path === '/br' || path.indexOf('/br/') === 0 || path === '/pt' || path.indexOf('/pt/') === 0) {
+        window.location.replace('/br/' + search + hash);
+      } else if (path === '/no' || path.indexOf('/no/') === 0 || path === '/nb' || path.indexOf('/nb/') === 0) {
+        window.location.replace('/no/' + search + hash);
+      } else if (path === '/es' || path.indexOf('/es/') === 0) {
+        window.location.replace('/es/' + search + hash);
+      } else if (path === '/en' || path.indexOf('/en/') === 0) {
+        window.location.replace('/en/' + search + hash);
+      } else if (path === '/sao-sebastiao' || path.indexOf('/sao-sebastiao/') === 0) {
+        window.location.replace('/sao-sebastiao/' + search + hash);
+      } else if (path === '/krakow' || path.indexOf('/krakow/') === 0) {
+        window.location.replace('/krakow/' + search + hash);
+      } else if (path === '/oslo' || path.indexOf('/oslo/') === 0) {
+        window.location.replace('/oslo/' + search + hash);
+      } else if (path.indexOf('/rezerwacje') !== -1) {
+        window.location.replace('https://alansmsolutions.com/rezerwacje/' + search + hash);
+      } else if (path.indexOf('/bookei') !== -1) {
+        window.location.replace('https://alansmsolutions.com/bookei/' + search + hash);
+      } else {
+        window.location.replace('/' + search + hash);
+      }
+    </script>
+  </head>
+  <body style="background:#090d16;color:#f1f5f9;font-family:sans-serif;padding:32px">
+    <p>Redirecting to <a href="https://bookei.app.br/" style="color:#60a5fa">Bookei</a>...</p>
+  </body>
+</html>

@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Painel do Estabelecimento | AlanSM Agendamentos</title>
+
+  <!-- Fontes Oficiais -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Ícones Font Awesome 6 -->
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  
+  <!-- Tailwind CSS & Design System -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="css/saas-theme.css">
+
+  <style>
+    .nav-tab-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 18px;
+      border-radius: var(--radius-md);
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      border: 1px solid transparent;
+      width: 100%;
+      text-align: left;
+    }
+    .nav-tab-btn:hover {
+      background: var(--surface-2);
+      color: white;
+    }
+    .nav-tab-btn.active {
+      background: linear-gradient(90deg, rgba(21, 93, 252, 0.15) 0%, rgba(99, 102, 241, 0.1) 100%);
+      color: white;
+      border-color: rgba(21, 93, 252, 0.4);
+    }
+    .nav-tab-btn.active i {
+      color: var(--blue-electric);
+    }
+    .panel-view { display: none; }
+    .panel-view.active { display: block; }
+  </style>
+</head>
+<body class="selection:bg-blue-600 selection:text-white">
+
+  <!-- Banner de Identificação de Modo Demonstração -->
+  <div class="demo-banner">
+    <span class="badge-pill">Demonstração</span>
+    <span>Painel Gerencial do Estabelecimento • Controle de Agenda, Profissionais & Assinatura</span>
+    <!-- Seletor Rápido de Estabelecimento -->
+    <div class="inline-flex items-center gap-1.5 ml-4 text-xs">
+      <span class="text-slate-400">Trocar Salão:</span>
+      <select id="panel-tenant-switcher" onchange="switchPanelTenant(this.value)" class="bg-[#0A1122] text-white border border-[#2A3B54] rounded px-2 py-0.5 text-[11px] outline-none">
+        <!-- Preenchido via JS -->
+      </select>
+    </div>
+  </div>
+
+  <!-- Topbar do Painel -->
+  <header class="border-b border-[#1C2739] bg-[#090D16]/95 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-18 py-3 flex items-center justify-between">
+      
+      <!-- Informações do Estabelecimento -->
+      <div class="flex items-center gap-3">
+        <a href="index.html" title="Voltar para a página inicial" class="w-10 h-10 rounded-xl bg-[#155DFC] flex items-center justify-center text-white font-extrabold text-base shadow p-0.5">
+          <img src="https://raw.githubusercontent.com/alansmorais/alans.morais/main/images/logo.svg" alt="AlanSM" class="w-full h-full object-cover">
+        </a>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 id="dash-tenant-name" class="text-base sm:text-lg font-bold text-white leading-tight">Carregando Estabelecimento...</h1>
+            <span id="dash-status-pill" class="status-pill trial">Calculando Trial...</span>
+          </div>
+          <span id="dash-plan-label" class="text-xs text-slate-400">Plano Carregando...</span>
+        </div>
+      </div>
+
+      <!-- Links & Ações Rápidas -->
+      <div class="flex items-center gap-3">
+        <a id="link-public-page" href="#" target="_blank" class="btn-secondary text-xs py-2 px-3 sm:px-4">
+          <i class="fas fa-external-link-alt text-blue-400 text-xs"></i>
+          <span class="hidden sm:inline">Página de Agendamento</span>
+          <span class="sm:hidden">Ver Página</span>
+        </a>
+        <button onclick="switchTab('assinatura')" class="btn-primary text-xs py-2 px-3 sm:px-4">
+          <i class="fas fa-crown text-yellow-400"></i>
+          <span class="hidden sm:inline">Minha Assinatura</span>
+          <span class="sm:hidden">Planos</span>
+        </button>
+        <!-- Sessão do Usuário & Logout -->
+        <div id="user-session-badge" class="hidden sm:flex items-center gap-2 pl-3 border-l border-[#1C2739]">
+          <div class="text-right">
+            <span id="user-email-text" class="text-xs font-semibold text-slate-200 block truncate max-w-[140px]">admin@alansm.com</span>
+            <span id="user-role-badge" class="text-[10px] text-blue-400">Proprietário</span>
+          </div>
+        </div>
+        <button onclick="handleLogout()" title="Sair da Conta" class="btn-secondary text-xs py-2 px-3 hover:text-red-400 hover:border-red-500/50">
+          <i class="fas fa-sign-out-alt"></i>
+          <span class="hidden sm:inline">Sair</span>
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- Layout Principal do Painel -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+    <div class="grid grid-cols-1 lg:grid-cols-4 gap-8">
+      
+      <!-- Sidebar de Navegação das Abas -->
+      <aside class="lg:col-span-1 space-y-2">
+        <div class="glass-panel p-4 space-y-1.5">
+          <button class="nav-tab-btn active" onclick="switchTab('agenda')">
+            <i class="fas fa-calendar-alt w-5 text-center"></i>
+            <span>Agenda & Clientes</span>
+          </button>
+          <button class="nav-tab-btn" onclick="switchTab('profissionais')">
+            <i class="fas fa-user-friends w-5 text-center"></i>
+            <span>Equipe & Limites</span>
+          </button>
+          <button class="nav-tab-btn" onclick="switchTab('servicos')">
+            <i class="fas fa-scissors w-5 text-center"></i>
+            <span>Serviços & Preços</span>
+          </button>
+          <button class="nav-tab-btn" onclick="switchTab('assinatura')">
+            <i class="fas fa-credit-card w-5 text-center"></i>
+            <span>Plano & Assinatura</span>
+          </button>
+          <button class="nav-tab-btn" onclick="switchTab('configuracoes')">
+            <i class="fas fa-cog w-5 text-center"></i>
+            <span>Configurações</span>
+          </button>
+        </div>
+
+        <!-- Card de Limite Rápido de Profissionais -->
+        <div class="glass-panel p-4 border-indigo-500/20">
+          <div class="flex items-center justify-between text-xs mb-2">
+            <span class="font-bold text-white">Vagas na Equipe</span>
+            <span id="side-pros-counter" class="text-blue-400 font-extrabold">0 / 0</span>
+          </div>
+          <div class="w-full bg-[#0A1122] h-2 rounded-full overflow-hidden mb-2">
+            <div id="side-pros-progress" class="bg-gradient-to-r from-blue-500 to-indigo-500 h-full w-0 transition-all duration-300"></div>
+          </div>
+          <span id="side-pros-plan" class="text-[11px] text-slate-400 block mb-3">Plano Básico (máx. 1)</span>
+          <button onclick="switchTab('assinatura')" class="text-xs text-blue-400 hover:text-white font-semibold flex items-center gap-1">
+            <span>Fazer Upgrade de Plano</span>
+            <i class="fas fa-arrow-right text-[10px]"></i>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Conteúdo Dinâmico das Abas -->
+      <main class="lg:col-span-3">
+
+        <!-- ABA 1: AGENDA & ATENDIMENTOS -->
+        <div id="tab-agenda" class="panel-view active space-y-6">
+          
+          <!-- KPIs Rápidos do Salão -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div class="glass-panel p-4">
+              <span class="text-[11px] text-slate-400 uppercase font-semibold block mb-1">Hoje</span>
+              <span id="kpi-today-count" class="text-2xl font-extrabold text-white">0</span>
+            </div>
+            <div class="glass-panel p-4">
+              <span class="text-[11px] text-amber-400 uppercase font-semibold block mb-1">Pendentes</span>
+              <span id="kpi-pending-count" class="text-2xl font-extrabold text-amber-400">0</span>
+            </div>
+            <div class="glass-panel p-4">
+              <span class="text-[11px] text-emerald-400 uppercase font-semibold block mb-1">Confirmados</span>
+              <span id="kpi-confirmed-count" class="text-2xl font-extrabold text-emerald-400">0</span>
+            </div>
+            <div class="glass-panel p-4">
+              <span class="text-[11px] text-blue-400 uppercase font-semibold block mb-1">Receita Prevista</span>
+              <span id="kpi-revenue-total" class="text-2xl font-extrabold text-white">R$ 0,00</span>
+            </div>
+          </div>
+
+          <!-- Barra de Filtros da Agenda -->
+          <div class="glass-panel p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-2 w-full sm:w-auto">
+              <label class="text-xs text-slate-400 font-semibold uppercase">Data:</label>
+              <input type="date" id="filter-agenda-date" onchange="loadAgenda()" class="form-input py-1.5 px-3 text-xs max-w-[160px]">
+              <button onclick="setAgendaToday()" class="btn-secondary py-1.5 px-3 text-xs">Hoje</button>
+            </div>
+
+            <div class="flex items-center gap-2 w-full sm:w-auto">
+              <button onclick="setFilterStatus('todos')" id="filter-btn-todos" class="btn-secondary py-1.5 px-3 text-xs active">Todos</button>
+              <button onclick="setFilterStatus('pendente')" id="filter-btn-pendente" class="btn-secondary py-1.5 px-3 text-xs">Pendentes</button>
+              <button onclick="setFilterStatus('confirmado')" id="filter-btn-confirmado" class="btn-secondary py-1.5 px-3 text-xs">Confirmados</button>
+            </div>
+          </div>
+
+          <!-- Tabela / Lista de Agendamentos -->
+          <div class="glass-panel overflow-hidden">
+            <div class="p-4 border-b border-[#1C2739] flex items-center justify-between">
+              <h3 class="text-sm font-bold text-white">Lista de Atendimentos</h3>
+              <span id="agenda-count-badge" class="text-xs text-slate-400">0 agendamento(s)</span>
+            </div>
+            
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs text-slate-300">
+                <thead class="bg-[#0A1122] text-slate-400 uppercase text-[10px] tracking-wider border-b border-[#1C2739]">
+                  <tr>
+                    <th class="py-3 px-4">Horário</th>
+                    <th class="py-3 px-4">Cliente / Contato</th>
+                    <th class="py-3 px-4">Serviço</th>
+                    <th class="py-3 px-4">Profissional</th>
+                    <th class="py-3 px-4">Valor</th>
+                    <th class="py-3 px-4">Status</th>
+                    <th class="py-3 px-4 text-right">Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="agenda-table-body" class="divide-y divide-[#1C2739]">
+                  <!-- Preenchido via JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- ABA 2: PROFISSIONAIS & CONTROLE DE LIMITES -->
+        <div id="tab-profissionais" class="panel-view space-y-6">
+          <div class="glass-panel p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 class="text-lg font-bold text-white">Membros da Equipe</h2>
+              <p class="text-xs text-slate-400 mt-0.5">Gerencie os profissionais que realizam atendimentos neste salão.</p>
+            </div>
+            <button onclick="openAddProfessionalModal()" class="btn-primary text-xs py-2.5 px-4 shrink-0">
+              <i class="fas fa-user-plus"></i>
+              <span>Adicionar Profissional</span>
+            </button>
+          </div>
+
+          <div id="professionals-list-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <!-- Preenchido via JS -->
+          </div>
+        </div>
+
+        <!-- ABA 3: SERVIÇOS & PREÇOS -->
+        <div id="tab-servicos" class="panel-view space-y-6">
+          <div class="glass-panel p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 class="text-lg font-bold text-white">Catálogo de Procedimentos</h2>
+              <p class="text-xs text-slate-400 mt-0.5">Defina serviços, valores e a duração para cálculo automático de slots.</p>
+            </div>
+            <button onclick="openAddServiceModal()" class="btn-primary text-xs py-2.5 px-4 shrink-0">
+              <i class="fas fa-plus"></i>
+              <span>Cadastrar Novo Serviço</span>
+            </button>
+          </div>
+
+          <div id="services-list-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <!-- Preenchido via JS -->
+          </div>
+        </div>
+
+        <!-- ABA 4: PLANO & ASSINATURA -->
+        <div id="tab-assinatura" class="panel-view space-y-6">
+          
+          <!-- Banner de Status da Assinatura -->
+          <div id="subscription-status-card" class="glass-panel p-6 border-blue-500/40">
+            <!-- Preenchido via JS -->
+          </div>
+
+          <!-- Matriz de Upgrade de Planos -->
+          <div>
+            <h3 class="text-base font-bold text-white mb-4">Planos Disponíveis para o seu Estabelecimento</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="subscription-plans-grid">
+              <!-- Preenchido via JS -->
+            </div>
+          </div>
+
+        </div>
+
+        <!-- ABA 5: CONFIGURAÇÕES -->
+        <div id="tab-configuracoes" class="panel-view space-y-6">
+          <div class="glass-panel p-6">
+            <h2 class="text-lg font-bold text-white mb-4">Configurações Gerais do Estabelecimento</h2>
+            
+            <form onsubmit="saveTenantSettings(event)" class="space-y-4 max-w-xl">
+              <div>
+                <label class="form-label">Nome Comercial</label>
+                <input type="text" id="cfg-name" class="form-input">
+              </div>
+
+              <div class="grid grid-cols-2 gap-4">
+                <div>
+                  <label class="form-label">WhatsApp com DDD</label>
+                  <input type="tel" id="cfg-phone" class="form-input">
+                </div>
+                <div>
+                  <label class="form-label">Cidade / Estado</label>
+                  <input type="text" id="cfg-city" class="form-input">
+                </div>
+              </div>
+
+              <div>
+                <label class="form-label">Endereço Completo</label>
+                <input type="text" id="cfg-address" class="form-input">
+              </div>
+
+              <div class="grid grid-cols-2 gap-4">
+                <div>
+                  <label class="form-label">Horário de Abertura</label>
+                  <input type="time" id="cfg-open" class="form-input">
+                </div>
+                <div>
+                  <label class="form-label">Horário de Fechamento</label>
+                  <input type="time" id="cfg-close" class="form-input">
+                </div>
+              </div>
+
+              <div class="pt-2">
+                <button type="submit" class="btn-primary text-xs py-2.5 px-6">
+                  <i class="fas fa-save"></i>
+                  <span>Salvar Alterações</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+      </main>
+
+    </div>
+  </div>
+
+  <!-- MODAL: ADICIONAR PROFISSIONAL (COM BLOQUEIO DE LIMITE DE PLANO) -->
+  <div id="modal-add-pro" class="modal-overlay">
+    <div class="modal-content p-6">
+      <div class="flex items-center justify-between pb-3 border-b border-[#1C2739] mb-4">
+        <h3 class="text-base font-bold text-white">Adicionar Novo Profissional</h3>
+        <button onclick="closeModal('modal-add-pro')" class="text-slate-400 hover:text-white">&times;</button>
+      </div>
+      <form onsubmit="handleAddProfessional(event)" class="space-y-4">
+        <div>
+          <label class="form-label">Nome Completo</label>
+          <input type="text" id="new-pro-name" required placeholder="Ex: Felipe Ramos" class="form-input">
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="form-label">Especialidade / Cargo</label>
+            <input type="text" id="new-pro-role" required placeholder="Ex: Barbeiro, Manicure" class="form-input">
+          </div>
+          <div>
+            <label class="form-label">Telefone / WhatsApp</label>
+            <input type="tel" id="new-pro-phone" placeholder="(11) 99999-9999" class="form-input">
+          </div>
+        </div>
+        <div class="pt-3 flex justify-end gap-3">
+          <button type="button" onclick="closeModal('modal-add-pro')" class="btn-secondary text-xs py-2 px-4">Cancelar</button>
+          <button type="submit" id="btn-save-pro" class="btn-primary text-xs py-2 px-5">Cadastrar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: UPGRADE DE PLANO (QUANDO ATINGE O LIMITE) -->
+  <div id="modal-upgrade-required" class="modal-overlay">
+    <div class="modal-content p-6 max-w-md text-center">
+      <div class="w-14 h-14 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center text-2xl mx-auto mb-4 border border-amber-500/30">
+        <i class="fas fa-users-crown"></i>
+      </div>
+      <h3 class="text-lg font-bold text-white">Limite do Plano Atingido!</h3>
+      <p id="upgrade-modal-msg" class="text-xs text-slate-300 mt-2 mb-6">
+        Seu plano atual não permite adicionar mais membros da equipe.
+      </p>
+      <div class="flex items-center justify-center gap-3">
+        <button onclick="closeModal('modal-upgrade-required')" class="btn-secondary text-xs py-2.5 px-4">Agora Não</button>
+        <button onclick="closeModal('modal-upgrade-required'); switchTab('assinatura')" class="btn-primary text-xs py-2.5 px-6">
+          Ver Planos & Fazer Upgrade
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CADASTRAR NOVO SERVIÇO -->
+  <div id="modal-add-service" class="modal-overlay">
+    <div class="modal-content p-6">
+      <div class="flex items-center justify-between pb-3 border-b border-[#1C2739] mb-4">
+        <h3 class="text-base font-bold text-white">Cadastrar Procedimento / Serviço</h3>
+        <button onclick="closeModal('modal-add-service')" class="text-slate-400 hover:text-white">&times;</button>
+      </div>
+      <form onsubmit="handleAddService(event)" class="space-y-4">
+        <div>
+          <label class="form-label">Nome do Serviço</label>
+          <input type="text" id="new-srv-name" required placeholder="Ex: Alongamento em Gel, Corte Clássico" class="form-input">
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="form-label">Preço (R$)</label>
+            <input type="number" step="0.50" id="new-srv-price" required placeholder="50.00" class="form-input">
+          </div>
+          <div>
+            <label class="form-label">Duração (Minutos)</label>
+            <input type="number" step="5" id="new-srv-duration" required placeholder="45" value="45" class="form-input">
+          </div>
+        </div>
+        <div>
+          <label class="form-label">Descrição Breve</label>
+          <input type="text" id="new-srv-desc" placeholder="Ex: Inclui lavagem e finalização com pomada" class="form-input">
+        </div>
+        <div class="pt-3 flex justify-end gap-3">
+          <button type="button" onclick="closeModal('modal-add-service')" class="btn-secondary text-xs py-2 px-4">Cancelar</button>
+          <button type="submit" class="btn-primary text-xs py-2 px-5">Salvar Serviço</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast-container"></div>
+
+  <!-- Firebase Web SDK Compat (Carregamento opcional / fallback seguro) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
+
+  <!-- Scripts do SaaS -->
+  <script src="js/config.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/core/types.js"></script>
+  <script src="js/core/security.js"></script>
+  <script src="js/core/scheduler.js"></script>
+  <script src="js/mock-data.js"></script>
+  <script src="js/adapters/storage-adapter.js"></script>
+  <script src="js/adapters/firebase-storage-adapter.js"></script>
+  <script src="js/adapters/payment-gateway.js"></script>
+  <script src="js/services/tenant-service.js"></script>
+  <script src="js/services/subscription-service.js"></script>
+  <script src="js/services/booking-service.js"></script>
+
+  <script>
+    let currentTenant = null;
+    let currentStatusFilter = 'todos';
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      // Data padrão: hoje
+      const dateInput = document.getElementById('filter-agenda-date');
+      dateInput.value = new Date().toISOString().split('T')[0];
+
+      await loadTenantContext();
+    });
+
+    async function loadTenantContext() {
+      const storage = window.SaasStorage.getInstance();
+      const isFirebaseMode = window.SAAS_CONFIG && window.SAAS_CONFIG.activeStorageProvider === 'firebase';
+      let currentUser = null;
+
+      if (isFirebaseMode && window.firebase && window.firebase.auth) {
+        // Se Firebase estiver configurado e ativo, verifica sessão de autenticação
+        currentUser = storage.getCurrentUser();
+        if (!currentUser) {
+          currentUser = await new Promise(resolve => {
+            const unsub = window.firebase.auth().onAuthStateChanged(user => {
+              unsub();
+              resolve(user);
+            });
+            setTimeout(() => resolve(null), 3000);
+          });
+        }
+
+        if (!currentUser) {
+          // Usuário não autenticado no modo Firebase -> redireciona para login
+          window.location.href = 'index.html?login=1';
+          return;
+        }
+      } else {
+        // Modo Demonstração / LocalMock
+        currentUser = (storage.getCurrentUser && storage.getCurrentUser()) || {
+          email: 'proprietario@demo.com',
+          displayName: 'Proprietário Demo'
+        };
+      }
+
+      // Atualiza badge de email do usuário logado
+      const emailEl = document.getElementById('user-email-text');
+      if (emailEl && currentUser) {
+        emailEl.textContent = currentUser.email || 'Usuário';
+      }
+
+      const urlParams = new URLSearchParams(window.location.search);
+      let tenantId = urlParams.get('tenantId');
+
+      if (isFirebaseMode && currentUser) {
+        // Busca apenas estabelecimentos vinculados ao UID do usuário
+        const myTenants = await (storage.getUserTenants ? storage.getUserTenants(currentUser.uid) : storage.listTenants());
+        
+        const switcher = document.getElementById('panel-tenant-switcher');
+        if (switcher) {
+          if (myTenants && myTenants.length > 1) {
+            switcher.innerHTML = myTenants.map(t => `
+              <option value="${t.id}" ${t.id === tenantId ? 'selected' : ''}>${t.name}</option>
+            `).join('');
+          } else if (switcher.parentElement) {
+            switcher.parentElement.style.display = 'none';
+          }
+        }
+
+        if (!tenantId && myTenants && myTenants.length > 0) {
+          tenantId = myTenants[0].id;
+        }
+
+        // Validação estrita de autorização por tenant
+        if (tenantId && storage.verifyTenantAccess) {
+          try {
+            await storage.verifyTenantAccess(tenantId);
+          } catch (permErr) {
+            showToast(permErr.message || 'Acesso negado a este estabelecimento.', 'error');
+            if (myTenants && myTenants.length > 0) {
+              window.location.href = `painel.html?tenantId=${myTenants[0].id}`;
+            } else {
+              window.location.href = 'index.html';
+            }
+            return;
+          }
+        }
+      } else {
+        // Modo Mock: lista todos os estabelecimentos de demonstração
+        const allTenants = await window.SaasTenantService.listAll();
+        const switcher = document.getElementById('panel-tenant-switcher');
+        if (switcher) {
+          switcher.innerHTML = allTenants.map(t => `
+            <option value="${t.id}" ${t.id === tenantId ? 'selected' : ''}>${t.name} (${t.category})</option>
+          `).join('');
+        }
+
+        if (!tenantId && allTenants.length > 0) {
+          tenantId = allTenants[0].id;
+        }
+      }
+
+      currentTenant = await window.SaasTenantService.getById(tenantId);
+      if (!currentTenant) {
+        showToast('Estabelecimento não encontrado.', 'error');
+        return;
+      }
+
+      // Atualiza Header
+      document.getElementById('dash-tenant-name').textContent = currentTenant.name;
+      document.getElementById('link-public-page').href = `agendar.html?s=${currentTenant.slug}`;
+
+      // Status da Assinatura / Trial
+      const subState = window.SaasSubscriptionService.getSubscriptionState(currentTenant);
+      const pill = document.getElementById('dash-status-pill');
+      pill.className = `status-pill ${subState.badgeClass}`;
+      pill.textContent = subState.message;
+
+      document.getElementById('dash-plan-label').textContent = `Plano ${subState.plan.name} • ${subState.plan.priceFormatted}/mês`;
+
+      // Atualiza Formulário de Configurações
+      document.getElementById('cfg-name').value = currentTenant.name || '';
+      document.getElementById('cfg-phone').value = currentTenant.whatsapp || currentTenant.phone || '';
+      document.getElementById('cfg-city').value = currentTenant.city || '';
+      document.getElementById('cfg-address').value = currentTenant.address || '';
+      document.getElementById('cfg-open').value = (currentTenant.settings && currentTenant.settings.openingTime) || '09:00';
+      document.getElementById('cfg-close').value = (currentTenant.settings && currentTenant.settings.closingTime) || '19:00';
+
+      // Atualiza Sidebar e Abas
+      await updateProLimitCard();
+      await loadAgenda();
+      await loadProfessionals();
+      await loadServices();
+      renderSubscriptionTab(subState);
+    }
+
+    async function handleLogout() {
+      try {
+        const storage = window.SaasStorage.getInstance();
+        if (storage.signOut) {
+          await storage.signOut();
+        }
+        showToast('Desconectado com sucesso.', 'info');
+        setTimeout(() => {
+          window.location.href = 'index.html';
+        }, 300);
+      } catch (err) {
+        console.error('Erro ao sair:', err);
+        window.location.href = 'index.html';
+      }
+    }
+
+    function switchPanelTenant(id) {
+      window.location.href = `painel.html?tenantId=${id}`;
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.panel-view').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.nav-tab-btn').forEach(b => b.classList.remove('active'));
+
+      const target = document.getElementById(`tab-${tabId}`);
+      if (target) target.classList.add('active');
+
+      const clickedBtn = Array.from(document.querySelectorAll('.nav-tab-btn')).find(b => b.getAttribute('onclick').includes(tabId));
+      if (clickedBtn) clickedBtn.classList.add('active');
+    }
+
+    // --- AGENDA & ATENDIMENTOS ---
+    async function loadAgenda() {
+      const storage = window.SaasStorage.getInstance();
+      const dateVal = document.getElementById('filter-agenda-date').value;
+      const appts = await storage.listAppointments(currentTenant.id, dateVal);
+      const pros = await storage.listProfessionals(currentTenant.id);
+      const srvs = await storage.listServices(currentTenant.id);
+
+      // KPIs
+      const todayStr = new Date().toISOString().split('T')[0];
+      const allAppts = await storage.listAppointments(currentTenant.id, null);
+      const todayAppts = allAppts.filter(a => a.date === todayStr);
+
+      document.getElementById('kpi-today-count').textContent = todayAppts.length;
+      document.getElementById('kpi-pending-count').textContent = allAppts.filter(a => a.status === 'pendente').length;
+      document.getElementById('kpi-confirmed-count').textContent = allAppts.filter(a => a.status === 'confirmado').length;
+
+      const revenue = allAppts
+        .filter(a => a.status === 'confirmado' || a.status === 'concluido')
+        .reduce((sum, a) => sum + (Number(a.price) || 0), 0);
+      document.getElementById('kpi-revenue-total').textContent = window.SaasSecurity.formatBRL(revenue);
+
+      // Filtra por status
+      let filtered = appts;
+      if (currentStatusFilter !== 'todos') {
+        filtered = appts.filter(a => a.status === currentStatusFilter);
+      }
+
+      document.getElementById('agenda-count-badge').textContent = `${filtered.length} agendamento(s) para ${window.SaasSecurity.formatDateBR(dateVal)}`;
+
+      const tbody = document.getElementById('agenda-table-body');
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400">Nenhum agendamento encontrado para esta data/filtro.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(a => {
+        const pro = pros.find(p => p.id === a.professionalId) || { name: 'Geral' };
+        const srv = srvs.find(s => s.id === a.serviceId) || { name: 'Serviço' };
+        const cleanWa = window.SaasSecurity.cleanWhatsAppNumber(a.clientPhone);
+
+        return `
+          <tr class="hover:bg-[#0A1122]/50 transition-colors">
+            <td class="py-3 px-4 font-bold text-white">${a.startTime} - ${a.endTime}</td>
+            <td class="py-3 px-4">
+              <span class="font-bold text-white block">${a.clientName}</span>
+              <span class="text-slate-400 text-[11px]">${a.clientPhone}</span>
+            </td>
+            <td class="py-3 px-4">${srv.name}</td>
+            <td class="py-3 px-4">${pro.name}</td>
+            <td class="py-3 px-4 font-semibold text-emerald-400">${window.SaasSecurity.formatBRL(a.price)}</td>
+            <td class="py-3 px-4">
+              <span class="status-pill ${a.status === 'confirmado' ? 'confirmado' : (a.status === 'cancelado' ? 'cancelado' : 'pendente')}">
+                ● ${a.status}
+              </span>
+            </td>
+            <td class="py-3 px-4 text-right space-x-1.5">
+              <a href="https://wa.me/${cleanWa}?text=Ol%C3%A1%20${encodeURIComponent(a.clientName)}!%20Confirmamos%20seu%20hor%C3%A1rio%20no%20${encodeURIComponent(currentTenant.name)}%20para%20${window.SaasSecurity.formatDateBR(a.date)}%20%C3%A0s%20${a.startTime}." target="_blank" title="Enviar WhatsApp" class="p-1.5 rounded bg-green-600/20 text-green-400 hover:bg-green-600 hover:text-white transition-colors">
+                <i class="fab fa-whatsapp"></i>
+              </a>
+              ${a.status === 'pendente' ? `
+                <button onclick="updateApptStatus('${a.id}', 'confirmado')" title="Confirmar" class="p-1.5 rounded bg-blue-600/20 text-blue-400 hover:bg-blue-600 hover:text-white transition-colors">
+                  <i class="fas fa-check"></i>
+                </button>
+              ` : ''}
+              ${a.status !== 'cancelado' ? `
+                <button onclick="updateApptStatus('${a.id}', 'cancelado')" title="Cancelar" class="p-1.5 rounded bg-red-600/20 text-red-400 hover:bg-red-600 hover:text-white transition-colors">
+                  <i class="fas fa-times"></i>
+                </button>
+              ` : ''}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function setAgendaToday() {
+      document.getElementById('filter-agenda-date').value = new Date().toISOString().split('T')[0];
+      loadAgenda();
+    }
+
+    function setFilterStatus(status) {
+      currentStatusFilter = status;
+      document.querySelectorAll('#tab-agenda button[id^="filter-btn-"]').forEach(b => b.classList.remove('active'));
+      document.getElementById(`filter-btn-${status}`).classList.add('active');
+      loadAgenda();
+    }
+
+    async function updateApptStatus(apptId, newStatus) {
+      const storage = window.SaasStorage.getInstance();
+      await storage.updateAppointmentStatus(currentTenant.id, apptId, newStatus);
+      showToast(`Status atualizado para "${newStatus}".`, 'success');
+      await loadAgenda();
+    }
+
+    // --- PROFISSIONAIS & LIMITES DO PLANO ---
+    async function updateProLimitCard() {
+      const check = await window.SaasSubscriptionService.canAddProfessional(currentTenant.id);
+      document.getElementById('side-pros-counter').textContent = `${check.current} / ${check.max}`;
+      document.getElementById('side-pros-plan').textContent = `Plano ${check.planName} (máx. ${check.max} profissional${check.max > 1 ? 'is' : ''})`;
+      
+      const pct = Math.min(100, Math.round((check.current / check.max) * 100));
+      document.getElementById('side-pros-progress').style.width = `${pct}%`;
+    }
+
+    async function loadProfessionals() {
+      const storage = window.SaasStorage.getInstance();
+      const pros = await storage.listProfessionals(currentTenant.id);
+      const container = document.getElementById('professionals-list-grid');
+
+      container.innerHTML = pros.map(p => {
+        const startH = (p.workingHours && p.workingHours.start) || (p.workHours && p.workHours.start) || '09:00';
+        const endH = (p.workingHours && p.workingHours.end) || (p.workHours && p.workHours.end) || '19:00';
+        const avatar = p.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80';
+        return `
+        <div class="glass-panel p-4 flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <img src="${avatar}" alt="${p.name}" class="w-12 h-12 rounded-full object-cover border border-[#2A3B54]">
+            <div>
+              <h4 class="font-bold text-white text-sm">${p.name}</h4>
+              <span class="text-xs text-slate-400 block">${p.role}</span>
+              <span class="text-[11px] text-blue-400 mt-1 block"><i class="far fa-clock"></i> ${startH} - ${endH}</span>
+            </div>
+          </div>
+          <button onclick="deleteProfessional('${p.id}')" title="Remover" class="text-slate-500 hover:text-red-400 p-2 text-xs">
+            <i class="fas fa-trash-alt"></i>
+          </button>
+        </div>
+      `;
+      }).join('');
+    }
+
+    async function openAddProfessionalModal() {
+      // 🔒 VERIFICAÇÃO RÍGIDA DO LIMITE DO PLANO
+      const check = await window.SaasSubscriptionService.canAddProfessional(currentTenant.id);
+      if (!check.allowed) {
+        document.getElementById('upgrade-modal-msg').textContent = check.error;
+        openModal('modal-upgrade-required');
+        return;
+      }
+      openModal('modal-add-pro');
+    }
+
+    async function handleAddProfessional(e) {
+      e.preventDefault();
+      try {
+        const storage = window.SaasStorage.getInstance();
+        const pro = window.SaasTypes.createProfessional({
+          tenantId: currentTenant.id,
+          name: document.getElementById('new-pro-name').value.trim(),
+          role: document.getElementById('new-pro-role').value.trim(),
+          phone: document.getElementById('new-pro-phone').value.trim()
+        });
+
+        await storage.saveProfessional(pro);
+        showToast('Profissional adicionado à equipe com sucesso!', 'success');
+        closeModal('modal-add-pro');
+        e.target.reset();
+
+        await updateProLimitCard();
+        await loadProfessionals();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function deleteProfessional(proId) {
+      if (!confirm('Deseja remover este profissional da equipe?')) return;
+      const storage = window.SaasStorage.getInstance();
+      await storage.deleteProfessional(currentTenant.id, proId);
+      showToast('Profissional removido.', 'info');
+      await updateProLimitCard();
+      await loadProfessionals();
+    }
+
+    // --- SERVIÇOS & PREÇOS ---
+    async function loadServices() {
+      const storage = window.SaasStorage.getInstance();
+      const srvs = await storage.listServices(currentTenant.id);
+      const container = document.getElementById('services-list-grid');
+
+      container.innerHTML = srvs.map(s => `
+        <div class="glass-panel p-4 flex items-center justify-between">
+          <div>
+            <h4 class="font-bold text-white text-sm">${s.name}</h4>
+            <span class="text-xs text-slate-400 block">${s.description || 'Sem descrição'}</span>
+            <div class="flex items-center gap-3 mt-1.5 text-xs">
+              <span class="font-bold text-emerald-400">${window.SaasSecurity.formatBRL(s.price)}</span>
+              <span class="text-slate-500">•</span>
+              <span class="text-slate-400"><i class="far fa-clock text-blue-400"></i> ${s.durationMinutes} min</span>
+            </div>
+          </div>
+          <button onclick="deleteService('${s.id}')" title="Excluir" class="text-slate-500 hover:text-red-400 p-2 text-xs">
+            <i class="fas fa-trash-alt"></i>
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function openAddServiceModal() {
+      openModal('modal-add-service');
+    }
+
+    async function handleAddService(e) {
+      e.preventDefault();
+      try {
+        const storage = window.SaasStorage.getInstance();
+        const srv = window.SaasTypes.createService({
+          tenantId: currentTenant.id,
+          name: document.getElementById('new-srv-name').value.trim(),
+          price: Number(document.getElementById('new-srv-price').value),
+          durationMinutes: Number(document.getElementById('new-srv-duration').value),
+          description: document.getElementById('new-srv-desc').value.trim()
+        });
+
+        await storage.saveService(srv);
+        showToast('Serviço cadastrado com sucesso!', 'success');
+        closeModal('modal-add-service');
+        e.target.reset();
+
+        await loadServices();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function deleteService(srvId) {
+      if (!confirm('Deseja excluir este serviço do catálogo?')) return;
+      const storage = window.SaasStorage.getInstance();
+      await storage.deleteService(currentTenant.id, srvId);
+      showToast('Serviço excluído.', 'info');
+      await loadServices();
+    }
+
+    // --- ASSINATURA & PLANOS ---
+    function renderSubscriptionTab(subState) {
+      const card = document.getElementById('subscription-status-card');
+      const plan = subState.plan;
+
+      card.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2 mb-1">
+              <span class="status-pill ${subState.badgeClass}">● ${subState.message}</span>
+            </div>
+            <h3 class="text-xl font-extrabold text-white mt-2">Plano Atual: ${plan.name} (${plan.priceFormatted}/mês)</h3>
+            <p class="text-xs text-slate-300 mt-1 max-w-lg">
+              ${subState.isTrial 
+                ? `Você está no período de degustação gratuita de 7 dias. Seu teste encerra em <strong>${subState.daysLeft} dia(s)</strong>. Ative sua assinatura com Pix dinâmico ou Cartão para não interromper os agendamentos.`
+                : 'Sua assinatura está ativa e todas as páginas e limites estão operando normalmente.'}
+            </p>
+          </div>
+          <button onclick="processSubscriptionPayment('${plan.id}', 'pix')" class="btn-primary text-xs py-3 px-6 shrink-0 shadow-electric">
+            <i class="fas fa-bolt"></i>
+            <span>${subState.isTrial ? 'Assinar Agora (Pix / Cartão)' : 'Renovar / Gerenciar'}</span>
+          </button>
+        </div>
+      `;
+
+      // Renderiza os 4 Planos com Botão de Upgrade/Migração
+      const grid = document.getElementById('subscription-plans-grid');
+      const plans = window.SAAS_CONFIG.plans;
+
+      grid.innerHTML = Object.entries(plans).map(([key, p]) => {
+        const isCurrent = currentTenant.planId === p.id;
+        return `
+          <div class="glass-panel p-5 flex flex-col justify-between ${isCurrent ? 'border-blue-500 ring-1 ring-blue-500' : ''}">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <h4 class="font-bold text-white text-base">${p.name}</h4>
+                ${isCurrent ? '<span class="text-[10px] bg-blue-600 text-white font-bold py-0.5 px-2 rounded">Atual</span>' : ''}
+              </div>
+              <div class="text-2xl font-extrabold text-white mb-2">${p.priceFormatted}<span class="text-xs text-slate-400 font-normal">/mês</span></div>
+              <span class="text-[11px] text-blue-400 font-semibold block mb-4">
+                <i class="fas fa-users"></i> ${p.maxProfessionals === 1 ? '1 profissional' : `Até ${p.maxProfessionals} profissionais`}
+              </span>
+              <ul class="space-y-1.5 text-[11px] text-slate-400 mb-6">
+                ${p.features.slice(0, 3).map(f => `<li><i class="fas fa-check text-green-400 text-[10px]"></i> ${f}</li>`).join('')}
+              </ul>
+            </div>
+            <button onclick="processSubscriptionPayment('${p.id}', 'pix')" ${isCurrent ? 'disabled' : ''} class="${isCurrent ? 'btn-secondary opacity-50 cursor-not-allowed' : 'btn-primary'} w-full text-xs py-2.5">
+              ${isCurrent ? 'Plano Selecionado' : 'Migrar para este Plano'}
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function processSubscriptionPayment(planId, method) {
+      try {
+        showToast('Processando solicitação com o Gateway de Pagamentos...', 'info');
+        const result = await window.SaasSubscriptionService.subscribePlan(currentTenant.id, planId, method);
+
+        if (result.success) {
+          showToast(result.message, 'success');
+          // Recarrega contexto
+          await loadTenantContext();
+        }
+      } catch (err) {
+        showToast(err.message || 'Erro no pagamento.', 'error');
+      }
+    }
+
+    // --- CONFIGURAÇÕES DO ESTABELECIMENTO ---
+    async function saveTenantSettings(e) {
+      e.preventDefault();
+      try {
+        currentTenant.name = document.getElementById('cfg-name').value.trim();
+        currentTenant.whatsapp = document.getElementById('cfg-phone').value.trim();
+        currentTenant.phone = currentTenant.whatsapp;
+        currentTenant.city = document.getElementById('cfg-city').value.trim();
+        currentTenant.address = document.getElementById('cfg-address').value.trim();
+        
+        currentTenant.settings = currentTenant.settings || {};
+        currentTenant.settings.openingTime = document.getElementById('cfg-open').value;
+        currentTenant.settings.closingTime = document.getElementById('cfg-close').value;
+
+        await window.SaasTenantService.updateTenant(currentTenant);
+        showToast('Configurações salvas com sucesso!', 'success');
+        document.getElementById('dash-tenant-name').textContent = currentTenant.name;
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    // Modais
+    function openModal(id) { document.getElementById(id).classList.add('active'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+      toast.innerHTML = `
+        <i class="fas ${type === 'success' ? 'fa-check-circle text-green-400' : 'fa-exclamation-circle text-red-400'}"></i>
+        <span>${message}</span>
+      `;
+      container.appendChild(toast);
+      setTimeout(() => toast.remove(), 4500);
+    }
+  </script>
+</body>
+</html>

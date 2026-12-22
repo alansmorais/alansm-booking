@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://bookei.app.br/</loc>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://bookei.app.br/" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://bookei.app.br/br/" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://bookei.app.br/br/" />
+    <xhtml:link rel="alternate" hreflang="pl" href="https://bookei.app.br/pl/" />
+    <xhtml:link rel="alternate" hreflang="pl-PL" href="https://bookei.app.br/pl/" />
+    <xhtml:link rel="alternate" hreflang="nb-NO" href="https://bookei.app.br/no/" />
+    <xhtml:link rel="alternate" hreflang="no" href="https://bookei.app.br/no/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://bookei.app.br/es/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://bookei.app.br/en/" />
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://bookei.app.br/br/</loc>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://bookei.app.br/" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://bookei.app.br/br/" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://bookei.app.br/br/" />
+    <xhtml:link rel="alternate" hreflang="pl" href="https://bookei.app.br/pl/" />
+    <xhtml:link rel="alternate" hreflang="pl-PL" href="https://bookei.app.br/pl/" />
+    <xhtml:link rel="alternate" hreflang="nb-NO" href="https://bookei.app.br/no/" />
+    <xhtml:link rel="alternate" hreflang="no" href="https://bookei.app.br/no/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://bookei.app.br/es/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://bookei.app.br/en/" />
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+  </url>
+  <url>
+    <loc>https://bookei.app.br/pl/</loc>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://bookei.app.br/" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://bookei.app.br/br/" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://bookei.app.br/br/" />
+    <xhtml:link rel="alternate" hreflang="pl" href="https://bookei.app.br/pl/" />
+    <xhtml:link rel="alternate" hreflang="pl-PL" href="https://bookei.app.br/pl/" />
+    <xhtml:link rel="alternate" hreflang="nb-NO" href="https://bookei.app.br/no/" />
+    <xhtml:link rel="alternate" hreflang="no" href="https://bookei.app.br/no/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://bookei.app.br/es/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://bookei.app.br/en/" />
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+  </url>
+  <url>
+    <loc>https://bookei.app.br/no/</loc>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://bookei.app.br/" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://bookei.app.br/br/" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://bookei.app.br/br/" />
+    <xhtml:link rel="alternate" hreflang="pl" href="https://bookei.app.br/pl/" />
+    <xhtml:link rel="alternate" hreflang="pl-PL" href="https://bookei.app.br/pl/" />
+    <xhtml:link rel="alternate" hreflang="nb-NO" href="https://bookei.app.br/no/" />
+    <xhtml:link rel="alternate" hreflang="no" href="https://bookei.app.br/no/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://bookei.app.br/es/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://bookei.app.br/en/" />
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+  </url>
+  <url>
+    <loc>https://bookei.app.br/es/</loc>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://bookei.app.br/" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://bookei.app.br/br/" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://bookei.app.br/br/" />
+    <xhtml:link rel="alternate" hreflang="pl" href="https://bookei.app.br/pl/" />
+    <xhtml:link rel="alternate" hreflang="pl-PL" href="https://bookei.app.br/pl/" />
+    <xhtml:link rel="alternate" hreflang="nb-NO" href="https://bookei.app.br/no/" />
+    <xhtml:link rel="alternate" hreflang="no" href="https://bookei.app.br/no/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://bookei.app.br/es/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://bookei.app.br/en/" />
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://bookei.app.br/en/</loc>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://bookei.app.br/" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://bookei.app.br/br/" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://bookei.app.br/br/" />
+    <xhtml:link rel="alternate" hreflang="pl" href="https://bookei.app.br/pl/" />
+    <xhtml:link rel="alternate" hreflang="pl-PL" href="https://bookei.app.br/pl/" />
+    <xhtml:link rel="alternate" hreflang="nb-NO" href="https://bookei.app.br/no/" />
+    <xhtml:link rel="alternate" hreflang="no" href="https://bookei.app.br/no/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://bookei.app.br/es/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://bookei.app.br/en/" />
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://bookei.app.br/sao-sebastiao/</loc>
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+  </url>
+  <url>
+    <loc>https://bookei.app.br/krakow/</loc>
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+  </url>
+  <url>
+    <loc>https://bookei.app.br/oslo/</loc>
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+  </url>
+</urlset>
