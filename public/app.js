@@ -109,6 +109,46 @@ function billingDemo(){
   '<div class="setting-row"><div><strong>Chave Pix oficial (CPF)</strong><small>34776327880 · Alan da Silva Morais</small></div><span class="founder-pill">Primeiros 10 clientes · R$ 20/mês</span></div></section>'+
   '<div class="demo-banner">Você está no modo de demonstração local. Crie sua conta para ativar os 7 dias gratuitos.</div>';
 }
+function renderStripeSectionHtml(data,isPl){
+ const stripe=data?.stripe||{};
+ if(!stripe.enabled)return "";
+ const catalog=stripe.plans||{};
+ const availableCurrencies=["BRL","PLN","NOK","EUR","USD"].filter(c=>Array.isArray(catalog[c])&&catalog[c].length);
+ if(!availableCurrencies.length)return "";
+ const preferred=(window.__bookeiStripeCurrency&&availableCurrencies.includes(window.__bookeiStripeCurrency))
+  ?window.__bookeiStripeCurrency
+  :(availableCurrencies.includes(stripe.currency)?stripe.currency:(isPl?"PLN":"BRL"));
+ const curPlans=catalog[preferred]||catalog.USD||[];
+ const selectedTier=window.__bookeiStripeTier==="studio"?"studio":"solo";
+ const currencyBtns=availableCurrencies.map(c=>{
+  const labels={BRL:"🇧🇷 BRL",PLN:"🇵🇱 PLN",NOK:"🇳🇴 NOK",EUR:"🇪🇺 EUR",USD:"🇺🇸 USD"};
+  return '<button type="button" class="stripe-cur-btn'+(c===preferred?' is-active':'')+'" data-action="stripe-currency" data-currency="'+c+'">'+(labels[c]||c)+'</button>';
+ }).join("");
+ const tierRadios=curPlans.map(p=>{
+  const checked=p.tier===selectedTier?" checked":"";
+  return '<label class="asaas-plan-option'+(checked?' is-selected':'')+'">'+
+   '<input type="radio" name="tier" value="'+escapeHTML(p.tier)+'"'+checked+'>'+
+   '<div><strong>'+escapeHTML(p.name)+'</strong><small>'+escapeHTML(p.staffLabel)+' · '+escapeHTML(p.description||"")+'</small></div>'+
+   '<span class="asaas-plan-price">'+escapeHTML(p.priceFormatted)+'<small>'+(isPl?"/mies.":"/mês")+'</small></span>'+
+  '</label>';
+ }).join("");
+ const portalBtn=stripe.customerId
+  ?'<button type="button" class="secondary-btn" data-action="open-stripe-portal">'+(isPl?"Zarządzaj subskrypcją i fakturami (Stripe)":"Gerenciar assinatura e faturas (Stripe)")+'</button>'
+  :"";
+ return '<section class="panel settings-card stripe-card" style="margin-top:18px;">'+
+  '<div class="panel-heading"><div><h2>'+(isPl?"Płatność kartą / Apple Pay / Google Pay (Stripe)":"Cartão de Crédito · Apple Pay · Internacional (Stripe)")+'</h2><p>'+(isPl?"Automatyczna subskrypcja miesięczna w PLN, NOK, EUR, USD lub BRL — natychmiastowe odblokowanie konta.":"Assinatura mensal automática com cartão em BRL, NOK (Noruega), EUR, USD ou PLN — liberação instantânea.")+'</p></div><span class="stripe-badge">Stripe'+(stripe.mode==="test"?" · Test":"")+'</span></div>'+
+  '<div class="stripe-currency-row"><small>'+(isPl?"Wybierz walutę:":"Escolha a moeda:")+'</small><div class="stripe-currency-pills">'+currencyBtns+'</div></div>'+
+  '<form id="stripeCheckoutForm" class="form-grid" style="margin-top:12px;">'+
+   '<input type="hidden" name="currency" value="'+escapeHTML(preferred)+'">'+
+   '<div class="asaas-plan-picker">'+tierRadios+'</div>'+
+   '<div class="billing-form-actions">'+
+    '<button type="submit" class="primary-btn stripe-submit-btn">'+(isPl?"Przejdź do płatności Stripe →":"Assinar com Cartão via Stripe →")+'</button>'+
+    portalBtn+
+   '</div>'+
+  '</form>'+
+  '<p class="billing-footnote">'+(isPl?"Bezpieczna płatność przez Stripe Checkout. Konto aktywuje się automatycznie zaraz po potwierdzeniu płatności.":"Pagamento criptografado via Stripe Checkout. Assim que o pagamento é confirmado, o Bookei libera +30 dias automaticamente.")+'</p>'+
+ '</section>';
+}
 function renderBillingViewHtml(data){
  const access=data?.access||{};
  const offer=data?.offer||{};
@@ -156,7 +196,7 @@ function renderBillingViewHtml(data){
      '</form>'+
      '<p class="billing-footnote">Aktywacja następuje po zaksięgowaniu przelewu BLIK na numer <b>'+escapeHTML(blik.phoneFormatted||"786 847 620")+'</b>. Żadne dane Twojej firmy, klientów ani rezerwacji nie są usuwane podczas blokady.</p>'+
     '</section>'+
-   '</div>';
+   '</div>'+renderStripeSectionHtml(data,true);
  }
 
  const pix=data?.pix||{};
@@ -234,7 +274,7 @@ function renderBillingViewHtml(data){
      '<p class="billing-footnote">Pagamento processado com criptografia via <b>Asaas</b>'+(asaas.environment==="sandbox"?' (Ambiente Sandbox)':'')+'. Nenhum dado da sua agenda é perdido durante bloqueios.</p>'+
     '</section>'+
     rightCard+
-   '</div>';
+   '</div>'+renderStripeSectionHtml(data,false);
  }
  const qrSvg=window.BookingPixQr&&pix.brCode?window.BookingPixQr.renderPixQrSvg(pix.brCode,204):"";
  const mailSubject=encodeURIComponent("Comprovante Pix Bookei - "+(tenant.name||tenant.slug||""));
@@ -268,7 +308,7 @@ function renderBillingViewHtml(data){
     '</form>'+
     '<p class="billing-footnote">A liberação ocorre após a confirmação do recebimento na chave Pix CPF <b>'+escapeHTML(pix.key||"34776327880")+'</b>. Nenhum dado da sua empresa ou agenda é perdido durante o bloqueio.</p>'+
    '</section>'+
-  '</div>';
+  '</div>'+renderStripeSectionHtml(data,false);
 }
 function renderPlatformAdminHtml(data){
  const s=data?.summary||{};
@@ -887,6 +927,24 @@ document.addEventListener("click",async e=>{
   }
   return;
  }
+ if(button.dataset.action==="stripe-currency"){
+  const cur=String(button.dataset.currency||"").toUpperCase();
+  if(cur){window.__bookeiStripeCurrency=cur;render();}
+  return;
+ }
+ if(button.dataset.action==="open-stripe-portal"){
+  button.disabled=true;
+  try{
+   const tenantId=firebaseWorkspaceAdapter?.getSelectedTenantId();
+   const res=await firebaseWorkspaceAdapter.createStripePortalSession({tenantId});
+   if(res?.portalUrl){window.location.href=res.portalUrl;return;}
+   toast(t("Não foi possível abrir o portal Stripe.","Nie udało się otworzyć portalu Stripe."));
+  }catch(err){
+   toast(err.message||t("Não foi possível abrir o portal Stripe.","Nie udało się otworzyć portalu Stripe."));
+  }
+  button.disabled=false;
+  return;
+ }
  if(button.dataset.action==="check-asaas-payment"){
   button.disabled=true;
   try{
@@ -929,6 +987,29 @@ document.addEventListener("click",async e=>{
 document.addEventListener("submit",async e=>{
  const form=e.target;
  if(!firebaseMode)return;
+ if(form.id==="stripeCheckoutForm"){
+  e.preventDefault();
+  const btn=form.querySelector('button[type="submit"]');
+  if(btn){btn.disabled=true;btn.textContent=t("Redirecionando para o Stripe...","Przekierowywanie do Stripe...");}
+  try{
+   const values=new FormData(form);
+   const tenantId=firebaseWorkspaceAdapter?.getSelectedTenantId();
+   const currency=String(values.get("currency")||window.__bookeiStripeCurrency||"BRL").toUpperCase();
+   const tier=String(values.get("tier")||"solo").toLowerCase();
+   window.__bookeiStripeCurrency=currency;
+   window.__bookeiStripeTier=tier;
+   const res=await firebaseWorkspaceAdapter.createStripeCheckoutSession({tenantId,currency,tier});
+   if(res?.checkoutUrl){
+    window.location.href=res.checkoutUrl;
+    return;
+   }
+   throw new Error(t("Stripe não retornou o link de pagamento.","Stripe nie zwrócił linku do płatności."));
+  }catch(err){
+   toast(err.message||t("Não foi possível iniciar o checkout Stripe.","Nie udało się uruchomić płatności Stripe."));
+   if(btn){btn.disabled=false;btn.textContent=t("Assinar com Cartão via Stripe →","Przejdź do płatności Stripe →");}
+  }
+  return;
+ }
  if(form.id==="asaasPixForm"){
   e.preventDefault();
   const btn=form.querySelector('button[type="submit"]');
@@ -1180,6 +1261,23 @@ async function initPublicCustomerBooking(slug){
 }
 
 const urlParams=new URLSearchParams(window.location.search);
+const stripeReturnState=urlParams.get("stripe");
+if(stripeReturnState==="success"||stripeReturnState==="cancelled"){
+ view="billing";
+ setTimeout(()=>{
+  if(stripeReturnState==="success"){
+   toast(t("✓ Pagamento Stripe concluído! Sua assinatura foi ativada automaticamente.","✓ Płatność Stripe zakończona! Subskrypcja została aktywowana."));
+  }else{
+   toast(t("Checkout Stripe cancelado. Você pode tentar novamente quando quiser.","Płatność Stripe anulowana. Możesz spróbować ponownie w każdej chwili."));
+  }
+ },600);
+ try{
+  urlParams.delete("stripe");
+  urlParams.delete("session_id");
+  const cleanQs=urlParams.toString();
+  window.history.replaceState({},"",window.location.pathname+(cleanQs?"?"+cleanQs:""));
+ }catch{}
+}
 const publicSlugParam=urlParams.get("s")||urlParams.get("slug");
 if(publicSlugParam){
  initPublicCustomerBooking(publicSlugParam);

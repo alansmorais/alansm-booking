@@ -7,6 +7,11 @@ import {
   isAsaasConfigured,
   maskCpfCnpj
 } from "./asaas.js";
+import {
+  getStripeMode,
+  getStripePlansCatalog,
+  isStripeConfigured
+} from "./stripe.js";
 
 const PROJECT_ID = "gen-lang-client-0623364466";
 const DOC_ROOT = `projects/${PROJECT_ID}/databases/(default)/documents`;
@@ -302,6 +307,22 @@ export async function getBillingStatus(claims, input, env) {
   const access = evaluateTenantAccess(tenant);
   const txid = makeTxid(tenant.slug, tenantId);
 
+  const stripeEnabled = isStripeConfigured(env);
+  const stripeMode = getStripeMode(env);
+  const founderSlotsUsedBr = isPl ? countActiveFounderSlots(allTenants, FOUNDER_PLAN_ID) : founderSlotsUsed;
+  const founderSlotsUsedPl = isPl ? founderSlotsUsed : countActiveFounderSlots(allTenants, FOUNDER_PLAN_ID_PL);
+  const founderEligibleBrAll = (tenant.planId === FOUNDER_PLAN_ID && tenant.subscriptionStatus === "active") || founderSlotsUsedBr < FOUNDER_MAX_SLOTS;
+  const founderEligiblePlAll = (tenant.planId === FOUNDER_PLAN_ID_PL && tenant.subscriptionStatus === "active") || founderSlotsUsedPl < FOUNDER_MAX_SLOTS_PL;
+  const stripeInfo = {
+    enabled: stripeEnabled,
+    mode: stripeMode,
+    customerId: text(tenant.stripeCustomerId, 80),
+    subscriptionId: text(tenant.stripeSubscriptionId, 80),
+    planId: text(tenant.stripePlanId, 40) || "",
+    currency: text(tenant.stripeCurrency, 10).toUpperCase() || (isPl ? "PLN" : "BRL"),
+    plans: getStripePlansCatalog({ founderEligibleBr: founderEligibleBrAll, founderEligiblePl: founderEligiblePlAll })
+  };
+
   if (isPl) {
     const blikPhone = text(env?.BLIK_PHONE, 30) || BLIK_PHONE;
     const blikPhoneFormatted = blikPhone.replace(/^(\d{3})(\d{3})(\d{3})$/, "$1 $2 $3");
@@ -332,6 +353,7 @@ export async function getBillingStatus(claims, input, env) {
         title: txid,
         txid
       },
+      stripe: stripeInfo,
       pix: null
     };
   }
@@ -391,6 +413,7 @@ export async function getBillingStatus(claims, input, env) {
       plans: getBrPlansCatalog({ founderEligible }),
       pendingPayment
     },
+    stripe: stripeInfo,
     pix: {
       key: pixKey,
       keyType: PIX_KEY_TYPE,

@@ -7,6 +7,7 @@ import { createMemberInvitation, acceptMemberInvitation, updateMemberAccess, get
 import { getPublicBookingPage, getPublicAvailability, createPublicAppointment } from "./public-booking.js";
 import { evaluateTenantAccess, getBillingStatus, reportPixPayment, adminListTenants, adminUpdateSubscription } from "./billing.js";
 import { createAsaasPixSubscription, handleAsaasWebhook } from "./asaas.js";
+import { createStripeCheckoutSession, createStripePortalSession, handleStripeWebhook } from "./stripe.js";
 import { getEspacoAngelicaBillingStatus, createEspacoAngelicaAsaasCharge } from "./espaco-angelica-billing.js";
 import { getSalaoMichellyPublicStatus, getSalaoMichellyBillingStatus, createSalaoMichellyAsaasCharge } from "./salao-michelly-billing.js";
 import { notifyRegistration } from "./notifications.js";
@@ -180,7 +181,8 @@ export default {
         service: "alansm-booking-api",
         stage: "foundation",
         credentialsConfigured: Boolean(env.GOOGLE_SERVICE_ACCOUNT_JSON),
-        asaasConfigured: Boolean(env.ASAAS_API_KEY)
+        asaasConfigured: Boolean(env.ASAAS_API_KEY),
+        stripeConfigured: Boolean(env.STRIPE_SECRET_KEY)
       }, 200, cors);
     }
     if (url.pathname === "/webhooks/asaas") {
@@ -193,6 +195,19 @@ export default {
         return json(result, 200);
       } catch (error) {
         const status = error.status || (error.code === "unauthenticated" ? 401 : 400);
+        return json({ error: { code: error.code || "internal", message: status >= 500 ? "Erro interno." : error.message } }, status);
+      }
+    }
+    if (url.pathname === "/webhooks/stripe") {
+      if (request.method !== "POST") {
+        return json({ error: { code: "method-not-allowed", message: "Método não permitido." } }, 405);
+      }
+      try {
+        const apiEnv = { ...env, getGoogleAccessToken: () => getGoogleAccessToken(env) };
+        const result = await handleStripeWebhook(request, apiEnv, ctx);
+        return json(result, 200);
+      } catch (error) {
+        const status = error.status || (error.code === "unauthenticated" ? 401 : error.code === "failed-precondition" ? 503 : 400);
         return json({ error: { code: error.code || "internal", message: status >= 500 ? "Erro interno." : error.message } }, status);
       }
     }
@@ -283,6 +298,8 @@ export default {
           "/api/getBillingStatus",
           "/api/reportPixPayment",
           "/api/createAsaasPixSubscription",
+          "/api/createStripeCheckoutSession",
+          "/api/createStripePortalSession",
           "/api/adminListTenants",
           "/api/adminUpdateSubscription"
         ]);
@@ -316,6 +333,8 @@ export default {
         else if (url.pathname === "/api/getBillingStatus") result = await getBillingStatus(authClaims, body, apiEnv);
         else if (url.pathname === "/api/reportPixPayment") result = await reportPixPayment(authClaims, body, apiEnv, ctx);
         else if (url.pathname === "/api/createAsaasPixSubscription") result = await createAsaasPixSubscription(authClaims, body, apiEnv);
+        else if (url.pathname === "/api/createStripeCheckoutSession") result = await createStripeCheckoutSession(authClaims, body, apiEnv);
+        else if (url.pathname === "/api/createStripePortalSession") result = await createStripePortalSession(authClaims, body, apiEnv);
         else if (url.pathname === "/api/adminListTenants") result = await adminListTenants(authClaims, apiEnv);
         else if (url.pathname === "/api/adminUpdateSubscription") result = await adminUpdateSubscription(authClaims, body, apiEnv);
         else if (url.pathname === "/api/createAppointment") result = await createAppointment(authClaims, body, {

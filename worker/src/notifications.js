@@ -66,6 +66,13 @@ export function buildAdminWebhookPayload(env, event = {}) {
     const txid = text(event.txid, 60);
     const validUntil = formatDateBr(event.subscriptionEndsAt);
     message = `Pagamento Pix confirmado automaticamente pelo Asaas! Empresa: ${businessName || "—"} (${publicUrl}) | Cliente: ${userName} (${userEmail}) | Valor: ${estimatedPrice} | Cobrança Asaas: ${txid || "—"} | Conta ativada/renovada automaticamente até: ${validUntil}.`;
+  } else if (kind === "stripe_payment_confirmed") {
+    origem = "Bookei [Stripe · Cartão] — PAGAMENTO CONFIRMADO AUTOMATICAMENTE (+30d)";
+    packageName = `Assinatura Mensal Stripe (${text(event.planId, 40) || "solo"})`;
+    estimatedPrice = text(event.amountFormatted, 40) || "$9.00/mo";
+    const txid = text(event.txid, 80);
+    const validUntil = formatDateBr(event.subscriptionEndsAt);
+    message = `Assinatura confirmada automaticamente pelo Stripe! Empresa: ${businessName || "—"} (${publicUrl}) | Cliente: ${userName} (${userEmail}) | Valor: ${estimatedPrice} | Ref Stripe: ${txid || "—"} | Conta ativada/renovada automaticamente até: ${validUntil}.`;
   } else {
     message = text(event.message, 500) || "Novo evento no Bookei.";
   }

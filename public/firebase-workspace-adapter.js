@@ -284,6 +284,22 @@
           mobilePhone: String(mobilePhone || "").replace(/\D+/g, "")
         });
       },
+      async createStripeCheckoutSession({ tenantId, currency = "BRL", tier = "solo", returnUrl = "" } = {}) {
+        const id = await requireSelectedTenant(tenantId);
+        return invoke("createStripeCheckoutSession", {
+          tenantId: id,
+          currency: String(currency || "BRL").trim().toUpperCase(),
+          tier: String(tier || "solo").trim().toLowerCase(),
+          returnUrl: String(returnUrl || window.location.origin + window.location.pathname)
+        });
+      },
+      async createStripePortalSession({ tenantId, returnUrl = "" } = {}) {
+        const id = await requireSelectedTenant(tenantId);
+        return invoke("createStripePortalSession", {
+          tenantId: id,
+          returnUrl: String(returnUrl || window.location.origin + window.location.pathname)
+        });
+      },
       async adminListTenants() {
         return invoke("adminListTenants", {});
       },

@@ -268,4 +268,13 @@ body.public-booking-mode .content{width:100%;max-width:none;min-height:100vh;mar
 .asaas-plan-price{font:800 14px Manrope;color:#172033;text-align:right;white-space:nowrap}
 .asaas-plan-price small{display:inline;font:600 10px 'DM Sans';color:#64748b;margin-left:2px}
 .asaas-qr-img{display:block;width:204px;height:204px;max-width:100%;object-fit:contain}
+.stripe-badge{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:#635bff1a;color:#635bff;font-size:11px;font-weight:700;border:1px solid #635bff40}
+.stripe-currency-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:8px}
+.stripe-currency-row small{color:#64748b;font-weight:600;font-size:12px}
+.stripe-currency-pills{display:flex;flex-wrap:wrap;gap:6px}
+.stripe-cur-btn{padding:6px 11px;border-radius:999px;border:1px solid #d5dbe6;background:#fff;color:#334155;font-size:12px;font-weight:700;cursor:pointer;transition:all .15s}
+.stripe-cur-btn:hover{border-color:#635bff;color:#635bff}
+.stripe-cur-btn.is-active{background:#635bff;border-color:#635bff;color:#fff}
+.stripe-submit-btn{background:#635bff!important;border-color:#635bff!important}
+.stripe-submit-btn:hover{background:#5249e5!important}
 @media(max-width:960px){.billing-grid{grid-template-columns:1fr}.pix-payment-box{grid-template-columns:1fr}.billing-meta-grid{grid-template-columns:1fr}}
