@@ -11,7 +11,7 @@ const I18N = window.BookingI18n || {
   t: (pt) => pt,
   translateError: (m, f) => m || f
 };
-const t = (pt, pl) => I18N.t(pt, pl);
+const t = (pt, pl, en) => I18N.t(pt, pl, en);
 
 const tabsContainer = gate.querySelector("#authTabs");
 const tabs = [...gate.querySelectorAll("[data-auth-tab]")];
@@ -96,18 +96,23 @@ function friendlyAuthError(error, fallback) {
   return I18N.translateError(message, fallback);
 }
 
+const BRAZIL_TZ_RE = /^America\/(Sao_Paulo|Bahia|Fortaleza|Recife|Belem|Manaus|Cuiaba|Campo_Grande|Porto_Velho|Rio_Branco|Boa_Vista|Araguaina|Maceio|Noronha|Santarem|Eirunepe)$/;
+const isNonBrazilTz = (tz) => Boolean(tz) && !BRAZIL_TZ_RE.test(tz);
+
 function savePendingTenant(email, details) {
   try {
     if (!details?.businessName || !details?.slug) return;
+    const tz = details.timezone || I18N.defaultTimezone || "America/Sao_Paulo";
+    const deferRegion = details.market === "" && details.currency === "" && isNonBrazilTz(tz);
     window.localStorage?.setItem(
       PENDING_TENANT_KEY,
       JSON.stringify({
         email: normalizeEmail(email),
         businessName: details.businessName,
         slug: details.slug,
-        market: details.market || I18N.market || "br",
-        timezone: details.timezone || I18N.defaultTimezone || "America/Sao_Paulo",
-        currency: details.currency || I18N.defaultCurrency || "BRL"
+        market: deferRegion ? "" : (details.market !== undefined ? details.market : (I18N.market || "br")),
+        timezone: tz,
+        currency: deferRegion ? "" : (details.currency !== undefined ? details.currency : (I18N.defaultCurrency || "BRL"))
       })
     );
   } catch {}
@@ -238,11 +243,39 @@ function values(form) {
 }
 
 function businessDetails() {
+  const browserTz = I18N.detectBrowserTimezone?.() || "";
+  if (I18N.isPl) {
+    return {
+      businessName: businessName.value.trim(),
+      slug: window.BookingOnboarding.normalizeSlug(slug.value),
+      market: "pl",
+      timezone: browserTz || "Europe/Warsaw",
+      currency: "PLN"
+    };
+  }
+  if (I18N.isEn) {
+    return {
+      businessName: businessName.value.trim(),
+      slug: window.BookingOnboarding.normalizeSlug(slug.value),
+      market: "intl",
+      timezone: browserTz || "UTC",
+      currency: ""
+    };
+  }
+  if (isNonBrazilTz(browserTz)) {
+    return {
+      businessName: businessName.value.trim(),
+      slug: window.BookingOnboarding.normalizeSlug(slug.value),
+      market: "",
+      timezone: browserTz,
+      currency: ""
+    };
+  }
   return {
     businessName: businessName.value.trim(),
     slug: window.BookingOnboarding.normalizeSlug(slug.value),
     market: I18N.market || "br",
-    timezone: I18N.defaultTimezone || "America/Sao_Paulo",
+    timezone: browserTz || I18N.defaultTimezone || "America/Sao_Paulo",
     currency: I18N.defaultCurrency || "BRL"
   };
 }
@@ -276,12 +309,14 @@ async function enterVerifiedWorkspace(source) {
   if (saved) {
     setNotice(t("E-mail confirmado! A criar automaticamente o espaço da sua empresa...", "E-mail potwierdzony! Automatyczne tworzenie przestrzeni Twojej firmy..."));
     try {
+      const savedTz = saved.timezone || I18N.defaultTimezone;
+      const savedDefer = saved.market === "" && saved.currency === "" && isNonBrazilTz(savedTz);
       await workspace.createTenant({
         name: saved.businessName,
         slug: saved.slug,
-        market: saved.market || I18N.market || "br",
-        timezone: saved.timezone || I18N.defaultTimezone,
-        currency: saved.currency || I18N.defaultCurrency
+        market: savedDefer ? "" : (saved.market !== undefined ? saved.market : (I18N.market || "br")),
+        timezone: savedTz,
+        currency: savedDefer ? "" : (saved.currency !== undefined ? saved.currency : I18N.defaultCurrency)
       });
       await clearAllPendingCompanyState();
       clearRegisterQueryParam();
@@ -505,12 +540,13 @@ register.addEventListener("submit", async (event) => {
     const details = businessDetails();
     if (currentUser?.emailVerified) {
       savePendingTenant(currentUser.email, details);
+      const detailsDefer = details.market === "" && details.currency === "" && isNonBrazilTz(details.timezone);
       await workspace.createTenant({
         name: details.businessName,
         slug: details.slug,
-        market: details.market || I18N.market || "br",
+        market: detailsDefer ? "" : (details.market !== undefined ? details.market : (I18N.market || "br")),
         timezone: details.timezone,
-        currency: details.currency
+        currency: detailsDefer ? "" : details.currency
       });
       await clearAllPendingCompanyState();
       clearRegisterQueryParam();

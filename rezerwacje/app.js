@@ -1,6 +1,6 @@
 const availability=window.BookingAvailability;
 const I18N=window.BookingI18n||{isPl:false,market:"br",locale:"pt-BR",defaultTimezone:"America/Sao_Paulo",defaultCurrency:"BRL",t:(pt)=>pt,translateError:(m,f)=>m||f,fmtDate:(iso)=>{if(!iso)return"—";const d=new Date(iso);return Number.isNaN(d.getTime())?"—":d.toLocaleDateString("pt-BR");},fmtMoney:(m,c)=>Number.isSafeInteger(m)?new Intl.NumberFormat("pt-BR",{style:"currency",currency:c||"BRL"}).format(m/100):"—"};
-const t=(pt,pl)=>I18N.t(pt,pl);
+const t=(pt,pl,en)=>I18N.t(pt,pl,en);
 const today=new Date();
 const isoDate=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const addDays=(date,n)=>{const d=new Date(date+"T12:00:00");d.setDate(d.getDate()+n);return isoDate(d);};
@@ -109,6 +109,64 @@ function billingDemo(){
   '<div class="setting-row"><div><strong>Chave Pix oficial (CPF)</strong><small>34776327880 · Alan da Silva Morais</small></div><span class="founder-pill">Primeiros 10 clientes · R$ 20/mês</span></div></section>'+
   '<div class="demo-banner">Você está no modo de demonstração local. Crie sua conta para ativar os 7 dias gratuitos.</div>';
 }
+function renderStripeSectionHtml(data,mode){
+ const stripe=data?.stripe||{};
+ if(!stripe.enabled)return "";
+ const lang=mode===true?"pl":(mode==="en"||mode==="intl")?"en":"pt";
+ const isPl=lang==="pl";
+ const isEn=lang==="en";
+ const catalog=stripe.plans||{};
+ const allCurrencies=["USD","EUR","GBP","AUD","CAD","AED","NOK","PLN","BRL"];
+ const availableCurrencies=allCurrencies.filter(c=>Array.isArray(catalog[c])&&catalog[c].length);
+ if(!availableCurrencies.length)return "";
+ const defaultCur=isPl?"PLN":isEn?"USD":"BRL";
+ const preferred=(window.__bookeiStripeCurrency&&availableCurrencies.includes(window.__bookeiStripeCurrency))
+  ?window.__bookeiStripeCurrency
+  :(availableCurrencies.includes(stripe.currency)?stripe.currency:defaultCur);
+ const curPlans=catalog[preferred]||catalog.USD||[];
+ const selectedTier=["solo","studio","clinic"].includes(window.__bookeiStripeTier)?window.__bookeiStripeTier:"solo";
+ const currencyBtns=availableCurrencies.map(c=>{
+  const labels={USD:"🇺🇸 USD",EUR:"🇪🇺 EUR",GBP:"🇬🇧 GBP",AUD:"🇦🇺 AUD",CAD:"🇨🇦 CAD",AED:"🇦🇪 AED",NOK:"🇳🇴 NOK",PLN:"🇵🇱 PLN",BRL:"🇧🇷 BRL"};
+  return '<button type="button" class="stripe-cur-btn'+(c===preferred?' is-active':'')+'" data-action="stripe-currency" data-currency="'+c+'">'+(labels[c]||c)+'</button>';
+ }).join("");
+ const tierRadios=curPlans.map(p=>{
+  const checked=p.tier===selectedTier?" checked":"";
+  return '<label class="asaas-plan-option'+(checked?' is-selected':'')+'">'+
+   '<input type="radio" name="tier" value="'+escapeHTML(p.tier)+'"'+checked+'>'+
+   '<div><strong>'+escapeHTML(p.name)+'</strong><small>'+escapeHTML(p.staffLabel)+' · '+escapeHTML(p.description||"")+'</small></div>'+
+   '<span class="asaas-plan-price">'+escapeHTML(p.priceFormatted)+'<small>'+(isPl?"/mies.":isEn?"/mo":"/mês")+'</small></span>'+
+  '</label>';
+ }).join("");
+ const portalBtn=stripe.customerId
+  ?'<button type="button" class="secondary-btn" data-action="open-stripe-portal">'+(isPl?"Zarządzaj subskrypcją i fakturami (Stripe)":isEn?"Manage subscription & invoices (Stripe)":"Gerenciar assinatura e faturas (Stripe)")+'</button>'
+  :"";
+ const title=isPl?"Płatność kartą / Apple Pay / Google Pay (Stripe)":isEn?"Card, Apple Pay & Google Pay (Stripe)":"Cartão de Crédito · Apple Pay · Internacional (Stripe)";
+ const subtitle=isPl
+  ?"Automatyczna subskrypcja miesięczna w PLN, NOK, EUR, USD, GBP, AUD, CAD, AED lub BRL — natychmiastowe odblokowanie konta."
+  :isEn
+   ?"Automatic monthly subscription in USD, EUR, GBP, AUD, CAD, AED, NOK, PLN or BRL — 0% booking commission."
+   :"Assinatura mensal automática com cartão em BRL, NOK (Noruega), EUR, USD, GBP, AUD, CAD, AED ou PLN — liberação instantânea.";
+ const chooseCur=isPl?"Wybierz walutę:":isEn?"Choose currency:":"Escolha a moeda:";
+ const submitLbl=isPl?"Przejdź do płatności Stripe →":isEn?"Continue to Stripe Checkout →":"Assinar com Cartão via Stripe →";
+ const footnote=isPl
+  ?"Bezpieczna płatność przez Stripe Checkout. Konto aktywuje się automatycznie zaraz po potwierdzeniu płatności."
+  :isEn
+   ?"Secure payment via Stripe Checkout. Your workspace activates automatically once payment is confirmed."
+   :"Pagamento criptografado via Stripe Checkout. Assim que o pagamento é confirmado, o Bookei libera +30 dias automaticamente.";
+ return '<section class="panel settings-card stripe-card" style="margin-top:18px;">'+
+  '<div class="panel-heading"><div><h2>'+title+'</h2><p>'+subtitle+'</p></div><span class="stripe-badge">Stripe'+(stripe.mode==="test"?" · Test":"")+'</span></div>'+
+  '<div class="stripe-currency-row"><small>'+chooseCur+'</small><div class="stripe-currency-pills">'+currencyBtns+'</div></div>'+
+  '<form id="stripeCheckoutForm" class="form-grid" style="margin-top:12px;">'+
+   '<input type="hidden" name="currency" value="'+escapeHTML(preferred)+'">'+
+   '<div class="asaas-plan-picker">'+tierRadios+'</div>'+
+   '<div class="billing-form-actions">'+
+    '<button type="submit" class="primary-btn stripe-submit-btn">'+submitLbl+'</button>'+
+    portalBtn+
+   '</div>'+
+  '</form>'+
+  '<p class="billing-footnote">'+footnote+'</p>'+
+ '</section>';
+}
 function renderBillingViewHtml(data){
  const access=data?.access||{};
  const offer=data?.offer||{};
@@ -119,6 +177,25 @@ function renderBillingViewHtml(data){
  const slotsRemaining=Number.isFinite(offer.founderSlotsRemaining)?offer.founderSlotsRemaining:0;
  const slotsMax=offer.founderSlotsMax||10;
  const endIso=access.status==="active"?access.subscriptionEndsAt:access.trialEndsAt;
+
+ if(data?.market==="intl"){
+  const statusBadge=isLocked?'<span class="status cancelled">Locked</span>':access.status==="trialing"?'<span class="status pending">7-day free trial</span>':'<span class="status">Active plan</span>';
+  const lockBanner=isLocked?
+   '<div class="billing-locked-banner"><div><strong>Access paused · Subscription required</strong><p>'+escapeHTML(access.message||"Your 7-day free trial has ended. Subscribe below to keep using Bookei.")+'</p></div></div>':"";
+  const endLabel=access.status==="active"?"Renews / valid until":"Trial ends";
+  const daysText=Number.isFinite(access.daysRemaining)&&access.allowed?" ("+access.daysRemaining+" day"+(access.daysRemaining===1?"":"s")+")":"";
+  const stripeCard=renderStripeSectionHtml(data,"en")||'<section class="panel settings-card"><p>Stripe billing is not configured on this server yet.</p></section>';
+  return heading(isLocked?"Activate your Bookei plan":"Plan & Billing",isLocked?"Choose a plan below to restore full access to your dashboard and public booking page.":"Manage your Bookei subscription, currency, and invoices with 0% booking commission.")+
+   lockBanner+
+   '<section class="panel settings-card">'+
+    '<div class="panel-heading"><div><h2>'+escapeHTML(tenant.name||"Workspace")+'</h2><p>0% commission on customer bookings · Solo (1), Studio (up to 5), or Clinic (up to 15 professionals).</p></div>'+statusBadge+'</div>'+
+    '<div class="billing-meta-grid">'+
+     '<div><small>Status</small><strong>'+(isLocked?"Locked":access.status==="trialing"?"Free trial":"Active")+'</strong></div>'+
+     '<div><small>'+endLabel+'</small><strong>'+escapeHTML(formatDateBr(endIso)+daysText)+'</strong></div>'+
+     '<div><small>Billing currency</small><strong>'+escapeHTML(data?.stripe?.currency||"USD")+'</strong></div>'+
+    '</div>'+
+   '</section>'+stripeCard;
+ }
 
  if(isBlik){
   const blik=data?.blik||{phone:"786847620",phoneFormatted:"786 847 620",recipientName:"Alan da Silva Morais",amountFormatted:"20,00 zł",title:"",txid:""};
@@ -156,16 +233,87 @@ function renderBillingViewHtml(data){
      '</form>'+
      '<p class="billing-footnote">Aktywacja następuje po zaksięgowaniu przelewu BLIK na numer <b>'+escapeHTML(blik.phoneFormatted||"786 847 620")+'</b>. Żadne dane Twojej firmy, klientów ani rezerwacji nie są usuwane podczas blokady.</p>'+
     '</section>'+
-   '</div>';
+   '</div>'+renderStripeSectionHtml(data,true);
  }
 
  const pix=data?.pix||{};
- const qrSvg=window.BookingPixQr&&pix.brCode?window.BookingPixQr.renderPixQrSvg(pix.brCode,204):"";
+ const asaas=data?.asaas||{};
+ const asaasActive=Boolean(asaas.enabled);
+ const liveCharge=(window.__bookeiAsaasCharge&&window.__bookeiAsaasCharge.tenantId===tenant.tenantId)?window.__bookeiAsaasCharge:null;
+ const activeAsaasPayment=liveCharge||asaas.pendingPayment||null;
+ const plans=Array.isArray(asaas.plans)&&asaas.plans.length?asaas.plans:[
+  {id:offer.eligible?"founder-20":"solo-br",name:offer.eligible?"Solo (Oferta Fundadora)":"Solo",staffLabel:"1 profissional",priceFormatted:offer.eligible?"R$ 20,00":"R$ 29,00",description:"Assinatura mensal Pix · 0% comissão"},
+  {id:"studio-br",name:"Studio",staffLabel:"3 a 5 profissionais",priceFormatted:"R$ 150,00",description:"Assinatura mensal Pix · até 5 profissionais"}
+ ];
+ const selectedPlanId=activeAsaasPayment?.planId||asaas.planId||plans[0].id;
  const statusBadge=isLocked?'<span class="status cancelled">Conta bloqueada</span>':access.status==="trialing"?'<span class="status pending">Teste grátis (7 dias)</span>':'<span class="status">Plano ativo</span>';
  const lockBanner=isLocked?
-  '<div class="billing-locked-banner"><div><strong>Acesso bloqueado · Pagamento Pix pendente</strong><p>'+escapeHTML(access.message||"O período gratuito de 7 dias terminou. Faça o Pix para a chave 34776327880 e avise abaixo para liberarmos o acesso da sua empresa e da sua página pública.")+'</p></div></div>':"";
- const pendingBanner=isPending?
+  '<div class="billing-locked-banner"><div><strong>Acesso bloqueado · Pagamento Pix pendente</strong><p>'+escapeHTML(access.message||"O período gratuito de 7 dias terminou. Conclua o Pix abaixo para liberar automaticamente o acesso da sua empresa e da sua página pública.")+'</p></div></div>':"";
+ const pendingBanner=isPending&&!asaasActive?
   '<div class="billing-pending-banner"><strong>✓ Aviso de pagamento enviado</strong><span>Recebemos seu aviso em '+escapeHTML(formatDateBr(access.paymentReportedAt))+' (TXID: <code>'+escapeHTML(pix.txid||"")+'</code>). Assim que confirmarmos o Pix na chave <b>'+escapeHTML(pix.key||"34776327880")+'</b>, sua conta será liberada por +30 dias.</span></div>':"";
+ if(asaasActive){
+  const asaasQrHtml=activeAsaasPayment?.encodedImage
+   ?'<div class="pix-qr-box" aria-label="QR Code Pix Asaas"><img class="asaas-qr-img" src="data:image/png;base64,'+escapeHTML(activeAsaasPayment.encodedImage)+'" alt="QR Code Pix Asaas"></div>'
+   :(window.BookingPixQr&&activeAsaasPayment?.pixPayload?'<div class="pix-qr-box" aria-label="QR Code Pix Asaas">'+window.BookingPixQr.renderPixQrSvg(activeAsaasPayment.pixPayload,204)+'</div>':"");
+  const planRadios=plans.map(pl=>{
+   const checked=pl.id===selectedPlanId?" checked":"";
+   return '<label class="asaas-plan-option'+(checked?' is-selected':'')+'">'+
+    '<input type="radio" name="planId" value="'+escapeHTML(pl.id)+'"'+checked+'>'+
+    '<div><strong>'+escapeHTML(pl.name)+'</strong><small>'+escapeHTML(pl.staffLabel)+' · '+escapeHTML(pl.description||"")+'</small></div>'+
+    '<span class="asaas-plan-price">'+escapeHTML(pl.priceFormatted)+'<small>/mês</small></span>'+
+   '</label>';
+  }).join("");
+  const rightCard=activeAsaasPayment&&activeAsaasPayment.pixPayload
+   ?'<section class="panel settings-card pix-card">'+
+     '<div class="panel-heading"><div><h2>QR Code Pix pronto · '+escapeHTML(activeAsaasPayment.amountFormatted||"R$ 20,00")+'</h2><p>Pague no app do seu banco — a liberação acontece automaticamente em segundos.</p></div><span class="asaas-auto-badge">Liberação automática</span></div>'+
+     '<div class="pix-payment-box">'+
+      '<div class="pix-qr-col">'+asaasQrHtml+'<small>Escaneie com a câmera do app bancário</small></div>'+
+      '<div class="pix-details-col">'+
+       '<div class="founder-pill">Assinatura Mensal Recorrente · Asaas Pix</div>'+
+       '<div class="pix-recipient-meta"><span><b>Cobrança:</b> <code>'+escapeHTML(activeAsaasPayment.paymentId||"—")+'</code></span>'+(activeAsaasPayment.dueDate?'<span><b>Vencimento:</b> '+escapeHTML(activeAsaasPayment.dueDate)+'</span>':"")+'</div>'+
+       '<div class="pix-code-wrap"><label>Pix Copia e Cola (Asaas)</label><textarea class="pix-code-box" readonly rows="3">'+escapeHTML(activeAsaasPayment.pixPayload)+'</textarea>'+
+        '<div class="billing-form-actions">'+
+         '<button type="button" class="primary-btn" data-action="copy-pix-brcode" data-value="'+escapeHTML(activeAsaasPayment.pixPayload)+'">Copiar Pix Copia e Cola</button>'+
+         '<button type="button" class="secondary-btn" data-action="check-asaas-payment">Já paguei · verificar agora</button>'+
+         (activeAsaasPayment.invoiceUrl?'<a class="secondary-btn" style="text-decoration:none;" target="_blank" rel="noopener noreferrer" href="'+escapeHTML(activeAsaasPayment.invoiceUrl)+'">Abrir fatura Asaas ↗</a>':"")+
+        '</div>'+
+       '</div>'+
+      '</div>'+
+     '</div>'+
+     '<p class="billing-footnote">Assim que o banco confirmar o Pix, o Asaas avisa o Bookei automaticamente e libera +30 dias na hora. Todo mês uma nova fatura Pix é enviada no seu e-mail.</p>'+
+    '</section>'
+   :'<section class="panel settings-card">'+
+     '<div class="panel-heading"><div><h2>Como funciona o Pix automático</h2><p>Sem cartão de crédito, sem fidelidade e com ativação imediata.</p></div><span class="asaas-auto-badge">Asaas Pix</span></div>'+
+     '<ol class="blik-steps">'+
+      '<li>Escolha o plano <b>Solo</b> (R$ 20,00/mês na oferta fundadora) ou <b>Studio</b> (3 a 5 profissionais · R$ 150,00/mês).</li>'+
+      '<li>Informe seu <b>CPF ou CNPJ</b> ao lado e clique em <b>Gerar QR Code Pix Automático</b>.</li>'+
+      '<li>Pague pelo app do seu banco — o sistema identifica o Pix em segundos e ativa/renova sua conta por +30 dias automaticamente.</li>'+
+      '<li>Nos próximos meses, o Asaas gera automaticamente a nova fatura Pix e avisa no seu e-mail.</li>'+
+     '</ol>'+
+    '</section>';
+  return heading(isLocked?"Libere sua conta via Pix Automático":"Plano e Assinatura Pix (Asaas)",isLocked?"Seu período de teste ou assinatura expirou. Pague o Pix automático abaixo para voltar a receber agendamentos na hora.":"Assinatura mensal recorrente via Pix com liberação instantânea e 0% de comissão.")+
+   lockBanner+
+   '<div class="billing-grid">'+
+    '<section class="panel settings-card">'+
+     '<div class="panel-heading"><div><h2>Escolha seu plano Bookei</h2><p>Cobrança mensal recorrente via Pix processada com segurança pelo Asaas.</p></div>'+statusBadge+'</div>'+
+     '<div class="billing-meta-grid">'+
+      '<div><small>Estado atual</small><strong>'+(isLocked?"Bloqueado":access.status==="trialing"?"Teste gratuito":"Ativo")+'</strong></div>'+
+      '<div><small>'+(access.status==="active"?"Válido até":"Teste válido até")+'</small><strong>'+escapeHTML(formatDateBr(endIso))+(Number.isFinite(access.daysRemaining)&&access.allowed?" ("+access.daysRemaining+" dia"+(access.daysRemaining===1?"":"s")+")":"")+'</strong></div>'+
+      '<div><small>Vagas oferta R$ 20</small><strong>'+escapeHTML(slotsRemaining+" de "+slotsMax+" livres")+'</strong></div>'+
+     '</div>'+
+     '<form id="asaasPixForm" class="form-grid">'+
+      '<div class="asaas-plan-picker">'+planRadios+'</div>'+
+      '<div class="form-field"><label>Nome completo ou Razão Social</label><input name="payerName" required minlength="2" maxlength="100" placeholder="Nome para emissão da cobrança" value="'+escapeHTML(tenant.name||firebaseWorkspaceSession?.user?.displayName||"")+'"></div>'+
+      '<div class="form-field"><label>CPF ou CNPJ (obrigatório para emissão Pix Asaas)</label><input name="cpfCnpj" '+(asaas.hasCpfCnpj?'':'required ')+'maxlength="18" inputmode="numeric" placeholder="'+(asaas.cpfCnpjMasked?'Salvo: '+escapeHTML(asaas.cpfCnpjMasked)+' (digite só se quiser alterar)':'Somente números (11 ou 14 dígitos)')+'"></div>'+
+      '<div class="form-field"><label>WhatsApp / Celular (opcional — avisos de renovação)</label><input name="mobilePhone" maxlength="20" inputmode="tel" placeholder="(12) 99999-9999"></div>'+
+      '<div class="billing-form-actions"><button type="submit" class="primary-btn">'+(activeAsaasPayment?"Atualizar / Gerar novo QR Code Pix":"Gerar QR Code Pix Automático")+'</button></div>'+
+     '</form>'+
+     '<p class="billing-footnote">Pagamento processado com criptografia via <b>Asaas</b>'+(asaas.environment==="sandbox"?' (Ambiente Sandbox)':'')+'. Nenhum dado da sua agenda é perdido durante bloqueios.</p>'+
+    '</section>'+
+    rightCard+
+   '</div>'+renderStripeSectionHtml(data,false);
+ }
+ const qrSvg=window.BookingPixQr&&pix.brCode?window.BookingPixQr.renderPixQrSvg(pix.brCode,204):"";
  const mailSubject=encodeURIComponent("Comprovante Pix Bookei - "+(tenant.name||tenant.slug||""));
  const mailBody=encodeURIComponent("Olá Alan,\n\nRealizei o Pix de R$ 20,00 para liberar a empresa "+(tenant.name||"")+" ("+(tenant.slug||"")+").\nTXID: "+(pix.txid||"")+"\n\nSegue o comprovante em anexo.");
  return heading(isLocked?"Libere sua conta via Pix":"Plano e assinatura via Pix",isLocked?"Seu período de teste ou assinatura expirou. Regularize via Pix para voltar a receber agendamentos.":"Acompanhe seu período de teste de 7 dias e garanta a oferta de lançamento.")+
@@ -197,7 +345,7 @@ function renderBillingViewHtml(data){
     '</form>'+
     '<p class="billing-footnote">A liberação ocorre após a confirmação do recebimento na chave Pix CPF <b>'+escapeHTML(pix.key||"34776327880")+'</b>. Nenhum dado da sua empresa ou agenda é perdido durante o bloqueio.</p>'+
    '</section>'+
-  '</div>';
+  '</div>'+renderStripeSectionHtml(data,false);
 }
 function renderPlatformAdminHtml(data){
  const s=data?.summary||{};
@@ -342,10 +490,12 @@ function renderFirebaseView(){
  content.innerHTML=heading(t("A carregar dados...","Ładowanie danych..."),t("A consultar o espaço de trabalho selecionado.","Pobieranie danych wybranej firmy."))+'<div class="panel settings-card">'+t("A carregar informações do Firebase...","Ładowanie informacji z systemu...")+'</div>';
  (async()=>{
   try{
-   const [catalog,agendaResult,scheduleSettings]=await Promise.all([
+   const [catalog,agendaResult,scheduleSettings,notifSettings,waitlistResult]=await Promise.all([
     firebaseCatalog?Promise.resolve(firebaseCatalog):firebaseWorkspaceAdapter.getCatalog({tenantId}),
     firebaseWorkspaceAdapter.getAgenda({tenantId,startAtMs:Date.now()-7*86400000,endAtMs:Date.now()+24*86400000}),
-    (state.view==="settings"||state.view==="calendar")?firebaseWorkspaceAdapter.getScheduleSettings({tenantId}).catch(()=>null):Promise.resolve(null)
+    (state.view==="settings"||state.view==="calendar")?firebaseWorkspaceAdapter.getScheduleSettings({tenantId}).catch(()=>null):Promise.resolve(null),
+    state.view==="settings"?firebaseWorkspaceAdapter.getNotificationSettings({tenantId}).catch(()=>null):Promise.resolve(null),
+    state.view==="settings"?firebaseWorkspaceAdapter.getTenantWaitlist({tenantId}).catch(()=>({entries:[]})):Promise.resolve({entries:[]})
    ]);
    if(version!==firebaseLoadVersion)return;
    firebaseCatalog=catalog;
@@ -547,8 +697,37 @@ function renderFirebaseView(){
       (blocks.map(b=>'<div class="setting-row"><div><strong>'+escapeHTML(b.date.split("-").reverse().join("/"))+' · '+escapeHTML(b.start)+'–'+escapeHTML(b.end)+' ('+(b.professionalId?escapeHTML(proName(b.professionalId)):t("Todos","Wszyscy"))+')</strong><small>'+escapeHTML(b.reason||t("Bloqueio","Blokada"))+'</small></div><button class="secondary-btn" data-action="remove-block" data-id="'+escapeHTML(b.id)+'" data-date="'+escapeHTML(b.date)+'">'+t("Remover","Usuń")+'</button></div>').join('')||'<p class="empty-state">'+t("Nenhum bloqueio pontual cadastrado.","Brak aktywnych blokad.")+'</p>')+
       '</section>';
 
+    const ns=notifSettings?.settings||{remindersEnabled:true,reminderHoursBefore:24,cancellationCutoffHours:0,whatsappReminders:false,language:activeTenant?.lang||(I18N.isPl?"pl":I18N.isEn?"en":"pt")};
+    const emailStatusText=notifSettings
+     ?(notifSettings.emailConfigured?t("E-mail automático ativo","Automatyczny e-mail aktywny","Automated email active"):t("E-mail aguardando configuração no servidor","E-mail oczekuje na konfigurację serwera","Email waiting for server setup"))
+     :"";
+    const linkStatusText=notifSettings
+     ?(notifSettings.linksConfigured?t("Links de cancelamento ativos","Linki do odwoływania aktywne","Self-service cancel links active"):t("Links de cancelamento aguardando segredo no servidor","Linki do odwoływania oczekują na klucz serwera","Cancel links waiting for server secret"))
+     :"";
+    const notifLangOptions=[["en","English"],["pt","Português"],["pl","Polski"],["es","Español"],["no","Norsk"]].map(([code,label])=>'<option value="'+code+'" '+(ns.language===code?'selected':'')+'>'+label+'</option>').join("");
+    const notificationsHtml='<section class="panel settings-card schedule-editor"><div class="panel-heading"><div><h2>'+t("Lembretes e política de cancelamento","Przypomnienia i polityka odwołań","Reminders & cancellation policy")+'</h2><p>'+t("Configure lembretes automáticos e o prazo mínimo para o cliente cancelar pelo link.","Ustaw automatyczne przypomnienia i minimalny czas na odwołanie wizyty przez klienta.","Configure automated reminders and the minimum notice window for customer self-cancellation.")+'</p></div></div><form id="firebaseNotificationSettingsForm" class="form-grid">'+
+      '<label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" name="remindersEnabled" '+(ns.remindersEnabled?'checked':'')+'> '+t("Ativar lembretes automáticos","Włącz automatyczne przypomnienia","Enable automated reminders")+'</label>'+
+      '<label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" name="whatsappReminders" '+(ns.whatsappReminders?'checked':'')+'> '+t("Enviar lembretes por WhatsApp (quando configurado)","Wysyłaj przypomnienia przez WhatsApp (gdy skonfigurowano)","Send WhatsApp reminders (when configured)")+'</label>'+
+      '<label>'+t("Antecedência do lembrete (horas, 1–48)","Czas przypomnienia przed wizytą (godz., 1–48)","Reminder lead time (hours, 1–48)")+' <input type="number" name="reminderHoursBefore" min="1" max="48" value="'+escapeHTML(String(ns.reminderHoursBefore||24))+'" required></label>'+
+      '<label>'+t("Prazo mínimo de cancelamento (horas, 0–168)","Minimalny czas na odwołanie (godz., 0–168)","Cancellation cutoff window (hours, 0–168)")+' <input type="number" name="cancellationCutoffHours" min="0" max="168" value="'+escapeHTML(String(ns.cancellationCutoffHours||0))+'" required></label>'+
+      '<label>'+t("Idioma das mensagens","Język wiadomości","Message language")+' <select name="language">'+notifLangOptions+'</select></label>'+
+      '<div class="schedule-form-footer"><small>'+escapeHTML([emailStatusText,linkStatusText].filter(Boolean).join(" · "))+'</small><button class="primary-btn" type="submit">'+t("Salvar lembretes","Zapisz ustawienia","Save reminder settings")+'</button></div></form></section>';
+
+    const waitlistEntries=Array.isArray(waitlistResult?.entries)?waitlistResult.entries:[];
+    const waitlistHtml='<section class="panel settings-card schedule-editor"><div class="panel-heading"><div><h2>'+t("Lista de espera ativa","Aktywna lista oczekujących","Active waitlist")+'</h2><p>'+t("Clientes avisados automaticamente quando um horário é cancelado.","Klienci powiadamiani automatycznie po zwolnieniu terminu.","Customers automatically notified when a matching slot is cancelled.")+'</p></div></div>'+
+      (waitlistEntries.length
+       ?tableHtml([t("DATA","DATA","DATE"),t("CLIENTE","KLIENT","CLIENT"),"E-MAIL",t("TELEFONE","TELEFON","PHONE"),t("SERVIÇO","USŁUGA","SERVICE")],waitlistEntries.map(w=>[
+        escapeHTML(w.date?w.date.split("-").reverse().join("/"):"—"),
+        escapeHTML(w.clientName||"—"),
+        escapeHTML(w.clientEmail||"—"),
+        escapeHTML(w.clientPhone||"—"),
+        escapeHTML(serviceName(w.serviceId))
+       ]))
+       :'<p class="empty-state">'+t("Nenhum cliente na lista de espera.","Brak klientów na liście oczekujących.","No customers currently on the waitlist.")+'</p>')+
+      '</section>';
+
     body=heading(t("Configuração de Horários e Disponibilidade","Ustawienia godzin i dostępności"),t("Gerencie horários da empresa, equipa, folgas e bloqueios.","Zarządzaj godzinami otwarcia firmy, grafikiem zespołu, urlopami i blokadami."))+
-      companyFormHtml+proFormHtml+closureHtml+proAbsenceHtml+blocksHtml;
+      companyFormHtml+proFormHtml+closureHtml+proAbsenceHtml+blocksHtml+notificationsHtml+waitlistHtml;
    }else{
     const currentTenant=(firebaseWorkspaceSession?.tenants||[]).find(t=>t.tenantId===tenantId);
     const slug=currentTenant?.slug||"";
@@ -816,6 +995,43 @@ document.addEventListener("click",async e=>{
   }
   return;
  }
+ if(button.dataset.action==="stripe-currency"){
+  const cur=String(button.dataset.currency||"").toUpperCase();
+  if(cur){window.__bookeiStripeCurrency=cur;render();}
+  return;
+ }
+ if(button.dataset.action==="open-stripe-portal"){
+  button.disabled=true;
+  try{
+   const tenantId=firebaseWorkspaceAdapter?.getSelectedTenantId();
+   const res=await firebaseWorkspaceAdapter.createStripePortalSession({tenantId});
+   if(res?.portalUrl){window.location.href=res.portalUrl;return;}
+   toast(t("Não foi possível abrir o portal Stripe.","Nie udało się otworzyć portalu Stripe."));
+  }catch(err){
+   toast(err.message||t("Não foi possível abrir o portal Stripe.","Nie udało się otworzyć portalu Stripe."));
+  }
+  button.disabled=false;
+  return;
+ }
+ if(button.dataset.action==="check-asaas-payment"){
+  button.disabled=true;
+  try{
+   firebaseWorkspaceSession=await firebaseWorkspaceAdapter.getSession();
+   const tenantId=firebaseWorkspaceAdapter?.getSelectedTenantId();
+   const billingCheck=await firebaseWorkspaceAdapter.getBillingStatus({tenantId});
+   if(billingCheck?.access?.status==="active"&&billingCheck?.access?.allowed){
+    window.__bookeiAsaasCharge=null;
+    toast("✓ Pagamento Pix confirmado! Sua conta Bookei foi liberada por +30 dias.");
+   }else{
+    toast("Ainda aguardando confirmação do banco. Assim que compensar, a liberação é automática.");
+   }
+   render();
+  }catch(err){
+   toast(err.message||"Não foi possível verificar o status agora.");
+   button.disabled=false;
+  }
+  return;
+ }
  if(button.dataset.action==="admin-sub"){
   const targetTenantId=button.dataset.tenantId||"";
   const subAction=button.dataset.subAction||"";
@@ -838,7 +1054,54 @@ document.addEventListener("click",async e=>{
 });
 document.addEventListener("submit",async e=>{
  const form=e.target;
- if(!firebaseMode||form.id!=="pixReportForm")return;
+ if(!firebaseMode)return;
+ if(form.id==="stripeCheckoutForm"){
+  e.preventDefault();
+  const btn=form.querySelector('button[type="submit"]');
+  if(btn){btn.disabled=true;btn.textContent=t("Redirecionando para o Stripe...","Przekierowywanie do Stripe...");}
+  try{
+   const values=new FormData(form);
+   const tenantId=firebaseWorkspaceAdapter?.getSelectedTenantId();
+   const currency=String(values.get("currency")||window.__bookeiStripeCurrency||"BRL").toUpperCase();
+   const tier=String(values.get("tier")||"solo").toLowerCase();
+   window.__bookeiStripeCurrency=currency;
+   window.__bookeiStripeTier=tier;
+   const res=await firebaseWorkspaceAdapter.createStripeCheckoutSession({tenantId,currency,tier});
+   if(res?.checkoutUrl){
+    window.location.href=res.checkoutUrl;
+    return;
+   }
+   throw new Error(t("Stripe não retornou o link de pagamento.","Stripe nie zwrócił linku do płatności."));
+  }catch(err){
+   toast(err.message||t("Não foi possível iniciar o checkout Stripe.","Nie udało się uruchomić płatności Stripe."));
+   if(btn){btn.disabled=false;btn.textContent=t("Assinar com Cartão via Stripe →","Przejdź do płatności Stripe →");}
+  }
+  return;
+ }
+ if(form.id==="asaasPixForm"){
+  e.preventDefault();
+  const btn=form.querySelector('button[type="submit"]');
+  if(btn){btn.disabled=true;btn.textContent="Gerando Pix no Asaas...";}
+  try{
+   const values=new FormData(form);
+   const tenantId=firebaseWorkspaceAdapter?.getSelectedTenantId();
+   const res=await firebaseWorkspaceAdapter.createAsaasPixSubscription({
+    tenantId,
+    planId:String(values.get("planId")||"").trim(),
+    payerName:String(values.get("payerName")||"").trim(),
+    cpfCnpj:String(values.get("cpfCnpj")||"").trim(),
+    mobilePhone:String(values.get("mobilePhone")||"").trim()
+   });
+   window.__bookeiAsaasCharge={...res,tenantId};
+   toast("QR Code Pix gerado! Assim que pagar, sua conta libera automaticamente.");
+   render();
+  }catch(err){
+   toast(err.message||"Não foi possível gerar o Pix no Asaas.");
+   if(btn){btn.disabled=false;btn.textContent="Gerar QR Code Pix Automático";}
+  }
+  return;
+ }
+ if(form.id!=="pixReportForm")return;
  e.preventDefault();
  const btn=form.querySelector('button[type="submit"]');
  if(btn)btn.disabled=true;
@@ -943,6 +1206,19 @@ document.addEventListener("submit",async e=>{
    });
    render();toast("Bloqueio de horário guardado.");
   }catch(err){toast(err.message||"Erro ao registar bloqueio.");}
+ }else if(f.id==="firebaseNotificationSettingsForm"){
+  e.preventDefault();
+  try{
+   await firebaseWorkspaceAdapter.saveNotificationSettings({
+    tenantId,
+    remindersEnabled:Boolean(f.elements.remindersEnabled?.checked),
+    whatsappReminders:Boolean(f.elements.whatsappReminders?.checked),
+    reminderHoursBefore:Number(f.elements.reminderHoursBefore?.value),
+    cancellationCutoffHours:Number(f.elements.cancellationCutoffHours?.value),
+    language:String(f.elements.language?.value||"en")
+   });
+   render();toast(t("Configurações de lembretes salvas.","Ustawienia przypomnień zapisane.","Reminder settings saved."));
+  }catch(err){toast(err.message||t("Erro ao salvar lembretes.","Błąd zapisu ustawień.","Could not save reminder settings."));}
  }
 });
 document.addEventListener("submit",e=>{if(e.target.id==="professionalScheduleForm"){e.preventDefault();const f=e.target,person=f.elements.professional.value,next={};for(const d of [1,2,3,4,5,6,0]){if(!f.elements["open-"+d].checked){next[d]=[];continue;}const start=f.elements["start-"+d].value,end=f.elements["end-"+d].value,bs=f.elements["break-start-"+d].value,be=f.elements["break-end-"+d].value,company=state.companySchedule[d]||[];if(!start||!end||start>=end||!company.some(p=>start>=p.start&&end<=p.end)){toast("O horário individual deve estar dentro do horário da empresa.");return;}if((bs&&!be)||(!bs&&be)||(bs&&!(start<bs&&bs<be&&be<end))){toast("Intervalo inválido.");return;}const start2=f.elements["start2-"+d].value,end2=f.elements["end2-"+d].value,periods=[{start,end,breaks:bs?[{start:bs,end:be}]:[]}];if((start2&&!end2)||(!start2&&end2)||(start2&&start2>=end2)){toast("Verifique o segundo período.");return;}if(start2){if(start2<end){toast("O segundo período deve começar após o primeiro.");return;}if(!company.some(p=>start2>=p.start&&end2<=p.end)){toast("O segundo período deve estar dentro do horário da empresa.");return;}periods.push({start:start2,end:end2,breaks:[]});}next[d]=periods;}state.professionalSchedules[person]=next;persistDemoState();render();toast("Horário individual atualizado.");}});
@@ -989,58 +1265,86 @@ async function initPublicCustomerBooking(slug){
   const accent=/^#[0-9a-fA-F]{6}$/.test(branding.accentColor||"")?branding.accentColor:"#159b72";
   const layout=["classic","editorial","minimal"].includes(branding.layout)?branding.layout:"classic";
   const publicName=branding.name||tenant.name;
-  const isPlPublic=I18N.isPl||tenant.market==="pl";
-  const pubLocale=isPlPublic?"pl-PL":"pt-BR";
-  const pubCurrency=tenant.currency||(isPlPublic?"PLN":"BRL");
-  const ptPl=(ptStr,plStr)=>isPlPublic?plStr:ptStr;
-  document.title=publicName+ptPl(" — Agendamento Online | Bookei"," — Rezerwacja online | Bookei");
+  const pubLang=(I18N.isPl||tenant.market==="pl"||tenant.lang==="pl")?"pl":((tenant.market==="intl"||tenant.lang==="en"||I18N.isEn)?"en":"pt");
+  const isPlPublic=pubLang==="pl";
+  const isEnPublic=pubLang==="en";
+  const pubLocale=isPlPublic?"pl-PL":isEnPublic?"en-GB":"pt-BR";
+  const pubCurrency=tenant.currency||(isPlPublic?"PLN":isEnPublic?"USD":"BRL");
+  const pubT=(ptStr,plStr,enStr)=>isPlPublic?plStr:isEnPublic?(enStr!==undefined?enStr:ptStr):ptStr;
+  document.title=publicName+pubT(" — Agendamento Online | Bookei"," — Rezerwacja online | Bookei"," — Online Booking | Bookei");
   const metaDesc=document.querySelector('meta[name="description"]');
   if(metaDesc){
-   metaDesc.setAttribute("content",branding.description||ptPl("Agende seu horário online em "+publicName+" com confirmação imediata pelo Bookei.","Umów wizytę online w "+publicName+" z natychmiastowym potwierdzeniem przez Bookei."));
+   metaDesc.setAttribute("content",branding.description||pubT("Agende seu horário online em "+publicName+" com confirmação imediata pelo Bookei.","Umów wizytę online w "+publicName+" z natychmiastowym potwierdzeniem przez Bookei.","Book your appointment online at "+publicName+" with instant confirmation on Bookei."));
   }
   const logo=typeof branding.logoDataUrl==="string"&&/^data:image\/(png|jpeg|webp);base64,/.test(branding.logoDataUrl)?branding.logoDataUrl:"";
   content.innerHTML=`<main class="public-site layout-${layout}" style="--site-primary:${primary};--site-accent:${accent};"><div class="site-wrap">
-   <nav class="site-nav"><div class="site-brand">${logo?'<img class="site-logo" src="'+escapeHTML(logo)+'" alt="Logo '+escapeHTML(publicName)+'">':'<span class="site-mark">'+escapeHTML(publicName.charAt(0).toUpperCase())+'</span>'}<span>${escapeHTML(publicName)}</span></div><span class="site-kicker">${ptPl("Agendamento online","Rezerwacja online")}</span></nav>
-   <section class="site-hero"><div><div class="site-kicker">${ptPl("SEJA BEM-VINDO(A)","ZAPRASZAMY")}</div><h1>${escapeHTML(publicName)}</h1><p>${escapeHTML(branding.description||ptPl("Agende seu próximo atendimento de forma simples, rápida e segura. Escolha o serviço, o profissional e o melhor horário para você.","Umów kolejną wizytę szybko, wygodnie i bezpiecznie. Wybierz usługę, specjalistę oraz najlepszy termin dla siebie."))}</p><a class="site-cta" href="#booking">${ptPl("Agendar agora ↓","Umów wizytę ↓")}</a><div class="site-meta">${branding.location?'<span>⌖ '+escapeHTML(branding.location)+'</span>':""}${branding.phone?'<span>'+ptPl("WhatsApp: ","Tel.: ")+escapeHTML(branding.phone)+'</span>':""}</div></div><div class="site-hero-art">${logo?'<img src="'+escapeHTML(logo)+'" alt="" style="max-width:72%;max-height:160px;object-fit:contain;filter:drop-shadow(0 5px 15px #0002)">':escapeHTML(publicName.charAt(0).toUpperCase())}</div></section>
-   <section class="site-section"><h2>${ptPl("Nossos serviços","Nasze usługi")}</h2><p>${ptPl("Escolha o atendimento ideal para você.","Wybierz idealną usługę dla siebie.")}</p><div class="site-cards">${services.map(s=>'<article class="site-card"><strong>'+escapeHTML(s.name)+'</strong><small>'+s.durationMinutes+' '+ptPl("minutos de atendimento","minut")+'</small><div class="site-price">'+new Intl.NumberFormat(pubLocale,{style:'currency',currency:s.currency||pubCurrency}).format(s.priceMinor/100)+'</div></article>').join("")||'<article class="site-card">'+ptPl("Consulte nossos serviços disponíveis.","Sprawdź dostępne usługi.")+'</article>'}</div></section>
-   ${pros.length?'<section class="site-section"><h2>'+ptPl("Conheça nossa equipe","Poznaj nasz zespół")+'</h2><p>'+ptPl("Profissionais preparados para atender você.","Specjaliści gotowi zadbać o Twoją wizytę.")+'</p><div class="site-cards">'+pros.map(p=>'<article class="site-card"><strong>'+escapeHTML(p.name)+'</strong><small>'+ptPl("Profissional","Specjalista")+'</small></article>').join("")+'</div></section>':""}
-   <section class="site-booking" id="booking"><div class="panel" style="padding:24px 20px;margin-bottom:16px;"><div class="site-kicker">${ptPl("RESERVE SEU HORÁRIO","ZAREZERWUJ TERMIN")}</div><h2 style="font:800 26px Manrope;margin:8px 0 5px;">${ptPl("Faça seu agendamento","Umów wizytę online")}</h2><p style="font-size:12px;color:#758196;margin:0;">${ptPl("Selecione o serviço, profissional e horário disponíveis.","Wybierz usługę, specjalistę i dostępny termin.")}</p></div>
-   <form id="publicBookingForm" class="panel settings-card" style="max-width:100%;"><div class="panel-heading"><div><h2>${ptPl("1. Selecione o serviço","1. Wybierz usługę")}</h2><p>${ptPl("Preço e duração do serviço","Cena i czas trwania usługi")}</p></div></div><div class="form-grid" style="grid-template-columns:repeat(auto-fill, minmax(200px, 1fr));gap:10px;margin-bottom:24px;">${services.map(s=>`<label style="border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;align-items:center;gap:10px;cursor:pointer;background:#fff;"><input type="radio" name="publicService" value="${escapeHTML(s.id)}" ${s.id===selectedServiceId?'checked':''}><div><strong>${escapeHTML(s.name)}</strong><small style="display:block;color:#7d8798;">${s.durationMinutes} min · ${new Intl.NumberFormat(pubLocale,{style:'currency',currency:s.currency||pubCurrency}).format(s.priceMinor/100)}</small></div></label>`).join("")}</div><div class="panel-heading"><div><h2>${ptPl("2. Profissional","2. Specjalista")}</h2><p>${ptPl("Escolha um profissional ou qualquer disponível","Wybierz konkretnego specjalistę lub dowolnego dostępnego")}</p></div></div><div class="form-grid" style="grid-template-columns:repeat(auto-fill, minmax(160px, 1fr));gap:10px;margin-bottom:24px;"><label style="border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;align-items:center;gap:10px;cursor:pointer;background:#fff;"><input type="radio" name="publicPro" value="" checked><div><strong>${ptPl("Qualquer profissional","Dowolny specjalista")}</strong><small style="display:block;color:#7d8798;">${ptPl("Primeiro disponível","Pierwszy wolny termin")}</small></div></label>${pros.map(p=>`<label style="border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;align-items:center;gap:10px;cursor:pointer;background:#fff;"><input type="radio" name="publicPro" value="${escapeHTML(p.id)}"><div><strong>${escapeHTML(p.name)}</strong></div></label>`).join("")}</div><div class="panel-heading"><div><h2>${ptPl("3. Data e horário","3. Data i godzina")}</h2><p>${ptPl("Disponibilidade real da agenda","Aktualna dostępność w kalendarzu")}</p></div></div><div class="form-grid" style="grid-template-columns:1fr 1fr;gap:12px;margin-bottom:24px;"><div class="form-field"><label>${ptPl("Data","Data")}</label><input type="date" id="publicBookingDate" value="${selectedDate}" min="${isoDate(today)}" required></div><div class="form-field"><label>${ptPl("Horário disponível","Dostępna godzina")}</label><select id="publicBookingSlotSelect" required><option value="">${ptPl("A procurar horários...","Szukanie wolnych godzin...")}</option></select></div></div><p id="publicSlotMsg" class="availability-message" style="margin-top:-14px;margin-bottom:20px;"></p><div class="panel-heading"><div><h2>${ptPl("4. Seus dados","4. Twoje dane")}</h2><p>${ptPl("Para confirmar sua reserva","Potrzebne do potwierdzenia wizyty")}</p></div></div><div class="form-grid" style="gap:12px;margin-bottom:24px;"><div class="form-field"><label>${ptPl("Nome completo","Imię i nazwisko")}</label><input name="clientName" required maxlength="100" placeholder="${ptPl("Seu nome","Twoje imię i nazwisko")}"></div><div class="form-field"><label>${ptPl("WhatsApp / Telefone","Telefon")}</label><input name="clientPhone" type="tel" required maxlength="30" placeholder="${ptPl("(11) 98888-7777","+48 600 123 456")}"></div><div class="form-field"><label>${ptPl("E-mail (opcional)","E-mail (opcjonalnie)")}</label><input name="clientEmail" type="email" maxlength="254" placeholder="${ptPl("voce@email.com","twoj@email.pl")}"></div><div class="form-field"><label>${ptPl("Observações (opcional)","Uwagi (opcjonalnie)")}</label><input name="notes" maxlength="300" placeholder="${ptPl("Alguma informação adicional","Dodatkowe informacje do wizyty")}"></div></div><div style="border-top:1px solid var(--line);padding-top:16px;display:flex;justify-content:flex-end;"><button class="primary-btn" type="submit" id="btnConfirmPublicBooking" style="padding:14px 28px;font-size:13px;">${ptPl("Confirmar agendamento","Potwierdź rezerwację")}</button></div></form></section>
-   <footer style="text-align:center;color:#8b95a5;font-size:10px;margin-top:35px;">${ptPl("Agendamento online seguro","Bezpieczna rezerwacja online")} · ${escapeHTML(publicName)}</footer>
+   <nav class="site-nav"><div class="site-brand">${logo?'<img class="site-logo" src="'+escapeHTML(logo)+'" alt="Logo '+escapeHTML(publicName)+'">':'<span class="site-mark">'+escapeHTML(publicName.charAt(0).toUpperCase())+'</span>'}<span>${escapeHTML(publicName)}</span></div><span class="site-kicker">${pubT("Agendamento online","Rezerwacja online","Online booking")}</span></nav>
+   <section class="site-hero"><div><div class="site-kicker">${pubT("SEJA BEM-VINDO(A)","ZAPRASZAMY","WELCOME")}</div><h1>${escapeHTML(publicName)}</h1><p>${escapeHTML(branding.description||pubT("Agende seu próximo atendimento de forma simples, rápida e segura. Escolha o serviço, o profissional e o melhor horário para você.","Umów kolejną wizytę szybko, wygodnie i bezpiecznie. Wybierz usługę, specjalistę oraz najlepszy termin dla siebie.","Book your next appointment quickly and easily. Choose a service, specialist, and the time that works best for you."))}</p><a class="site-cta" href="#booking">${pubT("Agendar agora ↓","Umów wizytę ↓","Book now ↓")}</a><div class="site-meta">${branding.location?'<span>⌖ '+escapeHTML(branding.location)+'</span>':""}${branding.phone?'<span>'+pubT("WhatsApp: ","Tel.: ","Phone: ")+escapeHTML(branding.phone)+'</span>':""}</div></div><div class="site-hero-art">${logo?'<img src="'+escapeHTML(logo)+'" alt="" style="max-width:72%;max-height:160px;object-fit:contain;filter:drop-shadow(0 5px 15px #0002)">':escapeHTML(publicName.charAt(0).toUpperCase())}</div></section>
+   <section class="site-section"><h2>${pubT("Nossos serviços","Nasze usługi","Our services")}</h2><p>${pubT("Escolha o atendimento ideal para você.","Wybierz idealną usługę dla siebie.","Choose the service that fits you best.")}</p><div class="site-cards">${services.map(s=>'<article class="site-card"><strong>'+escapeHTML(s.name)+'</strong><small>'+s.durationMinutes+' '+pubT("minutos de atendimento","minut","minutes")+'</small><div class="site-price">'+new Intl.NumberFormat(pubLocale,{style:'currency',currency:s.currency||pubCurrency}).format(s.priceMinor/100)+'</div></article>').join("")||'<article class="site-card">'+pubT("Consulte nossos serviços disponíveis.","Sprawdź dostępne usługi.","Check our available services.")+'</article>'}</div></section>
+   ${pros.length?'<section class="site-section"><h2>'+pubT("Conheça nossa equipe","Poznaj nasz zespół","Meet our team")+'</h2><p>'+pubT("Profissionais preparados para atender você.","Specjaliści gotowi zadbać o Twoją wizytę.","Specialists ready to take care of your visit.")+'</p><div class="site-cards">'+pros.map(p=>'<article class="site-card"><strong>'+escapeHTML(p.name)+'</strong><small>'+pubT("Profissional","Specjalista","Specialist")+'</small></article>').join("")+'</div></section>':""}
+   <section class="site-booking" id="booking"><div class="panel" style="padding:24px 20px;margin-bottom:16px;"><div class="site-kicker">${pubT("RESERVE SEU HORÁRIO","ZAREZERWUJ TERMIN","BOOK AN APPOINTMENT")}</div><h2 style="font:800 26px Manrope;margin:8px 0 5px;">${pubT("Faça seu agendamento","Umów wizytę online","Book online")}</h2><p style="font-size:12px;color:#758196;margin:0;">${pubT("Selecione o serviço, profissional e horário disponíveis.","Wybierz usługę, specjalistę i dostępny termin.","Select an available service, specialist, and time slot.")}</p></div>
+   <form id="publicBookingForm" class="panel settings-card" style="max-width:100%;"><div class="panel-heading"><div><h2>${pubT("1. Selecione o serviço","1. Wybierz usługę","1. Select a service")}</h2><p>${pubT("Preço e duração do serviço","Cena i czas trwania usługi","Service price and duration")}</p></div></div><div class="form-grid" style="grid-template-columns:repeat(auto-fill, minmax(200px, 1fr));gap:10px;margin-bottom:24px;">${services.map(s=>`<label style="border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;align-items:center;gap:10px;cursor:pointer;background:#fff;"><input type="radio" name="publicService" value="${escapeHTML(s.id)}" ${s.id===selectedServiceId?'checked':''}><div><strong>${escapeHTML(s.name)}</strong><small style="display:block;color:#7d8798;">${s.durationMinutes} min · ${new Intl.NumberFormat(pubLocale,{style:'currency',currency:s.currency||pubCurrency}).format(s.priceMinor/100)}</small></div></label>`).join("")}</div><div class="panel-heading"><div><h2>${pubT("2. Profissional","2. Specjalista","2. Specialist")}</h2><p>${pubT("Escolha um profissional ou qualquer disponível","Wybierz konkretnego specjalistę lub dowolnego dostępnego","Choose a specialist or first available")}</p></div></div><div class="form-grid" style="grid-template-columns:repeat(auto-fill, minmax(160px, 1fr));gap:10px;margin-bottom:24px;"><label style="border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;align-items:center;gap:10px;cursor:pointer;background:#fff;"><input type="radio" name="publicPro" value="" checked><div><strong>${pubT("Qualquer profissional","Dowolny specjalista","Any specialist")}</strong><small style="display:block;color:#7d8798;">${pubT("Primeiro disponível","Pierwszy wolny termin","First available")}</small></div></label>${pros.map(p=>`<label style="border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;align-items:center;gap:10px;cursor:pointer;background:#fff;"><input type="radio" name="publicPro" value="${escapeHTML(p.id)}"><div><strong>${escapeHTML(p.name)}</strong></div></label>`).join("")}</div><div class="panel-heading"><div><h2>${pubT("3. Data e horário","3. Data i godzina","3. Date & time")}</h2><p>${pubT("Disponibilidade real da agenda","Aktualna dostępność w kalendarzu","Live calendar availability")}</p></div></div><div class="form-grid" style="grid-template-columns:1fr 1fr;gap:12px;margin-bottom:24px;"><div class="form-field"><label>${pubT("Data","Data","Date")}</label><input type="date" id="publicBookingDate" value="${selectedDate}" min="${isoDate(today)}" required></div><div class="form-field"><label>${pubT("Horário disponível","Dostępna godzina","Available time")}</label><select id="publicBookingSlotSelect" required><option value="">${pubT("A procurar horários...","Szukanie wolnych godzin...","Checking availability...")}</option></select></div></div><p id="publicSlotMsg" class="availability-message" style="margin-top:-14px;margin-bottom:20px;"></p><div class="panel-heading"><div><h2>${pubT("4. Seus dados","4. Twoje dane","4. Your details")}</h2><p>${pubT("Para confirmar sua reserva","Potrzebne do potwierdzenia wizyty","Used to confirm your appointment")}</p></div></div><div class="form-grid" style="gap:12px;margin-bottom:24px;"><div class="form-field"><label>${pubT("Nome completo","Imię i nazwisko","Full name")}</label><input name="clientName" required maxlength="100" placeholder="${pubT("Seu nome","Twoje imię i nazwisko","Your name")}"></div><div class="form-field"><label>${pubT("WhatsApp / Telefone","Telefon","Phone / WhatsApp")}</label><input name="clientPhone" type="tel" required maxlength="30" placeholder="${pubT("(11) 98888-7777","+48 600 123 456","+44 7700 900123")}"></div><div class="form-field"><label>${pubT("E-mail (opcional)","E-mail (opcjonalnie)","Email (optional)")}</label><input name="clientEmail" type="email" maxlength="254" placeholder="${pubT("voce@email.com","twoj@email.pl","you@example.com")}"></div><div class="form-field"><label>${pubT("Observações (opcional)","Uwagi (opcjonalnie)","Notes (optional)")}</label><input name="notes" maxlength="300" placeholder="${pubT("Alguma informação adicional","Dodatkowe informacje do wizyty","Any extra details for your visit")}"></div></div><div style="border-top:1px solid var(--line);padding-top:16px;display:flex;justify-content:flex-end;"><button class="primary-btn" type="submit" id="btnConfirmPublicBooking" style="padding:14px 28px;font-size:13px;">${pubT("Confirmar agendamento","Potwierdź rezerwację","Confirm booking")}</button></div></form>
+   <div id="publicWaitlistBox" class="panel settings-card" hidden style="max-width:100%;margin-top:16px;"><div class="panel-heading"><div><h2>${pubT("Entrar na lista de espera","Dołącz do listy oczekujących","Join the waitlist")}</h2><p>${pubT("Avisaremos por e-mail assim que um horário abrir nesta data.","Dam znać e-mailem, gdy w tym dniu zwolni się termin.","We will email you as soon as a slot opens up on this date.")}</p></div></div><form id="publicWaitlistForm" class="form-grid" style="gap:12px;"><div class="form-field"><label>${pubT("Nome completo","Imię i nazwisko","Full name")}</label><input name="waitlistName" required maxlength="100" placeholder="${pubT("Seu nome","Twoje imię i nazwisko","Your name")}"></div><div class="form-field"><label>${pubT("E-mail","E-mail","Email")}</label><input name="waitlistEmail" type="email" required maxlength="254" placeholder="${pubT("voce@email.com","twoj@email.pl","you@example.com")}"></div><div class="form-field"><label>${pubT("Telefone (opcional)","Telefon (opcjonalnie)","Phone (optional)")}</label><input name="waitlistPhone" type="tel" maxlength="30" placeholder="${pubT("(11) 98888-7777","+48 600 123 456","+44 7700 900123")}"></div><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;"><p id="publicWaitlistMsg" style="margin:0;font-size:12px;color:#5b677e;"></p><button class="secondary-btn" type="submit" id="btnJoinWaitlist">${pubT("Me avisar se abrir vaga","Powiadom o wolnym terminie","Notify me if a slot opens")}</button></div></form></div></section>
+   <footer style="text-align:center;color:#8b95a5;font-size:10px;margin-top:35px;">${pubT("Agendamento online seguro","Bezpieczna rezerwacja online","Secure online booking")} · ${escapeHTML(publicName)}</footer>
   </div></main>`;
   const form=document.getElementById("publicBookingForm"),dateEl=document.getElementById("publicBookingDate"),slotSelect=document.getElementById("publicBookingSlotSelect"),slotMsg=document.getElementById("publicSlotMsg"),submitBtn=document.getElementById("btnConfirmPublicBooking");
+  const waitlistBox=document.getElementById("publicWaitlistBox"),waitlistForm=document.getElementById("publicWaitlistForm"),waitlistMsg=document.getElementById("publicWaitlistMsg"),waitlistBtn=document.getElementById("btnJoinWaitlist");
 
   async function refreshSlots(){
    const sId=form.querySelector('input[name="publicService"]:checked')?.value;
    const pId=form.querySelector('input[name="publicPro"]:checked')?.value||"";
    const dVal=dateEl.value;
-   slotSelect.innerHTML='<option value="">'+ptPl("A verificar...","Sprawdzanie...")+'</option>';submitBtn.disabled=true;
+   slotSelect.innerHTML='<option value="">'+pubT("A verificar...","Sprawdzanie...","Checking...")+'</option>';submitBtn.disabled=true;
+   if(waitlistBox)waitlistBox.hidden=true;
    if(!sId||!dVal)return;
    try{
     const avail=await adapter.getPublicAvailability({slug,serviceId:sId,professionalId:pId,date:dVal});
     const slots=avail?.slots||[];
     if(slots.length){
      slotSelect.innerHTML=slots.map(s=>`<option value="${escapeHTML(s.time)}" data-pro="${escapeHTML(s.professionalId||'')}">${escapeHTML(s.time)}</option>`).join("");
-     slotMsg.textContent=ptPl(`${slots.length} horários disponíveis encontrados.`,`Znaleziono ${slots.length} wolnych terminów.`);submitBtn.disabled=false;
+     slotMsg.textContent=pubT(`${slots.length} horários disponíveis encontrados.`,`Znaleziono ${slots.length} wolnych terminów.`,`${slots.length} available time slot${slots.length===1?"":"s"} found.`);submitBtn.disabled=false;
+     if(waitlistBox)waitlistBox.hidden=true;
     }else{
-     slotSelect.innerHTML='<option value="" disabled selected>'+ptPl("Sem horários","Brak terminów")+'</option>';
-     slotMsg.textContent=ptPl("Sem horários disponíveis para esta data. Escolha outro dia ou profissional.","Brak wolnych godzin w tym dniu. Wybierz inny dzień lub specjalistę.");submitBtn.disabled=true;
+     slotSelect.innerHTML='<option value="" disabled selected>'+pubT("Sem horários","Brak terminów","No slots")+'</option>';
+     slotMsg.textContent=pubT("Sem horários disponíveis para esta data. Escolha outro dia ou entre na lista de espera abaixo.","Brak wolnych godzin w tym dniu. Wybierz inny dzień lub dołącz do listy oczekujących poniżej.","No available times on this date. Pick another day or join the waitlist below.");submitBtn.disabled=true;
+     if(waitlistBox){waitlistBox.hidden=false;if(waitlistMsg)waitlistMsg.textContent="";}
     }
-   }catch(err){slotMsg.textContent=err.message||ptPl("Erro ao consultar disponibilidade.","Błąd sprawdzania dostępności.");}
+   }catch(err){slotMsg.textContent=err.message||pubT("Erro ao consultar disponibilidade.","Błąd sprawdzania dostępności.","Could not check availability.");}
   }
+
+  waitlistForm?.addEventListener("submit",async e=>{
+   e.preventDefault();
+   const sId=form.querySelector('input[name="publicService"]:checked')?.value||"";
+   const pId=form.querySelector('input[name="publicPro"]:checked')?.value||"";
+   const dVal=dateEl.value;
+   if(waitlistBtn)waitlistBtn.disabled=true;
+   try{
+    await adapter.joinWaitlist({
+     slug,serviceId:sId,professionalId:pId,date:dVal,
+     clientName:waitlistForm.elements.waitlistName.value.trim(),
+     clientEmail:waitlistForm.elements.waitlistEmail.value.trim(),
+     clientPhone:waitlistForm.elements.waitlistPhone.value.trim(),
+     lang:pubLang
+    });
+    if(waitlistMsg)waitlistMsg.textContent=pubT("✓ Você está na lista de espera! Avisaremos por e-mail se um horário abrir.","✓ Jesteś na liście oczekujących! Damy znać e-mailem, gdy zwolni się termin.","✓ You are on the waitlist! We will email you if a slot opens up.");
+    waitlistForm.reset();
+   }catch(err){
+    if(waitlistMsg)waitlistMsg.textContent=err.message||pubT("Não foi possível entrar na lista de espera.","Nie udało się zapisać na listę oczekujących.","Could not join the waitlist.");
+   }finally{if(waitlistBtn)waitlistBtn.disabled=false;}
+  });
 
   form.querySelectorAll('input[name="publicService"], input[name="publicPro"]').forEach(el=>el.addEventListener("change",refreshSlots));
   dateEl.addEventListener("change",refreshSlots);
   refreshSlots();
 
   form.addEventListener("submit",async e=>{
-   e.preventDefault();submitBtn.disabled=true;submitBtn.textContent=ptPl("A confirmar agendamento...","Potwierdzanie rezerwacji...");
+   e.preventDefault();submitBtn.disabled=true;submitBtn.textContent=pubT("A confirmar agendamento...","Potwierdzanie rezerwacji...","Confirming booking...");
    try{
     const sId=form.querySelector('input[name="publicService"]:checked')?.value;
     const opt=slotSelect.selectedOptions[0];
     const timeVal=slotSelect.value;
     const proId=opt?.dataset.pro||form.querySelector('input[name="publicPro"]:checked')?.value||"";
-    const startAtMs=toTzMs(dateEl.value,timeVal,tenant.timezone||(isPlPublic?"Europe/Warsaw":"America/Sao_Paulo"));
+    const startAtMs=toTzMs(dateEl.value,timeVal,tenant.timezone||(isPlPublic?"Europe/Warsaw":isEnPublic?"UTC":"America/Sao_Paulo"));
     const clientName=form.elements.clientName.value.trim();
     const clientPhone=form.elements.clientPhone.value.trim();
     const clientEmail=form.elements.clientEmail.value.trim();
@@ -1051,13 +1355,15 @@ async function initPublicCustomerBooking(slug){
     });
 
     const chosenSvc=services.find(s=>s.id===sId);
-    const chosenPro=pros.find(p=>p.id===proId)||{name:ptPl("Profissional disponível","Dostępny specjalista")};
+    const chosenPro=pros.find(p=>p.id===proId)||{name:pubT("Profissional disponível","Dostępny specjalista","Available specialist")};
     const formattedDate=new Date(`${dateEl.value}T12:00:00`).toLocaleDateString(pubLocale,{weekday:"long",day:"2-digit",month:"long"});
+    const safeManageHref=(typeof res.manageUrl==="string"&&/^https?:\/\//.test(res.manageUrl))?res.manageUrl:"";
+    const manageBtnHtml=safeManageHref?`<a class="secondary-btn" style="text-decoration:none;padding:12px 20px;" href="${escapeHTML(safeManageHref)}">${pubT("Gerenciar ou cancelar","Zarządzaj lub odwołaj","Manage or cancel booking")}</a>`:"";
 
-    content.innerHTML=`<div style="max-width:540px;margin:40px auto;padding:0 16px;"><div class="panel" style="text-align:center;padding:36px 24px;"><div style="width:56px;height:56px;background:#edf8f3;color:#159b72;border-radius:50%;display:grid;place-items:center;font-size:28px;margin:0 auto 16px;">✓</div><h1 style="font:800 24px Manrope;margin:0 0 8px;">${ptPl("Agendamento Confirmado!","Rezerwacja potwierdzona!")}</h1><p style="color:#7d8798;font-size:12px;margin:0 0 24px;">${ptPl("O seu agendamento foi registado com sucesso no sistema.","Twoja wizyta została pomyślnie zapisana w kalendarzu.")}</p><div style="background:#f8f9fc;border:1px solid var(--line);border-radius:12px;padding:20px;text-align:left;display:grid;gap:10px;font-size:11px;margin-bottom:24px;"><div><strong>${ptPl("Empresa:","Firma:")}</strong> <span>${escapeHTML(tenant.name)}</span></div><div><strong>${ptPl("Serviço:","Usługa:")}</strong> <span>${escapeHTML(chosenSvc?.name||ptPl('Serviço','Usługa'))} (${chosenSvc?.durationMinutes||30} min)</span></div><div><strong>${ptPl("Profissional:","Specjalista:")}</strong> <span>${escapeHTML(chosenPro.name)}</span></div><div><strong>${ptPl("Data e Hora:","Data i godzina:")}</strong> <span>${escapeHTML(formattedDate)} ${ptPl("às","o")} ${escapeHTML(timeVal)}</span></div><div><strong>${ptPl("Cliente:","Klient:")}</strong> <span>${escapeHTML(clientName)} (${escapeHTML(clientPhone)})</span></div><div><strong>${ptPl("Código da Reserva:","Kod rezerwacji:")}</strong> <code>${escapeHTML(res.appointmentId)}</code></div></div><div style="display:flex;gap:10px;justify-content:center;"><a class="primary-btn" style="text-decoration:none;padding:12px 20px;" href="?s=${encodeURIComponent(slug)}">${ptPl("Novo agendamento","Nowa rezerwacja")}</a></div></div></div>`;
+    content.innerHTML=`<div style="max-width:540px;margin:40px auto;padding:0 16px;"><div class="panel" style="text-align:center;padding:36px 24px;"><div style="width:56px;height:56px;background:#edf8f3;color:#159b72;border-radius:50%;display:grid;place-items:center;font-size:28px;margin:0 auto 16px;">✓</div><h1 style="font:800 24px Manrope;margin:0 0 8px;">${pubT("Agendamento Confirmado!","Rezerwacja potwierdzona!","Booking Confirmed!")}</h1><p style="color:#7d8798;font-size:12px;margin:0 0 24px;">${pubT("O seu agendamento foi registado com sucesso no sistema.","Twoja wizyta została pomyślnie zapisana w kalendarzu.","Your appointment has been saved to the calendar.")}</p><div style="background:#f8f9fc;border:1px solid var(--line);border-radius:12px;padding:20px;text-align:left;display:grid;gap:10px;font-size:11px;margin-bottom:24px;"><div><strong>${pubT("Empresa:","Firma:","Business:")}</strong> <span>${escapeHTML(tenant.name)}</span></div><div><strong>${pubT("Serviço:","Usługa:","Service:")}</strong> <span>${escapeHTML(chosenSvc?.name||pubT('Serviço','Usługa','Service'))} (${chosenSvc?.durationMinutes||30} min)</span></div><div><strong>${pubT("Profissional:","Specjalista:","Specialist:")}</strong> <span>${escapeHTML(chosenPro.name)}</span></div><div><strong>${pubT("Data e Hora:","Data i godzina:","Date & time:")}</strong> <span>${escapeHTML(formattedDate)} ${pubT("às","o","at")} ${escapeHTML(timeVal)}</span></div><div><strong>${pubT("Cliente:","Klient:","Client:")}</strong> <span>${escapeHTML(clientName)} (${escapeHTML(clientPhone)})</span></div><div><strong>${pubT("Código da Reserva:","Kod rezerwacji:","Booking ID:")}</strong> <code>${escapeHTML(res.appointmentId)}</code></div></div><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">${manageBtnHtml}<a class="primary-btn" style="text-decoration:none;padding:12px 20px;" href="?s=${encodeURIComponent(slug)}">${pubT("Novo agendamento","Nowa rezerwacja","New booking")}</a></div></div></div>`;
    }catch(err){
-    slotMsg.textContent=err.message||ptPl("Não foi possível concluir o agendamento.","Nie udało się dokończyć rezerwacji.");
-    submitBtn.disabled=false;submitBtn.textContent=ptPl("Confirmar agendamento","Potwierdź rezerwację");
+    slotMsg.textContent=err.message||pubT("Não foi possível concluir o agendamento.","Nie udało się dokończyć rezerwacji.","Could not complete the booking.");
+    submitBtn.disabled=false;submitBtn.textContent=pubT("Confirmar agendamento","Potwierdź rezerwację","Confirm booking");
    }
   });
  }catch(err){
@@ -1066,6 +1372,23 @@ async function initPublicCustomerBooking(slug){
 }
 
 const urlParams=new URLSearchParams(window.location.search);
+const stripeReturnState=urlParams.get("stripe");
+if(stripeReturnState==="success"||stripeReturnState==="cancelled"){
+ view="billing";
+ setTimeout(()=>{
+  if(stripeReturnState==="success"){
+   toast(t("✓ Pagamento Stripe concluído! Sua assinatura foi ativada automaticamente.","✓ Płatność Stripe zakończona! Subskrypcja została aktywowana."));
+  }else{
+   toast(t("Checkout Stripe cancelado. Você pode tentar novamente quando quiser.","Płatność Stripe anulowana. Możesz spróbować ponownie w każdej chwili."));
+  }
+ },600);
+ try{
+  urlParams.delete("stripe");
+  urlParams.delete("session_id");
+  const cleanQs=urlParams.toString();
+  window.history.replaceState({},"",window.location.pathname+(cleanQs?"?"+cleanQs:""));
+ }catch{}
+}
 const publicSlugParam=urlParams.get("s")||urlParams.get("slug");
 if(publicSlugParam){
  initPublicCustomerBooking(publicSlugParam);

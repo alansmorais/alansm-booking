@@ -32,9 +32,9 @@
       return {
         name,
         slug,
-        market: input.market || i18n.market || "br",
+        market: input.market !== undefined ? input.market : (i18n.market || "br"),
         timezone: input.timezone || i18n.defaultTimezone || "America/Sao_Paulo",
-        currency: input.currency || i18n.defaultCurrency || "BRL"
+        currency: input.currency !== undefined ? input.currency : (i18n.defaultCurrency || "BRL")
       };
     }
 

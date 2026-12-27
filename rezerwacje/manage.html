@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manage booking | Bookei</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="./styles.css">
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: #f4f6fb;
+      color: #162033;
+      padding: 20px;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+    }
+    .manage-card {
+      width: 100%;
+      max-width: 480px;
+      background: #fff;
+      border: 1px solid #e3e8f2;
+      border-radius: 16px;
+      padding: 28px 24px;
+      box-shadow: 0 12px 32px rgba(22, 32, 51, 0.08);
+    }
+    .manage-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #4568e8;
+      margin-bottom: 14px;
+    }
+    .manage-card h1 {
+      margin: 0 0 6px;
+      font-size: 22px;
+      line-height: 1.25;
+    }
+    .manage-subtitle {
+      margin: 0 0 20px;
+      font-size: 13px;
+      color: #647087;
+    }
+    .manage-details {
+      background: #f8f9fc;
+      border: 1px solid #e6ebf4;
+      border-radius: 12px;
+      padding: 16px;
+      display: grid;
+      gap: 10px;
+      margin-bottom: 20px;
+      font-size: 13px;
+    }
+    .manage-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: baseline;
+    }
+    .manage-row span:first-child {
+      color: #647087;
+      font-weight: 500;
+    }
+    .manage-row strong {
+      text-align: right;
+      color: #162033;
+    }
+    .manage-status {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: #edf8f3;
+      color: #159b72;
+    }
+    .manage-status.is-cancelled {
+      background: #fdecec;
+      color: #c23b3b;
+    }
+    .manage-note {
+      font-size: 13px;
+      color: #5b677e;
+      background: #f8f9fc;
+      border: 1px solid #e6ebf4;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin: 0 0 18px;
+      line-height: 1.45;
+    }
+    .manage-note.is-success {
+      background: #edf8f3;
+      border-color: #bfe6d5;
+      color: #0e6f52;
+    }
+    .manage-note.is-error {
+      background: #fdecec;
+      border-color: #f4c6c6;
+      color: #a62f2f;
+    }
+    .manage-actions {
+      display: grid;
+      gap: 10px;
+    }
+    .manage-cancel-btn {
+      appearance: none;
+      border: 1px solid #e04f4f;
+      background: #e04f4f;
+      color: #fff;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .manage-cancel-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .manage-link-btn {
+      display: inline-block;
+      text-align: center;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 13px;
+      padding: 11px 16px;
+      border-radius: 10px;
+      border: 1px solid #d7deeb;
+      color: #1f2b40;
+      background: #fff;
+    }
+    .manage-footer {
+      margin-top: 20px;
+      text-align: center;
+      font-size: 11px;
+      color: #8a94a6;
+    }
+  </style>
+</head>
+<body>
+  <main class="manage-card" id="manageRoot" aria-live="polite">
+    <div class="manage-brand">Bookei</div>
+    <h1 id="manageTitle">Loading booking...</h1>
+    <p class="manage-subtitle" id="manageSubtitle">Please wait while we verify your link.</p>
+    <div id="manageBody"></div>
+    <div class="manage-footer">Bookei · Online Booking</div>
+  </main>
+
+  <script src="./worker-config.js"></script>
+  <script>
+    (() => {
+      "use strict";
+
+      const LOCALES = { pt: "pt-BR", pl: "pl-PL", en: "en-GB", es: "es-ES", no: "nb-NO" };
+      const COPY = {
+        en: {
+          pageTitle: "Manage your booking",
+          subtitle: "Review your appointment details or cancel online.",
+          service: "Service",
+          professional: "Professional",
+          when: "Date & time",
+          status: "Status",
+          statusConfirmed: "Confirmed",
+          statusBooked: "Booked",
+          statusPending: "Pending",
+          statusCompleted: "Completed",
+          statusNoShow: "No-show",
+          statusCancelled: "Cancelled",
+          cancelBtn: "Cancel booking",
+          cancelling: "Cancelling...",
+          confirmPrompt: "Are you sure you want to cancel this booking?",
+          cancelledDone: "Your booking has been cancelled.",
+          alreadyCancelled: "This booking has already been cancelled.",
+          inThePast: "This booking has already passed and can no longer be cancelled.",
+          notActive: "This booking can no longer be cancelled.",
+          tooLate: (h) => `Online cancellation closes ${h}h before the appointment. Please contact the business directly.`,
+          bookAgain: "Book another time",
+          invalidTitle: "Link unavailable",
+          invalidMsg: "This booking link is invalid or incomplete.",
+          loadErrTitle: "Could not load booking",
+          loadErrMsg: "Please check your link or contact the business directly."
+        },
+        pt: {
+          pageTitle: "Gerenciar agendamento",
+          subtitle: "Confira os detalhes da sua reserva ou cancele online.",
+          service: "Serviço",
+          professional: "Profissional",
+          when: "Data e hora",
+          status: "Status",
+          statusConfirmed: "Confirmado",
+          statusBooked: "Reservado",
+          statusPending: "Pendente",
+          statusCompleted: "Concluído",
+          statusNoShow: "Não compareceu",
+          statusCancelled: "Cancelado",
+          cancelBtn: "Cancelar agendamento",
+          cancelling: "Cancelando...",
+          confirmPrompt: "Tem certeza que deseja cancelar este agendamento?",
+          cancelledDone: "Seu agendamento foi cancelado.",
+          alreadyCancelled: "Este agendamento já foi cancelado.",
+          inThePast: "Este horário já passou e não pode mais ser cancelado.",
+          notActive: "Este agendamento não pode mais ser cancelado.",
+          tooLate: (h) => `O cancelamento online encerra ${h}h antes do atendimento. Entre em contato diretamente com a empresa.`,
+          bookAgain: "Marcar outro horário",
+          invalidTitle: "Link indisponível",
+          invalidMsg: "Este link de agendamento é inválido ou está incompleto.",
+          loadErrTitle: "Não foi possível carregar",
+          loadErrMsg: "Verifique o link ou entre em contato diretamente com a empresa."
+        },
+        pl: {
+          pageTitle: "Zarządzaj rezerwacją",
+          subtitle: "Sprawdź szczegóły wizyty lub odwołaj ją online.",
+          service: "Usługa",
+          professional: "Specjalista",
+          when: "Data i godzina",
+          status: "Status",
+          statusConfirmed: "Potwierdzona",
+          statusBooked: "Zarezerwowana",
+          statusPending: "Oczekująca",
+          statusCompleted: "Zakończona",
+          statusNoShow: "Nieobecność",
+          statusCancelled: "Odwołana",
+          cancelBtn: "Odwołaj rezerwację",
+          cancelling: "Odwoływanie...",
+          confirmPrompt: "Czy na pewno chcesz odwołać tę rezerwację?",
+          cancelledDone: "Twoja rezerwacja została odwołana.",
+          alreadyCancelled: "Ta rezerwacja została już odwołana.",
+          inThePast: "Ten termin już minął i nie można go odwołać.",
+          notActive: "Tej rezerwacji nie można już odwołać.",
+          tooLate: (h) => `Odwołanie online jest możliwe najpóźniej ${h} godz. przed wizytą. Skontaktuj się bezpośrednio z firmą.`,
+          bookAgain: "Zarezerwuj inny termin",
+          invalidTitle: "Link niedostępny",
+          invalidMsg: "Ten link do rezerwacji jest nieprawidłowy lub niekompletny.",
+          loadErrTitle: "Nie udało się załadować",
+          loadErrMsg: "Sprawdź link lub skontaktuj się bezpośrednio z firmą."
+        },
+        es: {
+          pageTitle: "Gestionar reserva",
+          subtitle: "Revisa los detalles de tu cita o cancélala online.",
+          service: "Servicio",
+          professional: "Profesional",
+          when: "Fecha y hora",
+          status: "Estado",
+          statusConfirmed: "Confirmada",
+          statusBooked: "Reservada",
+          statusPending: "Pendiente",
+          statusCompleted: "Completada",
+          statusNoShow: "No asistió",
+          statusCancelled: "Cancelada",
+          cancelBtn: "Cancelar reserva",
+          cancelling: "Cancelando...",
+          confirmPrompt: "¿Seguro que quieres cancelar esta reserva?",
+          cancelledDone: "Tu reserva ha sido cancelada.",
+          alreadyCancelled: "Esta reserva ya fue cancelada.",
+          inThePast: "Esta cita ya pasó y no se puede cancelar.",
+          notActive: "Esta reserva ya no se puede cancelar.",
+          tooLate: (h) => `La cancelación online cierra ${h}h antes de la cita. Contacta directamente con el negocio.`,
+          bookAgain: "Reservar otro horario",
+          invalidTitle: "Enlace no disponible",
+          invalidMsg: "Este enlace de reserva no es válido o está incompleto.",
+          loadErrTitle: "No se pudo cargar",
+          loadErrMsg: "Revisa el enlace o contacta directamente con el negocio."
+        },
+        no: {
+          pageTitle: "Administrer time",
+          subtitle: "Se detaljer om timen din eller avbestill på nett.",
+          service: "Tjeneste",
+          professional: "Spesialist",
+          when: "Dato og tid",
+          status: "Status",
+          statusConfirmed: "Bekreftet",
+          statusBooked: "Bestilt",
+          statusPending: "Venter",
+          statusCompleted: "Fullført",
+          statusNoShow: "Ikke møtt",
+          statusCancelled: "Avbestilt",
+          cancelBtn: "Avbestill time",
+          cancelling: "Avbestiller...",
+          confirmPrompt: "Er du sikker på at du vil avbestille denne timen?",
+          cancelledDone: "Timen din er avbestilt.",
+          alreadyCancelled: "Denne timen er allerede avbestilt.",
+          inThePast: "Denne timen har allerede vært og kan ikke avbestilles.",
+          notActive: "Denne timen kan ikke lenger avbestilles.",
+          tooLate: (h) => `Avbestilling på nett stenger ${h}t før timen. Ta kontakt direkte med bedriften.`,
+          bookAgain: "Bestill ny time",
+          invalidTitle: "Lenke utilgjengelig",
+          invalidMsg: "Denne lenken er ugyldig eller ufullstendig.",
+          loadErrTitle: "Kunne ikke laste time",
+          loadErrMsg: "Sjekk lenken eller ta kontakt direkte med bedriften."
+        }
+      };
+
+      const titleEl = document.getElementById("manageTitle");
+      const subtitleEl = document.getElementById("manageSubtitle");
+      const bodyEl = document.getElementById("manageBody");
+
+      function el(tag, attrs = {}, text = "") {
+        const node = document.createElement(tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          if (k === "className") node.className = v;
+          else if (v !== undefined && v !== null && v !== false) node.setAttribute(k, String(v));
+        }
+        if (text) node.textContent = text;
+        return node;
+      }
+
+      function safeBookUrl(raw) {
+        try {
+          const parsed = new URL(String(raw || ""));
+          return /^https?:$/.test(parsed.protocol) ? parsed.toString() : "";
+        } catch {
+          return "";
+        }
+      }
+
+      function statusLabel(status, c) {
+        const map = {
+          confirmed: c.statusConfirmed,
+          booked: c.statusBooked,
+          pending: c.statusPending,
+          completed: c.statusCompleted,
+          no_show: c.statusNoShow,
+          cancelled: c.statusCancelled
+        };
+        return map[status] || status || "—";
+      }
+
+      function formatWhen(ms, timezone, lang) {
+        if (!Number.isFinite(ms)) return "—";
+        try {
+          return new Intl.DateTimeFormat(LOCALES[lang] || "en-GB", {
+            timeZone: timezone || "UTC",
+            dateStyle: "full",
+            timeStyle: "short"
+          }).format(new Date(ms));
+        } catch {
+          return new Date(ms).toISOString();
+        }
+      }
+
+      function showMessage(title, message, bookUrl = "", bookText = "") {
+        titleEl.textContent = title;
+        subtitleEl.textContent = "";
+        bodyEl.replaceChildren();
+        bodyEl.appendChild(el("p", { className: "manage-note is-error" }, message));
+        const href = safeBookUrl(bookUrl);
+        if (href && bookText) {
+          bodyEl.appendChild(el("a", { className: "manage-link-btn", href }, bookText));
+        }
+      }
+
+      const params = new URLSearchParams(window.location.search);
+      const tenantId = (params.get("t") || "").trim();
+      const appointmentId = (params.get("a") || "").trim();
+      const token = (params.get("k") || "").trim();
+      const apiBase = String(window.BOOKING_API_BASE_URL || "").replace(/\/+$/, "");
+
+      if (!tenantId || !appointmentId || !token || !apiBase) {
+        const c = COPY.en;
+        document.title = c.invalidTitle + " | Bookei";
+        showMessage(c.invalidTitle, c.invalidMsg);
+        return;
+      }
+
+      async function apiPost(path, payload) {
+        const res = await fetch(apiBase + path, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data?.error?.message || "Request failed.");
+        }
+        return data;
+      }
+
+      function renderBooking(data, banner = null) {
+        const business = data.business || {};
+        const appt = data.appointment || {};
+        const lang = COPY[business.lang] ? business.lang : "en";
+        const c = COPY[lang];
+        document.documentElement.lang = LOCALES[lang] || "en";
+        document.title = `${c.pageTitle} · ${business.name || "Bookei"}`;
+        titleEl.textContent = business.name || c.pageTitle;
+        subtitleEl.textContent = c.subtitle;
+        bodyEl.replaceChildren();
+
+        if (banner) {
+          bodyEl.appendChild(el("p", { className: "manage-note " + banner.cls }, banner.text));
+        }
+
+        const details = el("div", { className: "manage-details" });
+        const addRow = (label, valueNode) => {
+          const row = el("div", { className: "manage-row" });
+          row.appendChild(el("span", {}, label));
+          row.appendChild(valueNode);
+          details.appendChild(row);
+        };
+        if (appt.service) addRow(c.service, el("strong", {}, appt.service));
+        if (appt.professional) addRow(c.professional, el("strong", {}, appt.professional));
+        addRow(c.when, el("strong", {}, formatWhen(appt.startAtMs, business.timezone, lang)));
+        const badge = el("span", {
+          className: "manage-status" + (appt.status === "cancelled" ? " is-cancelled" : "")
+        }, statusLabel(appt.status, c));
+        addRow(c.status, badge);
+        bodyEl.appendChild(details);
+
+        if (!data.canCancel && !banner) {
+          let noteText = c.notActive;
+          if (data.reason === "already-cancelled") noteText = c.alreadyCancelled;
+          else if (data.reason === "in-the-past") noteText = c.inThePast;
+          else if (data.reason === "too-late") noteText = c.tooLate(data.cutoffHours || 0);
+          bodyEl.appendChild(el("p", { className: "manage-note" }, noteText));
+        }
+
+        const actions = el("div", { className: "manage-actions" });
+        if (data.canCancel) {
+          const btn = el("button", { type: "button", className: "manage-cancel-btn" }, c.cancelBtn);
+          btn.addEventListener("click", async () => {
+            if (!window.confirm(c.confirmPrompt)) return;
+            btn.disabled = true;
+            btn.textContent = c.cancelling;
+            try {
+              await apiPost("/api/cancelPublicAppointment", { tenantId, appointmentId, token });
+              data.appointment = { ...appt, status: "cancelled" };
+              data.canCancel = false;
+              data.reason = "already-cancelled";
+              renderBooking(data, { cls: "is-success", text: c.cancelledDone });
+            } catch (err) {
+              btn.disabled = false;
+              btn.textContent = c.cancelBtn;
+              renderBooking(data, { cls: "is-error", text: err?.message || c.loadErrMsg });
+            }
+          });
+          actions.appendChild(btn);
+        }
+
+        const bookHref = safeBookUrl(business.bookUrl);
+        if (bookHref) {
+          actions.appendChild(el("a", { className: "manage-link-btn", href: bookHref }, c.bookAgain));
+        }
+        bodyEl.appendChild(actions);
+      }
+
+      apiPost("/api/getPublicAppointment", { tenantId, appointmentId, token })
+        .then((data) => renderBooking(data))
+        .catch((err) => {
+          const c = COPY.en;
+          document.title = c.loadErrTitle + " | Bookei";
+          showMessage(c.loadErrTitle, err?.message || c.loadErrMsg);
+        });
+    })();
+  </script>
+</body>
+</html>
