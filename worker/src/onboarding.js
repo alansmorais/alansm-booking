@@ -4,6 +4,8 @@ const DB_ROOT = `https://firestore.googleapis.com/v1/${DOC_ROOT}`;
 const TOKEN_ROOT = "https://identitytoolkit.googleapis.com/v1/accounts:lookup";
 
 import { createFirestoreRest } from "./firestore-rest.js";
+import { professionalLimit } from "./plans.js";
+import { isValidTimezone, resolveTenantRegion } from "./markets.js";
 import { evaluateTenantAccess, inferTenantMarket, isPlatformAdmin } from "./billing.js";
 import { dispatchAdminAlert } from "./notifications.js";
 
@@ -76,10 +78,12 @@ export async function createTenant(claims, input, env, ctx) {
   const name = text(input?.name, 80);
   const slug = slugify(text(input?.slug, 80));
   const explicitMarket = text(input?.market, 10).toLowerCase();
-  const isPlInput = explicitMarket === "pl" || text(input?.currency, 10).toUpperCase() === "PLN" || text(input?.timezone, 80) === "Europe/Warsaw";
-  const market = explicitMarket === "br" ? "br" : isPlInput ? "pl" : "br";
-  const timezone = text(input?.timezone || (market === "pl" ? "Europe/Warsaw" : "America/Sao_Paulo"), 80);
-  const currency = text(input?.currency || (market === "pl" ? "PLN" : "BRL"), 10).toUpperCase();
+  if (text(input?.timezone, 80) && !isValidTimezone(text(input?.timezone, 80))) throw fail("invalid-argument", "Fuso horário inválido.");
+  if (text(input?.currency, 10) && !/^[A-Z]{3}$/.test(text(input?.currency, 10).toUpperCase())) throw fail("invalid-argument", "Moeda inválida.");
+  const region = resolveTenantRegion({ country: input?.country, market: explicitMarket, timezone: text(input?.timezone, 80), currency: text(input?.currency, 10) });
+  const market = region.market;
+  const timezone = region.timezone;
+  const currency = region.currency;
   if (name.length < 2) throw fail("invalid-argument", "Informe um nome de empresa válido.");
   if (slug.length < 3 || RESERVED.has(slug)) throw fail("invalid-argument", "Escolha um endereço curto e disponível.");
   try { new Intl.DateTimeFormat("en-US", { timeZone: timezone }); } catch { throw fail("invalid-argument", "Fuso horário inválido."); }
@@ -97,7 +101,7 @@ export async function createTenant(claims, input, env, ctx) {
     tenantId, name, slug, market, status: "active", planId: "trial",
     subscriptionStatus: "trialing", trialDays: 7,
     trialStartedAt: trialStartedAt.toISOString(), trialEndsAt: trialEndsAt.toISOString(),
-    timezone, currency
+    timezone, currency, country: region.country, lang: region.lang
   };
   const memberFields = { uid, tenantId, email: user.email || "", displayName: text(user.displayName || "", 80), role: "owner", status: "active" };
   try {
@@ -154,6 +158,8 @@ export async function getSession(claims, env) {
         tenantId, name: text(t.name,80), slug: text(t.slug,40),
         market: inferTenantMarket(t),
         timezone: text(t.timezone,80), currency: text(t.currency,3),
+        country: text(t.country,2), lang: text(t.lang,8),
+        professionalLimit: professionalLimit(t),
         role: text(member.data.role,20), planId: text(t.planId,40),
         subscriptionStatus: access.status,
         accessAllowed: access.allowed,

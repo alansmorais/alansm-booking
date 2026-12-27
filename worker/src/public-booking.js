@@ -1,4 +1,6 @@
 import { createFirestoreRest } from "./firestore-rest.js";
+import { sendBookingConfirmation, tenantLang } from "./customer-flow.js";
+import { buildManageUrl } from "./manage-link.js";
 import { evaluateTenantAccess, inferTenantMarket } from "./billing.js";
 const clean=(v,n)=>typeof v==="string"?v.trim().replace(/\s+/g," ").slice(0,n):"";
 const fail=(code,message,status=400)=>Object.assign(new Error(message),{code,status});
@@ -23,7 +25,7 @@ export async function getPublicBookingPage(input,env){
  const slug=slugify(clean(input?.slug,80));if(slug.length<3||reserved.has(slug))throw fail("invalid-argument","Endereço público inválido.");
  return readTx(env,async tx=>{const {tenantId,tenant}=await tenantBySlug(tx,slug),parent="tenants/"+tenantId;
  const [pros,services]=await Promise.all([tx.query({from:[{collectionId:"professionals"}],where:eq("status","active"),limit:100},parent),tx.query({from:[{collectionId:"services"}],where:eq("status","active"),limit:200},parent)]);
- return{ok:true,tenant:{tenantId,name:clean(tenant.name,80),slug,market:inferTenantMarket(tenant),timezone:clean(tenant.timezone||"America/Sao_Paulo",80),currency:clean(tenant.currency||"BRL",3),branding:tenant.publicBranding&&typeof tenant.publicBranding==="object"?tenant.publicBranding:{}},professionals:pros.map(d=>({id:d.id,name:clean(d.fields.name||d.fields.displayName,100),color:typeof d.fields.color==="string"?clean(d.fields.color,20):"#336699"})),services:services.map(d=>({id:d.id,name:clean(d.fields.name||d.fields.title,100),durationMinutes:Number.isInteger(d.fields.durationMinutes)?d.fields.durationMinutes:30,priceMinor:Number.isSafeInteger(d.fields.priceMinor)?d.fields.priceMinor:0,currency:/^[A-Z]{3}$/.test(d.fields.currency||"")?d.fields.currency:(clean(tenant.currency||"BRL",3))}))};});
+ return{ok:true,tenant:{tenantId,name:clean(tenant.name,80),slug,market:inferTenantMarket(tenant),lang:tenantLang(tenant),timezone:clean(tenant.timezone||"America/Sao_Paulo",80),currency:clean(tenant.currency||"BRL",3),branding:tenant.publicBranding&&typeof tenant.publicBranding==="object"?tenant.publicBranding:{}},professionals:pros.map(d=>({id:d.id,name:clean(d.fields.name||d.fields.displayName,100),color:typeof d.fields.color==="string"?clean(d.fields.color,20):"#336699"})),services:services.map(d=>({id:d.id,name:clean(d.fields.name||d.fields.title,100),durationMinutes:Number.isInteger(d.fields.durationMinutes)?d.fields.durationMinutes:30,priceMinor:Number.isSafeInteger(d.fields.priceMinor)?d.fields.priceMinor:0,currency:/^[A-Z]{3}$/.test(d.fields.currency||"")?d.fields.currency:(clean(tenant.currency||"BRL",3))}))};});
 }
 export async function getPublicAvailability(input,env){
  const slug=slugify(clean(input?.slug,80)),serviceId=clean(input?.serviceId,128),professionalId=clean(input?.professionalId,128),date=input?.date;
@@ -63,7 +65,7 @@ export async function getPublicAvailability(input,env){
  });
 }
 
-export async function createPublicAppointment(input,env){
+export async function createPublicAppointment(input,env,ctx){
  const slug=slugify(clean(input?.slug,80)),serviceId=clean(input?.serviceId,128),professionalId=clean(input?.professionalId,128),startMs=input?.startAtMs;
  const clientName=clean(input?.clientName,100),clientPhone=clean(input?.clientPhone,30),clientEmail=clean(input?.clientEmail,254).toLowerCase(),notes=clean(input?.notes,500),idempotencyKey=clean(input?.idempotencyKey,128);
  if(slug.length<3||!validId(serviceId)||clientName.length<2||!/^[+0-9() .-]{7,30}$/.test(clientPhone)||(clientEmail&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clientEmail))||idempotencyKey.length<8||!Number.isSafeInteger(startMs))throw fail("invalid-argument","Dados de agendamento incompletos ou inválidos.");
@@ -120,6 +122,10 @@ export async function createPublicAppointment(input,env){
   tx.transform(parent+"/appointments/"+appointmentId,{tenantId,professionalId:chosen,serviceId,clientId,clientName,clientPhone,clientEmail:clientEmail||null,startAt:start,endAt:end,status:"confirmed",origin:"public_online",priceMinor,currency,notes},["createdAt","updatedAt"]);
   tx.transform(idemPath,{requestHash,appointmentId},["createdAt"]);
   tx.transform(parent+"/auditLog/"+audit,{tenantId,actorUid:"public",action:"appointment.created_public",resourceType:"appointment",resourceId:appointmentId},["createdAt"]);
-  await tx.commit();return{ok:true,appointmentId,replayed:false};
+  await tx.commit();
+   const manageUrl=await buildManageUrl(env,inferTenantMarket(tenant),tenantId,appointmentId);
+   const followUp=sendBookingConfirmation(env,tenantId,appointmentId).catch(e=>console.error("confirmation failed",e?.message));
+   if(ctx?.waitUntil)ctx.waitUntil(followUp);else await followUp;
+   return{ok:true,appointmentId,replayed:false,...(manageUrl?{manageUrl}:{})};
  }catch(e){await tx.rollback();throw e;}
 }

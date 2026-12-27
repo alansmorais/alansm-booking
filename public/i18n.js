@@ -15,12 +15,34 @@
     return false;
   }
 
+  function detectEnglish() {
+    try {
+      const params = new URLSearchParams(window.location?.search || "");
+      const qp = String(params.get("lang") || "").trim().toLowerCase();
+      if (qp === "en") return true;
+      if (qp === "pl" || qp === "pt" || qp === "pt-br" || qp === "br") return false;
+      const htmlLang = String(document?.documentElement?.lang || "").trim().toLowerCase();
+      if (htmlLang.startsWith("en")) return true;
+    } catch {}
+    return false;
+  }
+
+  function detectBrowserTimezone() {
+    try {
+      return String(Intl.DateTimeFormat().resolvedOptions().timeZone || "").trim();
+    } catch {
+      return "";
+    }
+  }
+
   const isPl = detectPolish();
-  const lang = isPl ? "pl" : "pt-BR";
-  const locale = isPl ? "pl-PL" : "pt-BR";
-  const market = isPl ? "pl" : "br";
-  const defaultTimezone = isPl ? "Europe/Warsaw" : "America/Sao_Paulo";
-  const defaultCurrency = isPl ? "PLN" : "BRL";
+  const isEn = !isPl && detectEnglish();
+  const browserTimezone = detectBrowserTimezone();
+  const lang = isPl ? "pl" : isEn ? "en" : "pt-BR";
+  const locale = isPl ? "pl-PL" : isEn ? "en-GB" : "pt-BR";
+  const market = isPl ? "pl" : isEn ? "intl" : "br";
+  const defaultTimezone = isPl ? "Europe/Warsaw" : isEn ? (browserTimezone || "UTC") : "America/Sao_Paulo";
+  const defaultCurrency = isPl ? "PLN" : isEn ? "USD" : "BRL";
 
   const ERROR_MAP_PL = [
     [/este endereço já está em utilização/i, "Ten adres publiczny jest już zajęty. Wybierz inny."],
@@ -55,7 +77,8 @@
     return raw;
   }
 
-  function t(ptText, plText) {
+  function t(ptText, plText, enText) {
+    if (isEn) return enText !== undefined ? enText : ptText;
     return isPl ? (plText !== undefined ? plText : ptText) : ptText;
   }
 
@@ -80,11 +103,13 @@
 
   window.BookingI18n = Object.freeze({
     isPl,
+    isEn,
     lang,
     locale,
     market,
     defaultTimezone,
     defaultCurrency,
+    detectBrowserTimezone,
     t,
     translateError,
     fmtDate,

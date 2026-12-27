@@ -1,4 +1,5 @@
 import { createFirestoreRest } from "./firestore-rest.js";
+import { notifyWaitlistFreed } from "./customer-flow.js";
 
 const ROOT="projects/gen-lang-client-0623364466/databases/(default)/documents";
 const clean=(v,n)=>typeof v==="string"?v.trim().replace(/\s+/g," ").slice(0,n):"";
@@ -6,7 +7,7 @@ const validId=(v)=>v.length>0&&v.length<=128&&!v.includes("/");
 const fail=(code,message,status=400)=>Object.assign(new Error(message),{code,status});
 const fields=(snap)=>snap?.fields||{};
 
-export async function cancelAppointment(claims,input,env){
+export async function cancelAppointment(claims,input,env,ctx){
   const tenantId=clean(input?.tenantId,128), appointmentId=clean(input?.appointmentId,128);
   const reason=clean(input?.reason,240);
   if(!validId(tenantId)||!validId(appointmentId)) throw fail("invalid-argument","Empresa e reserva são obrigatórias.");
@@ -44,6 +45,8 @@ export async function cancelAppointment(claims,input,env){
       resourceType:"appointment",resourceId:appointmentId,reason
     },["createdAt"]);
     await tx.commit();
+    const followUp=notifyWaitlistFreed(env,tenantId,appointmentId).catch((e)=>console.error("waitlist notify failed",e?.message));
+    if(ctx?.waitUntil)ctx.waitUntil(followUp);else await followUp;
     return {ok:true,appointmentId,status:"cancelled",alreadyCancelled:false};
   }catch(error){await tx.rollback();throw error;}
 }

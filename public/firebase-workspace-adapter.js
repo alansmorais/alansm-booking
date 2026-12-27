@@ -13,7 +13,7 @@
 
     async function invoke(name, payload = {}) {
       if (useWorker) {
-        const publicOperations = new Set(["getPublicBookingPage", "getPublicAvailability", "createPublicAppointment"]);
+        const publicOperations = new Set(["getPublicBookingPage", "getPublicAvailability", "createPublicAppointment", "getPublicAppointment", "cancelPublicAppointment", "joinWaitlist"]);
         const forceRefreshOperations = new Set(["createTenant", "acceptMemberInvitation"]);
         const headers = { "content-type": "application/json" };
         if (!publicOperations.has(name)) {
@@ -324,6 +324,32 @@
         return invoke("createPublicAppointment", {
           slug, serviceId, professionalId, startAtMs, clientName, clientPhone, clientEmail, notes, idempotencyKey: key
         });
+      },
+      async getPublicAppointment({ tenantId, appointmentId, token } = {}) {
+        if (!tenantId || !appointmentId || !token) throw new Error("Invalid booking link.");
+        return invoke("getPublicAppointment", { tenantId, appointmentId, token });
+      },
+      async cancelPublicAppointment({ tenantId, appointmentId, token } = {}) {
+        if (!tenantId || !appointmentId || !token) throw new Error("Invalid booking link.");
+        return invoke("cancelPublicAppointment", { tenantId, appointmentId, token });
+      },
+      async joinWaitlist({ slug, serviceId, professionalId = "", date, clientName, clientEmail, clientPhone = "", lang = "" } = {}) {
+        if (!slug || !serviceId || !date || !clientName || !clientEmail) {
+          throw new Error("Fill in your name, email, and date to join the waitlist.");
+        }
+        return invoke("joinWaitlist", { slug, serviceId, professionalId, date, clientName, clientEmail, clientPhone, lang });
+      },
+      async getNotificationSettings({ tenantId } = {}) {
+        const id = await requireSelectedTenant(tenantId);
+        return invoke("getNotificationSettings", { tenantId: id });
+      },
+      async saveNotificationSettings({ tenantId, remindersEnabled, reminderHoursBefore, cancellationCutoffHours, whatsappReminders, language } = {}) {
+        const id = await requireSelectedTenant(tenantId);
+        return invoke("saveNotificationSettings", { tenantId: id, remindersEnabled, reminderHoursBefore, cancellationCutoffHours, whatsappReminders, language });
+      },
+      async getTenantWaitlist({ tenantId } = {}) {
+        const id = await requireSelectedTenant(tenantId);
+        return invoke("getTenantWaitlist", { tenantId: id });
       }
     });
   }

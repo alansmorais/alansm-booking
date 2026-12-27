@@ -11,6 +11,8 @@ import { createStripeCheckoutSession, createStripePortalSession, handleStripeWeb
 import { getEspacoAngelicaBillingStatus, createEspacoAngelicaAsaasCharge } from "./espaco-angelica-billing.js";
 import { getSalaoMichellyPublicStatus, getSalaoMichellyBillingStatus, createSalaoMichellyAsaasCharge } from "./salao-michelly-billing.js";
 import { notifyRegistration } from "./notifications.js";
+import { getPublicAppointment, cancelPublicAppointment, getNotificationSettings, saveNotificationSettings, getTenantWaitlist } from "./manage-booking.js";
+import { joinWaitlist, runReminders } from "./customer-flow.js";
 const PROJECT_ID = "gen-lang-client-0623364466";
 const FIREBASE_ISSUER = `https://securetoken.google.com/${PROJECT_ID}`;
 const FIREBASE_JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
@@ -171,6 +173,11 @@ function corsHeaders(request, env) {
 }
 
 export default {
+  // Cron Trigger (see wrangler.toml): sends appointment reminders. No-op until email/WhatsApp secrets are set.
+  async scheduled(event, env, ctx) {
+    const apiEnv = { ...env, getGoogleAccessToken: () => getGoogleAccessToken(env) };
+    ctx.waitUntil(runReminders(apiEnv).then((summary) => console.log("reminders", JSON.stringify(summary))).catch((error) => console.error("reminders failed", error?.message)));
+  },
   async fetch(request, env, ctx) {
     const cors = corsHeaders(request, env);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
@@ -182,7 +189,10 @@ export default {
         stage: "foundation",
         credentialsConfigured: Boolean(env.GOOGLE_SERVICE_ACCOUNT_JSON),
         asaasConfigured: Boolean(env.ASAAS_API_KEY),
-        stripeConfigured: Boolean(env.STRIPE_SECRET_KEY)
+        stripeConfigured: Boolean(env.STRIPE_SECRET_KEY),
+        emailConfigured: Boolean(env.RESEND_API_KEY && env.EMAIL_FROM),
+        whatsappConfigured: Boolean(env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID && env.WHATSAPP_TEMPLATE_REMINDER),
+        manageLinksConfigured: Boolean(env.MANAGE_LINK_SECRET)
       }, 200, cors);
     }
     if (url.pathname === "/webhooks/asaas") {
@@ -216,7 +226,7 @@ export default {
       const country = /^[A-Z]{2}$/.test(rawCountry) ? rawCountry : "";
       return json({ ok: true, country }, 200, { ...cors, "cache-control": "no-store" });
     }
-    if (["/api/getPublicBookingPage", "/api/getPublicAvailability", "/api/createPublicAppointment"].includes(url.pathname)) {
+    if (["/api/getPublicBookingPage", "/api/getPublicAvailability", "/api/createPublicAppointment", "/api/getPublicAppointment", "/api/cancelPublicAppointment", "/api/joinWaitlist"].includes(url.pathname)) {
       if (request.method !== "POST") return json({ error: { code: "method-not-allowed", message: "Método não permitido." } }, 405, cors);
       try {
         const body = await request.json().catch(() => ({}));
@@ -225,7 +235,10 @@ export default {
           ? await getPublicBookingPage(body, apiEnv)
           : url.pathname === "/api/getPublicAvailability"
             ? await getPublicAvailability(body, apiEnv)
-            : await createPublicAppointment(body, apiEnv);
+            : url.pathname === "/api/createPublicAppointment" ? await createPublicAppointment(body, apiEnv, ctx)
+            : url.pathname === "/api/getPublicAppointment" ? await getPublicAppointment(body, apiEnv)
+            : url.pathname === "/api/cancelPublicAppointment" ? await cancelPublicAppointment(body, apiEnv, ctx)
+            : await joinWaitlist(body, apiEnv);
         return json(result, 200, cors);
       } catch (error) {
         const code = error.code || "internal";
@@ -326,7 +339,7 @@ export default {
         }
         const apiEnv = { ...env, getGoogleAccessToken: () => getGoogleAccessToken(env) };
         if (url.pathname === "/api/notifyRegistration") result = await notifyRegistration(authClaims, body, apiEnv, ctx);
-        else if (url.pathname === "/api/createTenant") result = await createTenant(authClaims, body, apiEnv, ctx);
+        else if (url.pathname === "/api/createTenant") result = await createTenant(authClaims, { ...body, country: body.country || String(request.cf?.country || request.headers.get("CF-IPCountry") || "") }, apiEnv, ctx);
         else if (url.pathname === "/api/updateTenantSlug") result = await updateTenantSlug(authClaims, body, apiEnv);
         else if (url.pathname === "/api/updateTenantBranding") result = await updateTenantBranding(authClaims, body, apiEnv);
         else if (url.pathname === "/api/getSession") result = await getSession(authClaims, apiEnv);
@@ -341,10 +354,10 @@ export default {
           ...env,
           getGoogleAccessToken: () => getGoogleAccessToken(env)
         });
-        else if (url.pathname === "/api/cancelAppointment") result = await cancelAppointment(authClaims, body, {
-          ...env,
-          getGoogleAccessToken: () => getGoogleAccessToken(env)
-        });
+        else if (url.pathname === "/api/cancelAppointment") result = await cancelAppointment(authClaims, body, { ...env, getGoogleAccessToken: () => getGoogleAccessToken(env) }, ctx);
+        else if (url.pathname === "/api/getNotificationSettings") result = await getNotificationSettings(authClaims, body, apiEnv);
+        else if (url.pathname === "/api/saveNotificationSettings") result = await saveNotificationSettings(authClaims, body, apiEnv);
+        else if (url.pathname === "/api/getTenantWaitlist") result = await getTenantWaitlist(authClaims, body, apiEnv);
         else if (url.pathname === "/api/saveScheduleSettings") result = await saveScheduleSettings(authClaims, body, { ...env, getGoogleAccessToken: () => getGoogleAccessToken(env) });
         else if (url.pathname === "/api/saveScheduleException") result = await saveScheduleException(authClaims, body, { ...env, getGoogleAccessToken: () => getGoogleAccessToken(env) });
         else if (url.pathname === "/api/saveScheduleBlock") result = await saveScheduleBlock(authClaims, body, { ...env, getGoogleAccessToken: () => getGoogleAccessToken(env) });

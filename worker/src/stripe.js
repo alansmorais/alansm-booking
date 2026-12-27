@@ -42,10 +42,14 @@ export function formatMoneyMinor(minor, currency = "USD") {
   if (cur === "PLN") return `${value.replace(".", ",")} zł`;
   if (cur === "NOK") return `${Math.round(Number(minor || 0) / 100)} kr`;
   if (cur === "EUR") return `€${value.replace(".", ",")}`;
+  if (cur === "GBP") return `£${value}`;
+  if (cur === "AUD") return `A$${value}`;
+  if (cur === "CAD") return `C$${value}`;
+  if (cur === "AED") return `AED ${Math.round(Number(minor || 0) / 100)}`;
   return `$${value}`;
 }
 
-export function getStripePlansCatalog({ founderEligibleBr = false, founderEligiblePl = false } = {}) {
+function baseStripePlansCatalog({ founderEligibleBr = false, founderEligiblePl = false } = {}) {
   return {
     BRL: [
       {
@@ -168,6 +172,43 @@ export function getStripePlansCatalog({ founderEligibleBr = false, founderEligib
       }
     ]
   };
+}
+
+const EXTRA_CURRENCY_PRICES = { GBP: [700, 2200], AUD: [1400, 3900], CAD: [1200, 3700], AED: [3500, 9900] };
+const CLINIC_PRICES = { BRL: 39000, PLN: 29900, NOK: 79900, EUR: 6900, USD: 7900, GBP: 5900, AUD: 11900, CAD: 10900, AED: 28900 };
+const CURRENCY_SUFFIX = { BRL: "br", PLN: "pl", NOK: "no", EUR: "eur", USD: "usd", GBP: "gbp", AUD: "aud", CAD: "cad", AED: "aed" };
+const CLINIC_COPY = {
+  BRL: ["Até 15 profissionais", "Até 15 profissionais · suporte prioritário · 0% comissão"],
+  PLN: ["Do 15 specjalistów", "Do 15 specjalistów · priorytetowe wsparcie · 0% prowizji"],
+  NOK: ["Opptil 15 spesialister", "Opptil 15 spesialister · prioritert støtte · 0% provisjon"]
+};
+
+function extraPlan(currency, tier, priceMinor) {
+  const suffix = CURRENCY_SUFFIX[currency];
+  const isClinic = tier === "clinic";
+  const [staffLabel, description] = isClinic
+    ? (CLINIC_COPY[currency] || ["Up to 15 professionals", "Up to 15 professionals · priority support · 0% commission"])
+    : [tier === "solo" ? "1 professional" : "3–5 professionals", tier === "solo" ? "Monthly card subscription · 0% commission" : "Up to 5 professionals · 0% commission"];
+  return {
+    id: `stripe-${tier}-${suffix}`,
+    tier,
+    planId: `${tier}-${suffix}`,
+    currency,
+    name: `Bookei ${tier[0].toUpperCase()}${tier.slice(1)}`,
+    staffLabel,
+    priceMinor,
+    priceFormatted: formatMoneyMinor(priceMinor, currency),
+    description
+  };
+}
+
+export function getStripePlansCatalog(options = {}) {
+  const catalog = baseStripePlansCatalog(options);
+  for (const [currency, [solo, studio]] of Object.entries(EXTRA_CURRENCY_PRICES)) {
+    catalog[currency] = [extraPlan(currency, "solo", solo), extraPlan(currency, "studio", studio)];
+  }
+  for (const currency of Object.keys(catalog)) catalog[currency].push(extraPlan(currency, "clinic", CLINIC_PRICES[currency]));
+  return catalog;
 }
 
 export function sanitizeReturnUrl(rawUrl, fallback = "https://alansmsolutions.com/bookei/") {
@@ -299,7 +340,8 @@ export async function verifyStripeSignature(rawBody, signatureHeader, webhookSec
 export async function createStripeCheckoutSession(claims, input, env) {
   const tenantId = text(input?.tenantId, 128);
   const currency = text(input?.currency, 10).toUpperCase() || "USD";
-  const tier = text(input?.tier, 20).toLowerCase() === "studio" ? "studio" : "solo";
+  const requestedTier = text(input?.tier, 20).toLowerCase();
+  const tier = requestedTier === "studio" || requestedTier === "clinic" ? requestedTier : "solo";
   const rawReturnUrl = text(input?.returnUrl, 500);
 
   if (!tenantId || tenantId.includes("/")) {
@@ -335,9 +377,9 @@ export async function createStripeCheckoutSession(claims, input, env) {
   const founderEligiblePl = (tenant.planId === FOUNDER_PLAN_ID_PL && tenant.subscriptionStatus === "active") || usedPl < FOUNDER_MAX_SLOTS_PL;
 
   const catalog = getStripePlansCatalog({ founderEligibleBr, founderEligiblePl });
-  const currencyPlans = catalog[currency];
+  const currencyPlans = catalog[currency] || (/^[A-Z]{3}$/.test(currency) ? catalog.USD : null);
   if (!currencyPlans) {
-    throw fail("invalid-argument", "Moeda não suportada. Use BRL, PLN, NOK, EUR ou USD.");
+    throw fail("invalid-argument", "Moeda inválida. Use BRL, PLN, NOK, EUR, USD, GBP, AUD, CAD ou AED.");
   }
   const selectedPlan = currencyPlans.find((p) => p.tier === tier) || currencyPlans[0];
 
@@ -360,6 +402,9 @@ export async function createStripeCheckoutSession(claims, input, env) {
 
   const session = await stripeRequest(env, "POST", "/checkout/sessions", {
     mode: "subscription",
+    ...(selectedPlan.currency === "PLN" && text(env?.STRIPE_PLN_BLIK, 4) === "1"
+      ? { "payment_method_types[0]": "card", "payment_method_types[1]": "blik" }
+      : {}),
     customer: customerId,
     client_reference_id: tenantId,
     success_url: `${safeReturnUrl}${sep}stripe=success&session_id={CHECKOUT_SESSION_ID}`,

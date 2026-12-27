@@ -41,6 +41,13 @@ test("stripe: plan catalog formats BRL, PLN, NOK, EUR, USD accurately", () => {
   assert.equal(catalog.USD[0].priceMinor, 900);
   assert.equal(catalog.USD[1].priceMinor, 2700);
   assert.equal(formatMoneyMinor(9900, "NOK"), "99 kr");
+  for (const cur of ["BRL", "PLN", "NOK", "EUR", "USD", "GBP", "AUD", "CAD", "AED"]) {
+    assert.ok(Array.isArray(catalog[cur]), `Expected plans for ${cur}`);
+    assert.deepEqual(catalog[cur].map((p) => p.tier), ["solo", "studio", "clinic"]);
+  }
+  assert.equal(catalog.GBP[2].priceFormatted, "£59.00");
+  assert.equal(catalog.USD[2].priceFormatted, "$79.00");
+  assert.equal(catalog.AED[2].priceFormatted, "AED 289");
 });
 
 test("stripe: sanitizeReturnUrl blocks untrusted origins and allows bookei.app.br / alansmsolutions.com", () => {

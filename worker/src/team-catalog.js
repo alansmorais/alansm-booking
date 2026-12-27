@@ -1,4 +1,5 @@
 import { createFirestoreRest } from "./firestore-rest.js";
+import { professionalLimit } from "./plans.js";
 
 const clean=(v,n)=>typeof v==="string"?v.trim().replace(/\s+/g," ").slice(0,n):"";
 const validId=v=>typeof v==="string"&&v.length>0&&v.length<=128&&!v.includes("/");
@@ -8,7 +9,7 @@ const auditId=()=>crypto.randomUUID().replace(/-/g,"");
 const reserved=new Set(["admin","administrator","api","app","assets","auth","booking","dashboard","help","login","logout","public","register","root","settings","support","www"]);
 const slugify=v=>v.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,40);
 const sha256=async v=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(v)))].map(x=>x.toString(16).padStart(2,"0")).join("");
-async function verifyUser(claims,env){
+export async function verifyUser(claims,env){
  if(!env.FIREBASE_WEB_API_KEY)throw fail("internal","Configuração de autenticação indisponível.",500);
  const r=await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key="+encodeURIComponent(env.FIREBASE_WEB_API_KEY),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({idToken:claims.__idToken})});
  const j=await r.json().catch(()=>({})),u=j.users?.[0];
@@ -16,14 +17,14 @@ async function verifyUser(claims,env){
  if(u.disabled===true)throw fail("permission-denied","Esta conta está desativada.",403);
  return u;
 }
-async function withTx(env,fn){const tx=await createFirestoreRest({getAccessToken:env.getGoogleAccessToken}).begin();try{const out=await fn(tx);if(!tx.finished)await tx.commit();return out;}catch(e){await tx.rollback();throw e;}}
-async function manager(tx,uid,tenantId){
+export async function withTx(env,fn){const tx=await createFirestoreRest({getAccessToken:env.getGoogleAccessToken}).begin();try{const out=await fn(tx);if(!tx.finished)await tx.commit();return out;}catch(e){await tx.rollback();throw e;}}
+export async function manager(tx,uid,tenantId){
  if(!validId(tenantId))throw fail("invalid-argument","Empresa inválida.");
  const [t,m]=await Promise.all([tx.get("tenants/"+tenantId),tx.get("tenants/"+tenantId+"/members/"+uid)]);
  if(!t.exists||fields(t).status!=="active"||!m.exists||fields(m).status!=="active"||!["owner","admin"].includes(clean(fields(m).role,20)))throw fail("permission-denied","Não tem acesso a esta empresa.",403);
  return {tenant:fields(t),member:fields(m)};
 }
-async function reader(tx,uid,tenantId){
+export async function reader(tx,uid,tenantId){
  if(!validId(tenantId))throw fail("invalid-argument","Empresa inválida.");
  const [t,m]=await Promise.all([tx.get("tenants/"+tenantId),tx.get("tenants/"+tenantId+"/members/"+uid)]);
  if(!t.exists||fields(t).status!=="active"||!m.exists||fields(m).status!=="active"||!["owner","admin","staff"].includes(clean(fields(m).role,20)))throw fail("permission-denied","Não tem acesso a esta empresa.",403);
@@ -101,7 +102,8 @@ export async function saveCatalogItem(claims,input,env){
   await manager(tx,claims.sub,tenantId);
   const collection=kind==="service"?"services":"professionals",id=itemId||auditId(),path="tenants/"+tenantId+"/"+collection+"/"+id,old=await tx.get(path);
   if(itemId&&!old.exists)throw fail("not-found","Cadastro não encontrado.",404);
-  const prev=fields(old),data={tenantId,name:name||clean(prev.name,100),status,updatedBy:claims.sub};
+  if(kind==="professional"&&status==="active"&&fields(old).status!=="active"){const [tenantSnap,activePros]=await Promise.all([tx.get("tenants/"+tenantId),tx.query({from:[{collectionId:"professionals"}],where:{fieldFilter:{field:{fieldPath:"status"},op:"EQUAL",value:{stringValue:"active"}}},limit:100},"tenants/"+tenantId)]);const limit=professionalLimit(fields(tenantSnap));if(limit!==null&&activePros.length>=limit)throw fail("failed-precondition","Plan limit reached: your plan allows up to "+limit+" active professional"+(limit===1?"":"s")+". Upgrade your plan to add more.",412);}
+   const prev=fields(old),data={tenantId,name:name||clean(prev.name,100),status,updatedBy:claims.sub};
   if(kind==="service"&&status==="active")Object.assign(data,{durationMinutes:input.durationMinutes,priceMinor:input.priceMinor,currency:clean(input.currency,3).toUpperCase()});
   if(kind==="professional"&&input.color!==undefined)data.color=String(input.color);
   tx.transform(path,data,old.exists?["updatedAt"]:["createdAt","updatedAt"]);

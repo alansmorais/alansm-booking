@@ -1,4 +1,5 @@
 import { createFirestoreRest } from "./firestore-rest.js";
+import { billingCurrencyFor } from "./markets.js";
 import { dispatchAdminAlert } from "./notifications.js";
 import {
   formatBrlMinor,
@@ -34,10 +35,15 @@ export const FOUNDER_MAX_SLOTS = 10;
 export const FOUNDER_MAX_SLOTS_PL = 10;
 export const DEFAULT_BILLING_DAYS = 30;
 const DEFAULT_ADMIN_EMAILS = ["alanpkmorais@gmail.com"];
+const INTL_ACCESS_MESSAGES = {
+  "subscription-expired": "Your Bookei subscription has expired. Renew it from the Billing page to restore access.",
+  "trial-expired": "Your 7-day free trial has ended. Subscribe from the Billing page to keep using Bookei.",
+  suspended: "Access to this business is suspended. Please contact support@bookei.app.br."
+};
 
 export function inferTenantMarket(tenant = {}) {
   const explicit = typeof tenant.market === "string" ? tenant.market.trim().toLowerCase() : "";
-  if (explicit === "pl" || explicit === "br") return explicit;
+  if (explicit === "pl" || explicit === "br" || explicit === "intl") return explicit;
   const currency = typeof tenant.currency === "string" ? tenant.currency.trim().toUpperCase() : "";
   const timezone = typeof tenant.timezone === "string" ? tenant.timezone.trim() : "";
   if (currency === "PLN" || timezone === "Europe/Warsaw") return "pl";
@@ -101,7 +107,7 @@ export function buildPixBrCode({
   return withoutCrc + crc16Ccitt(withoutCrc);
 }
 
-export function evaluateTenantAccess(tenant = {}, nowMs = Date.now()) {
+function evaluateTenantAccessCore(tenant = {}, nowMs = Date.now()) {
   const market = inferTenantMarket(tenant);
   const isPl = market === "pl";
   const status = text(tenant.subscriptionStatus, 40) || "";
@@ -215,6 +221,12 @@ export function evaluateTenantAccess(tenant = {}, nowMs = Date.now()) {
   };
 }
 
+export function evaluateTenantAccess(tenant = {}, nowMs = Date.now()) {
+  const access = evaluateTenantAccessCore(tenant, nowMs);
+  if (access.market === "intl" && !access.allowed) return { ...access, message: INTL_ACCESS_MESSAGES[access.reason] || INTL_ACCESS_MESSAGES["trial-expired"] };
+  return access;
+}
+
 export function isPlatformAdmin(claims, env) {
   if (!claims || claims.email_verified !== true) return false;
   const email = String(claims.email || "").trim().toLowerCase();
@@ -319,9 +331,24 @@ export async function getBillingStatus(claims, input, env) {
     customerId: text(tenant.stripeCustomerId, 80),
     subscriptionId: text(tenant.stripeSubscriptionId, 80),
     planId: text(tenant.stripePlanId, 40) || "",
-    currency: text(tenant.stripeCurrency, 10).toUpperCase() || (isPl ? "PLN" : "BRL"),
+    currency: text(tenant.stripeCurrency, 10).toUpperCase() || (market === "intl" ? billingCurrencyFor(tenant.currency) : isPl ? "PLN" : "BRL"),
     plans: getStripePlansCatalog({ founderEligibleBr: founderEligibleBrAll, founderEligiblePl: founderEligiblePlAll })
   };
+
+  if (market === "intl") {
+    return {
+      ok: true,
+      market: "intl",
+      paymentMethod: "stripe",
+      tenant: { tenantId, name: text(tenant.name, 80), slug: text(tenant.slug, 40), role: member.role, market: "intl" },
+      access,
+      offer: null,
+      stripe: stripeInfo,
+      pix: null,
+      blik: null,
+      asaas: null
+    };
+  }
 
   if (isPl) {
     const blikPhone = text(env?.BLIK_PHONE, 30) || BLIK_PHONE;
