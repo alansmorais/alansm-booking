@@ -3,7 +3,7 @@ import { createAppointment } from "./appointments.js";
 import { cancelAppointment } from "./cancellations.js";
 import { saveScheduleSettings, saveScheduleException, saveScheduleBlock, getScheduleSettings } from "./schedules.js";
 import { getTenantCatalog, getAgendaAppointments, getTenantClients, saveTenantClient } from "./tenant-data.js";
-import { createMemberInvitation, acceptMemberInvitation, updateMemberAccess, getTenantMembers, saveCatalogItem, updateAppointmentStatus } from "./team-catalog.js";
+import { createMemberInvitation, acceptMemberInvitation, updateMemberAccess, getTenantMembers, saveCatalogItem, updateAppointmentStatus, saveAppointmentNotes } from "./team-catalog.js";
 import { getPublicBookingPage, getPublicAvailability, createPublicAppointment } from "./public-booking.js";
 import { evaluateTenantAccess, getBillingStatus, reportPixPayment, adminListTenants, adminUpdateSubscription } from "./billing.js";
 import { createAsaasPixSubscription, handleAsaasWebhook } from "./asaas.js";
@@ -11,7 +11,7 @@ import { createStripeCheckoutSession, createStripePortalSession, handleStripeWeb
 import { getEspacoAngelicaBillingStatus, createEspacoAngelicaAsaasCharge } from "./espaco-angelica-billing.js";
 import { getSalaoMichellyPublicStatus, getSalaoMichellyBillingStatus, createSalaoMichellyAsaasCharge } from "./salao-michelly-billing.js";
 import { notifyRegistration } from "./notifications.js";
-import { getPublicAppointment, cancelPublicAppointment, getNotificationSettings, saveNotificationSettings, getTenantWaitlist } from "./manage-booking.js";
+import { getPublicAppointment, cancelPublicAppointment, getNotificationSettings, saveNotificationSettings, getIntakeSettings, saveIntakeSettings, getTenantWaitlist } from "./manage-booking.js";
 import { joinWaitlist, runReminders } from "./customer-flow.js";
 const PROJECT_ID = "gen-lang-client-0623364466";
 const FIREBASE_ISSUER = `https://securetoken.google.com/${PROJECT_ID}`;
@@ -357,6 +357,9 @@ export default {
         else if (url.pathname === "/api/cancelAppointment") result = await cancelAppointment(authClaims, body, { ...env, getGoogleAccessToken: () => getGoogleAccessToken(env) }, ctx);
         else if (url.pathname === "/api/getNotificationSettings") result = await getNotificationSettings(authClaims, body, apiEnv);
         else if (url.pathname === "/api/saveNotificationSettings") result = await saveNotificationSettings(authClaims, body, apiEnv);
+        else if (url.pathname === "/api/getIntakeSettings") result = await getIntakeSettings(authClaims, body, apiEnv);
+        else if (url.pathname === "/api/saveIntakeSettings") result = await saveIntakeSettings(authClaims, body, apiEnv);
+        else if (url.pathname === "/api/saveAppointmentNotes") result = await saveAppointmentNotes(authClaims, body, apiEnv);
         else if (url.pathname === "/api/getTenantWaitlist") result = await getTenantWaitlist(authClaims, body, apiEnv);
         else if (url.pathname === "/api/saveScheduleSettings") result = await saveScheduleSettings(authClaims, body, { ...env, getGoogleAccessToken: () => getGoogleAccessToken(env) });
         else if (url.pathname === "/api/saveScheduleException") result = await saveScheduleException(authClaims, body, { ...env, getGoogleAccessToken: () => getGoogleAccessToken(env) });

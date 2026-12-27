@@ -125,3 +125,17 @@ export async function updateAppointmentStatus(claims,input,env){
   return {ok:true,appointmentId,status};
  });
 }
+export async function saveAppointmentNotes(claims,input,env){
+ const tenantId=clean(input?.tenantId,128),appointmentId=clean(input?.appointmentId,128);
+ const notes=typeof input?.notes==="string"?input.notes.trim().slice(0,1000):"";
+ if(!validId(tenantId)||!validId(appointmentId))throw fail("invalid-argument","Empresa ou agendamento inválido.");
+ await verifyUser(claims,env);
+ return withTx(env,async tx=>{
+  await reader(tx,claims.sub,tenantId);
+  const path="tenants/"+tenantId+"/appointments/"+appointmentId,appt=await tx.get(path);
+  if(!appt.exists)throw fail("not-found","Agendamento não encontrado.",404);
+  tx.transform(path,{notes,updatedBy:claims.sub},["updatedAt"],{merge:true});
+  tx.transform("tenants/"+tenantId+"/auditLog/"+auditId(),{tenantId,actorUid:claims.sub,action:"appointment.notes_updated",resourceType:"appointment",resourceId:appointmentId},["createdAt"]);
+  return {ok:true,appointmentId,notes};
+ });
+}

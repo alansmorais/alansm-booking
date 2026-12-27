@@ -51,6 +51,7 @@ let activeWorkspaceName="Barbearia Modelo";
 let firebaseWorkspaceAdapter=null;
 let firebaseWorkspaceSession=null;
 let firebaseCatalog=null;
+let firebaseAppointmentsById=new Map();
 let firebaseLoadVersion=0;
 let firebaseMode=false;
 const workspaceSelect=document.getElementById("workspaceSelect");
@@ -89,7 +90,10 @@ workspaceSelect.addEventListener("change",async()=>{
   render();toast("Espaço de trabalho alterado.");
  }catch(error){toast(error.message);workspaceSelect.value=workspaceAdapter.getSession().selectedTenantId||"";}
 });
-const titles={team:t("Equipe e acessos","Zespół i dostępy"),overview:t("Visão geral","Przegląd"),calendar:t("Agenda semanal","Grafik tygodniowy"),appointments:t("Agendamentos","Rezerwacje"),professionals:t("Profissionais","Specjaliści"),services:t("Serviços","Usługi"),clients:t("Clientes","Klienci"),"public-page":t("Página de reservas","Strona rezerwacji"),settings:t("Configurações","Ustawienia"),billing:t("Plano e Pix","Plan i BLIK"),"platform-admin":t("Assinaturas (Admin)","Subskrypcje (Admin)")};
+function getViewTitles(){
+ return {team:t("Equipe e acessos","Zespół i dostępy","Team & access"),overview:t("Visão geral","Przegląd","Overview"),calendar:t("Agenda semanal","Grafik tygodniowy","Weekly calendar"),appointments:t("Agendamentos","Rezerwacje","Appointments"),professionals:t("Profissionais","Specjaliści","Practitioners"),services:t("Serviços","Usługi","Services"),clients:t("Clientes","Klienci","Clients"),"public-page":t("Página de reservas","Strona rezerwacji","Booking page"),settings:t("Configurações","Ustawienia","Settings"),billing:t("Plano e Pix","Plan i BLIK","Plan & Billing"),"platform-admin":t("Assinaturas (Admin)","Subskrypcje (Admin)","Subscriptions (Admin)")};
+}
+const titles={team:t("Equipe e acessos","Zespół i dostępy","Team & access"),overview:t("Visão geral","Przegląd","Overview"),calendar:t("Agenda semanal","Grafik tygodniowy","Weekly calendar"),appointments:t("Agendamentos","Rezerwacje","Appointments"),professionals:t("Profissionais","Specjaliści","Practitioners"),services:t("Serviços","Usługi","Services"),clients:t("Clientes","Klienci","Clients"),"public-page":t("Página de reservas","Strona rezerwacji","Booking page"),settings:t("Configurações","Ustawienia","Settings"),billing:t("Plano e Pix","Plan i BLIK","Plan & Billing"),"platform-admin":t("Assinaturas (Admin)","Subskrypcje (Admin)","Subscriptions (Admin)")};
 const content=document.getElementById("content");
 const escapeHTML=value=>String(value??"").replace(/[&<>\"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
 function formatDateBr(iso){
@@ -450,7 +454,7 @@ function renderFirebaseView(){
  const version=++firebaseLoadVersion,tenantId=firebaseWorkspaceAdapter?.getSelectedTenantId();
  const activeTenant=(firebaseWorkspaceSession?.tenants||[]).find(t=>t.tenantId===tenantId)||null;
  if(state.view==="platform-admin"){
-  document.getElementById("breadcrumbTitle").textContent=titles["platform-admin"];
+  document.getElementById("breadcrumbTitle").textContent=getViewTitles()["platform-admin"];
   document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view==="platform-admin"));
   content.innerHTML=heading("A carregar assinaturas...","A consultar todas as empresas da plataforma.")+'<div class="panel settings-card">A carregar painel administrativo...</div>';
   (async()=>{
@@ -468,7 +472,7 @@ function renderFirebaseView(){
  if(activeTenant&&activeTenant.accessAllowed===false&&state.view!=="billing"){
   state.view="billing";
  }
- document.getElementById("breadcrumbTitle").textContent=titles[state.view]||"Visão geral";
+ document.getElementById("breadcrumbTitle").textContent=getViewTitles()[state.view]||t("Visão geral","Przegląd","Overview");
  document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===state.view));
  if(!tenantId){content.innerHTML=heading("Selecione uma empresa","Escolha um espaço de trabalho para carregar os dados.")+'<div class="panel settings-card">Esta conta tem mais de uma empresa. Selecione uma no menu lateral.</div>';return;}
  if(state.view==="billing"){
@@ -487,15 +491,16 @@ function renderFirebaseView(){
   })();
   return;
  }
- content.innerHTML=heading(t("A carregar dados...","Ładowanie danych..."),t("A consultar o espaço de trabalho selecionado.","Pobieranie danych wybranej firmy."))+'<div class="panel settings-card">'+t("A carregar informações do Firebase...","Ładowanie informacji z systemu...")+'</div>';
+ content.innerHTML=heading(t("A carregar dados...","Ładowanie danych...","Loading workspace..."),t("A consultar o espaço de trabalho selecionado.","Pobieranie danych wybranej firmy.","Fetching live clinic data."))+'<div class="panel settings-card">'+t("A carregar informações do Firebase...","Ładowanie informacji z systemu...","Loading from server...")+'</div>';
  (async()=>{
   try{
-   const [catalog,agendaResult,scheduleSettings,notifSettings,waitlistResult]=await Promise.all([
+   const [catalog,agendaResult,scheduleSettings,notifSettings,waitlistResult,intakeResult]=await Promise.all([
     firebaseCatalog?Promise.resolve(firebaseCatalog):firebaseWorkspaceAdapter.getCatalog({tenantId}),
     firebaseWorkspaceAdapter.getAgenda({tenantId,startAtMs:Date.now()-7*86400000,endAtMs:Date.now()+24*86400000}),
     (state.view==="settings"||state.view==="calendar")?firebaseWorkspaceAdapter.getScheduleSettings({tenantId}).catch(()=>null):Promise.resolve(null),
     state.view==="settings"?firebaseWorkspaceAdapter.getNotificationSettings({tenantId}).catch(()=>null):Promise.resolve(null),
-    state.view==="settings"?firebaseWorkspaceAdapter.getTenantWaitlist({tenantId}).catch(()=>({entries:[]})):Promise.resolve({entries:[]})
+    state.view==="settings"?firebaseWorkspaceAdapter.getTenantWaitlist({tenantId}).catch(()=>({entries:[]})):Promise.resolve({entries:[]}),
+    state.view==="settings"?firebaseWorkspaceAdapter.getIntakeSettings({tenantId}).catch(()=>null):Promise.resolve(null)
    ]);
    if(version!==firebaseLoadVersion)return;
    firebaseCatalog=catalog;
@@ -504,6 +509,7 @@ function renderFirebaseView(){
    const proName=id=>pros.find(p=>p.id===id)?.name||t("Profissional","Specjalista");
    const serviceName=id=>services.find(s=>s.id===id)?.name||t("Serviço","Usługa");
    const items=Array.isArray(agendaResult.appointments)?agendaResult.appointments:[];
+   firebaseAppointmentsById=new Map(items.map(a=>[a.id,{...a,serviceName:serviceName(a.serviceId),proName:proName(a.professionalId)}]));
    updateAppointmentsBadge(items.length);
    const pendingNotifications=items.filter(a=>a.status==="pending").map(a=>({
     id:"appt-pending-"+a.id,
@@ -521,47 +527,55 @@ function renderFirebaseView(){
    }
    const money=(minor,currency)=>Number.isSafeInteger(minor)?new Intl.NumberFormat(I18N.locale,{style:"currency",currency:currency||activeTenant?.currency||I18N.defaultCurrency}).format(minor/100):"—";
    const dateTime=a=>new Date(a.startAtMs).toLocaleString(I18N.locale,{dateStyle:"short",timeStyle:"short"});
-   const statusLabel={booked:t("Reservado","Zarezerwowana"),confirmed:t("Confirmado","Potwierdzona"),pending:t("Pendente","Oczekująca"),cancelled:t("Cancelado","Anulowana"),completed:t("Concluído","Zakończona"),no_show:t("Não compareceu","Nieobecność")};
+   const statusLabel={booked:t("Reservado","Zarezerwowana","Booked"),confirmed:t("Confirmado","Potwierdzona","Confirmed"),pending:t("Pendente","Oczekująca","Pending"),cancelled:t("Cancelado","Anulowana","Cancelled"),completed:t("Concluído","Zakończona","Completed"),no_show:t("Não compareceu","Nieobecność","No-show")};
    const rowItems=items.slice().sort((a,b)=>a.startAtMs-b.startAtMs).map(a=>{
      const isTerminal=["cancelled","completed","no_show"].includes(a.status);
-     const cName = a.clientName || (a.clientId?t("Cliente","Klient")+" · "+a.clientId.slice(0,7):t("Cliente não identificado","Klient anonimowy"));
+     const cName = a.clientName || (a.clientId?t("Cliente","Klient","Client")+" · "+a.clientId.slice(0,7):t("Cliente não identificado","Klient anonimowy","Guest client"));
+     const hasIntake=(Array.isArray(a.intakeAnswers)&&a.intakeAnswers.length>0)||Boolean(a.consentAcceptedAt);
+     const notesBtn='<button class="secondary-btn" style="padding:4px 8px;font-size:10px;" data-action="open-appointment-notes" data-id="'+escapeHTML(a.id)+'">'+(hasIntake?t("Ficha ✓","Ankieta ✓","Intake ✓"):t("Notas","Notatki","Notes"))+'</button>';
      return [
        "<strong>"+escapeHTML(dateTime(a))+"</strong>",
        escapeHTML(cName),
        escapeHTML(serviceName(a.serviceId)),escapeHTML(proName(a.professionalId)),
        '<span class="status '+(a.status==="cancelled"?"cancelled":a.status==="pending"?"pending":"")+'">'+escapeHTML(statusLabel[a.status]||a.status)+'</span>',
-       isTerminal ? '<small style="color:#8a94a5;">'+t("Finalizado","Zakończona")+'</small>' :
-         ('<button class="secondary-btn" style="padding:4px 8px;font-size:10px;" data-action="update-appointment-status" data-id="'+escapeHTML(a.id)+'" data-status="completed">'+t("Concluir","Zakończ")+'</button> '+
-          '<button class="secondary-btn" style="padding:4px 8px;font-size:10px;" data-action="update-appointment-status" data-id="'+escapeHTML(a.id)+'" data-status="no_show">'+t("Não compareceu","Nieobecność")+'</button> '+
-          '<button class="secondary-btn" style="padding:4px 8px;font-size:10px;" data-action="cancel-firebase-appointment" data-id="'+escapeHTML(a.id)+'">'+t("Cancelar","Anuluj")+'</button>')
+       isTerminal ? notesBtn+' <small style="color:#8a94a5;">'+t("Finalizado","Zakończona","Closed")+'</small>' :
+         (notesBtn+' '+
+          '<button class="secondary-btn" style="padding:4px 8px;font-size:10px;" data-action="update-appointment-status" data-id="'+escapeHTML(a.id)+'" data-status="completed">'+t("Concluir","Zakończ","Complete")+'</button> '+
+          '<button class="secondary-btn" style="padding:4px 8px;font-size:10px;" data-action="update-appointment-status" data-id="'+escapeHTML(a.id)+'" data-status="no_show">'+t("Não compareceu","Nieobecność","No-show")+'</button> '+
+          '<button class="secondary-btn" style="padding:4px 8px;font-size:10px;" data-action="cancel-firebase-appointment" data-id="'+escapeHTML(a.id)+'">'+t("Cancelar","Anuluj","Cancel")+'</button>')
      ];
    });
-   const tableHtml=(headers,rows)=>'<div class="panel table-wrap"><table class="data-table"><thead><tr>'+headers.map(h=>"<th>"+h+"</th>").join("")+'</tr></thead><tbody>'+(rows.length?rows.map(r=>"<tr>"+r.map(c=>"<td>"+c+"</td>").join("")+"</tr>").join(""):'<tr><td colspan="'+headers.length+'" class="empty-state">'+t("Nenhum registo encontrado.","Brak wyników.")+'</td></tr>')+'</tbody></table></div>';
+   const tableHtml=(headers,rows)=>'<div class="panel table-wrap"><table class="data-table"><thead><tr>'+headers.map(h=>"<th>"+h+"</th>").join("")+'</tr></thead><tbody>'+(rows.length?rows.map(r=>"<tr>"+r.map(c=>"<td>"+c+"</td>").join("")+"</tr>").join(""):'<tr><td colspan="'+headers.length+'" class="empty-state">'+t("Nenhum registo encontrado.","Brak wyników.","No records found.")+'</td></tr>')+'</tbody></table></div>';
    const firebaseModeLabel=window.BookingFirebaseRuntime?.mode==="firebase-emulator"?"Firebase Emulator":"Firebase";
-   const firebaseModeDescription=window.BookingFirebaseRuntime?.mode==="firebase-emulator"?t("Esta integração utiliza emuladores locais.","Połączenie z lokalnym emulatorem."):t("Esta integração utiliza o projeto Firebase configurado.","Dane firmy są bezpiecznie zapisywane w chmurze.");
-   const demoNotice=I18N.isPl?'<div class="demo-banner">Dane pobrane z '+firebaseModeLabel+'. '+firebaseModeDescription+'</div>':'<div class="demo-banner">Dados carregados do '+firebaseModeLabel+'. Nenhum dado fictício será exibido aqui. '+firebaseModeDescription+'</div>';
+   const firebaseModeDescription=window.BookingFirebaseRuntime?.mode==="firebase-emulator"?t("Esta integração utiliza emuladores locais.","Połączenie z lokalnym emulatorem.","Connected to local emulators."):t("Esta integração utiliza o projeto Firebase configurado.","Dane firmy są bezpiecznie zapisywane w chmurze.","Clinic data is saved securely in the cloud.");
+   const demoNotice=I18N.isPl?'<div class="demo-banner">Dane pobrane z '+firebaseModeLabel+'. '+firebaseModeDescription+'</div>':I18N.isEn?'<div class="demo-banner">Connected to '+firebaseModeLabel+'. '+firebaseModeDescription+'</div>':'<div class="demo-banner">Dados carregados do '+firebaseModeLabel+'. Nenhum dado fictício será exibido aqui. '+firebaseModeDescription+'</div>';
    let body="";
    if(state.view==="overview"){
     let trialBanner="";
     const isPlTenant=activeTenant?.market==="pl"||I18N.isPl;
+    const isIntlTenant=activeTenant?.market==="intl"||I18N.isEn;
     if(activeTenant&&activeTenant.subscriptionStatus==="trialing"){
      const daysLeft=Number.isFinite(activeTenant.daysRemaining)?activeTenant.daysRemaining:7;
-     trialBanner=isPlTenant
+     trialBanner=isIntlTenant
+      ?'<div class="trial-banner"><div><strong>Free trial active · '+daysLeft+' day'+(daysLeft===1?'':'s')+' remaining</strong><small>Choose Studio or Clinic in Plan &amp; Billing before your trial ends to keep online bookings active with 0% commission.</small></div><button type="button" class="primary-btn" data-view="billing">View plans &amp; billing →</button></div>'
+      :isPlTenant
       ?'<div class="trial-banner"><div><strong>Okres próbny aktywny · pozostało '+daysLeft+' '+(daysLeft===1?'dzień':'dni')+'</strong><small>Zarezerwuj ofertę startową (10 pierwszych firm) za 20,00 zł/mies. przez BLIK na telefon (786 847 620).</small></div><button type="button" class="primary-btn" data-view="billing">Zobacz ofertę 20 PLN i BLIK →</button></div>'
       :'<div class="trial-banner"><div><strong>Teste gratuito ativo · '+daysLeft+' dia'+(daysLeft===1?'':'s')+' restante'+(daysLeft===1?'':'s')+'</strong><small>Garanta a oferta de lançamento (10 primeiros clientes) por R$ 20,00/mês via Pix antes do término.</small></div><button type="button" class="primary-btn" data-view="billing">Ver oferta R$ 20/mês e Pix →</button></div>';
     }else if(activeTenant&&activeTenant.subscriptionStatus==="active"&&Number.isFinite(activeTenant.daysRemaining)&&activeTenant.daysRemaining<=5){
-     trialBanner=isPlTenant
+     trialBanner=isIntlTenant
+      ?'<div class="trial-banner"><div><strong>Renewal coming up · '+activeTenant.daysRemaining+' day'+(activeTenant.daysRemaining===1?'':'s')+' remaining</strong><small>Manage your Stripe subscription in Plan &amp; Billing to avoid interruption.</small></div><button type="button" class="secondary-btn" data-view="billing">Manage billing →</button></div>'
+      :isPlTenant
       ?'<div class="trial-banner"><div><strong>Zbliża się odnowienie · pozostało '+activeTenant.daysRemaining+' '+(activeTenant.daysRemaining===1?'dzień':'dni')+'</strong><small>Przedłuż dostęp przelewem BLIK, aby panel i strona rezerwacji pozostały aktywne.</small></div><button type="button" class="secondary-btn" data-view="billing">Odnów przez BLIK →</button></div>'
       :'<div class="trial-banner"><div><strong>Renovação próxima · '+activeTenant.daysRemaining+' dia'+(activeTenant.daysRemaining===1?'':'s')+' restante'+(activeTenant.daysRemaining===1?'':'s')+'</strong><small>Renove via Pix para manter o painel e sua página pública sempre ativos.</small></div><button type="button" class="secondary-btn" data-view="billing">Renovar via Pix →</button></div>';
     }
-    body=heading(t("Visão geral","Przegląd"),t("Resumo dos dados reais desta empresa.","Podsumowanie bieżącej działalności Twojej firmy."),'<button class="primary-btn" data-action="new-firebase-appointment">'+t("＋ Novo agendamento","＋ Nowa rezerwacja")+'</button>')+
+    body=heading(t("Visão geral","Przegląd","Overview"),t("Resumo dos dados reais desta empresa.","Podsumowanie bieżącej działalności Twojej firmy.","Live summary of your clinic schedule and team."),'<button class="primary-btn" data-action="new-firebase-appointment">'+t("＋ Novo agendamento","＋ Nowa rezerwacja","＋ New appointment")+'</button>')+
      trialBanner+
-     '<div class="stats-grid"><div class="stat-card"><div class="stat-top">'+t("Agendamentos no período","Rezerwacje w okresie")+'</div><div class="stat-value">'+items.length+'</div><div class="stat-foot">'+t("Consulta limitada a 31 dias","Zakres 31 dni")+'</div></div><div class="stat-card"><div class="stat-top">'+t("Profissionais ativos","Aktywni specjaliści")+'</div><div class="stat-value">'+pros.length+'</div><div class="stat-foot">'+t("Catálogo da empresa","Zespół firmy")+'</div></div><div class="stat-card"><div class="stat-top">'+t("Serviços ativos","Aktywne usługi")+'</div><div class="stat-value">'+services.length+'</div><div class="stat-foot">'+t("Catálogo da empresa","Oferta firmy")+'</div></div></div>'+
-     '<div class="panel settings-card"><h2>'+t("Agendamentos recentes","Najbliższe rezerwacje")+'</h2>'+tableHtml([t("DATA / HORÁRIO","DATA / GODZINA"),t("CLIENTE","KLIENT"),t("SERVIÇO","USŁUGA"),t("PROFISSIONAL","SPECJALISTA"),t("ESTADO","STATUS"),t("AÇÕES","AKCJE")],rowItems.slice(0,8))+'</div>';
+     '<div class="stats-grid"><div class="stat-card"><div class="stat-top">'+t("Agendamentos no período","Rezerwacje w okresie","Bookings (31 days)")+'</div><div class="stat-value">'+items.length+'</div><div class="stat-foot">'+t("Consulta limitada a 31 dias","Zakres 31 dni","31-day rolling window")+'</div></div><div class="stat-card"><div class="stat-top">'+t("Profissionais ativos","Aktywni specjaliści","Active practitioners")+'</div><div class="stat-value">'+pros.length+'</div><div class="stat-foot">'+t("Catálogo da empresa","Zespół firmy","Clinic team")+'</div></div><div class="stat-card"><div class="stat-top">'+t("Serviços ativos","Aktywne usługi","Active services")+'</div><div class="stat-value">'+services.length+'</div><div class="stat-foot">'+t("Catálogo da empresa","Oferta firmy","Service menu")+'</div></div></div>'+
+     '<div class="panel settings-card"><h2>'+t("Agendamentos recentes","Najbliższe rezerwacje","Upcoming appointments")+'</h2>'+tableHtml([t("DATA / HORÁRIO","DATA / GODZINA","DATE / TIME"),t("CLIENTE","KLIENT","CLIENT"),t("SERVIÇO","USŁUGA","SERVICE"),t("PROFISSIONAL","SPECJALISTA","PRACTITIONER"),t("ESTADO","STATUS","STATUS"),t("AÇÕES","AKCJE","ACTIONS")],rowItems.slice(0,8))+'</div>';
    }else if(state.view==="calendar"){
     const anchor=addDays(isoDate(today),state.weekOffset*7);
     const dates=availability.weekDates(anchor);
-    const labels=I18N.isPl?["Pon","Wt","Śr","Czw","Pt","Sob","Nd"]:["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"];
+    const labels=I18N.isPl?["Pon","Wt","Śr","Czw","Pt","Sob","Nd"]:I18N.isEn?["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]:["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"];
     const fmt=d=>new Date(d+"T12:00:00").toLocaleDateString(I18N.locale,{day:"2-digit",month:"2-digit"});
     const people=pros.map(p=>p.name);
     const filter=state.calendarProfessional;
@@ -608,33 +622,33 @@ function renderFirebaseView(){
       '</div>';
     }).join("");
 
-    body=heading(t("Agenda semanal","Grafik tygodniowy"),t("Visualize horários, reservas e bloqueios da equipa.","Przeglądaj godziny pracy, rezerwacje i blokady zespołu."),'<button class="primary-btn" data-action="new-firebase-appointment">'+t("＋ Novo agendamento","＋ Nowa rezerwacja")+'</button>')+
+    body=heading(t("Agenda semanal","Grafik tygodniowy","Weekly calendar"),t("Visualize horários, reservas e bloqueios da equipa.","Przeglądaj godziny pracy, rezerwacje i blokady zespołu.","View clinic hours, bookings, and time blocks."),'<button class="primary-btn" data-action="new-firebase-appointment">'+t("＋ Novo agendamento","＋ Nowa rezerwacja","＋ New appointment")+'</button>')+
       '<div class="calendar-toolbar"><div class="toolbar">'+
-      '<button class="secondary-btn" data-action="week-prev">'+t("← Anterior","← Poprzedni")+'</button>'+
-      '<button class="secondary-btn" data-action="week-current">'+t("Esta semana","Ten tydzień")+'</button>'+
-      '<button class="secondary-btn" data-action="week-next">'+t("Próxima →","Następny →")+'</button>'+
-      '</div><label class="filter-label">'+t("Profissional","Specjalista")+' <select id="calendarProfessional"><option value="Todos">'+t("Todos","Wszyscy")+'</option>'+
+      '<button class="secondary-btn" data-action="week-prev">'+t("← Anterior","← Poprzedni","← Previous")+'</button>'+
+      '<button class="secondary-btn" data-action="week-current">'+t("Esta semana","Ten tydzień","This week")+'</button>'+
+      '<button class="secondary-btn" data-action="week-next">'+t("Próxima →","Następny →","Next →")+'</button>'+
+      '</div><label class="filter-label">'+t("Profissional","Specjalista","Practitioner")+' <select id="calendarProfessional"><option value="Todos">'+t("Todos","Wszyscy","All")+'</option>'+
       people.map(p=>'<option '+(p===filter?"selected":"")+'>'+escapeHTML(p)+'</option>').join("")+
       '</select></label></div><div class="week-grid">'+columns+'</div>'+
-      '<div class="schedule-legend"><span><i></i> '+t("Confirmado","Potwierdzona")+'</span><span><i class="pending-dot"></i> '+t("Pendente","Oczekująca")+'</span><span><i class="blocked-dot"></i> '+t("Bloqueio","Blokada")+'</span></div>';
+      '<div class="schedule-legend"><span><i></i> '+t("Confirmado","Potwierdzona","Confirmed")+'</span><span><i class="pending-dot"></i> '+t("Pendente","Oczekująca","Pending")+'</span><span><i class="blocked-dot"></i> '+t("Bloqueio","Blokada","Blocked")+'</span></div>';
    }else if(state.view==="appointments"){
-    body=heading(t("Agendamentos","Rezerwacje"),t("Registos devolvidos pelo backend da empresa.","Lista wszystkich rezerwacji Twojej firmy."),'<button class="primary-btn" data-action="new-firebase-appointment">'+t("＋ Novo agendamento","＋ Nowa rezerwacja")+'</button>')+
-     '<div class="toolbar"><input class="search-input" id="search" placeholder="'+t("Pesquisar serviço ou profissional...","Szukaj klienta, usługi lub specjalisty...")+'" value="'+escapeHTML(state.query)+'"></div>'+
-     tableHtml([t("DATA / HORÁRIO","DATA / GODZINA"),t("CLIENTE","KLIENT"),t("SERVIÇO","USŁUGA"),t("PROFISSIONAL","SPECJALISTA"),t("ESTADO","STATUS"),t("AÇÕES","AKCJE")],rowItems.filter(r=>r.join(" ").toLowerCase().includes(state.query.toLowerCase())));
+    body=heading(t("Agendamentos","Rezerwacje","Appointments"),t("Registos devolvidos pelo backend da empresa.","Lista wszystkich rezerwacji Twojej firmy.","Manage appointments, intake forms, and session notes."),'<button class="primary-btn" data-action="new-firebase-appointment">'+t("＋ Novo agendamento","＋ Nowa rezerwacja","＋ New appointment")+'</button>')+
+     '<div class="toolbar"><input class="search-input" id="search" placeholder="'+t("Pesquisar serviço ou profissional...","Szukaj klienta, usługi lub specjalisty...","Search client, service, or practitioner...")+'" value="'+escapeHTML(state.query)+'"></div>'+
+     tableHtml([t("DATA / HORÁRIO","DATA / GODZINA","DATE / TIME"),t("CLIENTE","KLIENT","CLIENT"),t("SERVIÇO","USŁUGA","SERVICE"),t("PROFISSIONAL","SPECJALISTA","PRACTITIONER"),t("ESTADO","STATUS","STATUS"),t("AÇÕES","AKCJE","ACTIONS")],rowItems.filter(r=>r.join(" ").toLowerCase().includes(state.query.toLowerCase())));
    }else if(state.view==="professionals"){
-    body=heading(t("Profissionais","Specjaliści"),t("Cadastre, edite ou desative membros da equipa.","Dodawaj, edytuj lub dezaktywuj członków zespołu."))+
-     '<div class="panel settings-card"><form id="firebaseProfessionalForm" class="form-grid"><input type="hidden" name="itemId"><label>'+t("Nome","Imię i nazwisko")+'<input name="name" required minlength="2" maxlength="100"></label><label>'+t("Cor","Kolor")+'<input name="color" type="color" value="#336699"></label><button class="primary-btn" type="submit">'+t("Guardar profissional","Zapisz specjalistę")+'</button><button class="secondary-btn" type="button" data-action="clear-catalog-form">'+t("Limpar","Wyczyść")+'</button></form></div>'+
-     tableHtml([t("PROFISSIONAL","SPECJALISTA"),t("ESTADO","STATUS"),t("AÇÕES","AKCJE")],pros.map(p=>["<strong>"+escapeHTML(p.name)+"</strong>",'<span class="status">'+escapeHTML(p.status==="active"?t("Ativo","Aktywny"):(p.status||t("Ativo","Aktywny")))+'</span>','<button class="secondary-btn" data-action="edit-catalog" data-kind="professional" data-id="'+escapeHTML(p.id)+'" data-name="'+escapeHTML(p.name)+'" data-color="'+escapeHTML(p.color||"#336699")+'">'+t("Editar","Edytuj")+'</button> <button class="secondary-btn" data-action="deactivate-catalog" data-kind="professional" data-id="'+escapeHTML(p.id)+'">'+t("Desativar","Dezaktywuj")+'</button>']));
+    body=heading(t("Profissionais","Specjaliści","Practitioners"),t("Cadastre, edite ou desative membros da equipa.","Dodawaj, edytuj lub dezaktywuj członków zespołu.","Add, edit, or deactivate practitioners in your clinic."))+
+     '<div class="panel settings-card"><form id="firebaseProfessionalForm" class="form-grid"><input type="hidden" name="itemId"><label>'+t("Nome","Imię i nazwisko","Name")+'<input name="name" required minlength="2" maxlength="100"></label><label>'+t("Cor","Kolor","Calendar color")+'<input name="color" type="color" value="#336699"></label><button class="primary-btn" type="submit">'+t("Guardar profissional","Zapisz specjalistę","Save practitioner")+'</button><button class="secondary-btn" type="button" data-action="clear-catalog-form">'+t("Limpar","Wyczyść","Clear")+'</button></form></div>'+
+     tableHtml([t("PROFISSIONAL","SPECJALISTA","PRACTITIONER"),t("ESTADO","STATUS","STATUS"),t("AÇÕES","AKCJE","ACTIONS")],pros.map(p=>["<strong>"+escapeHTML(p.name)+"</strong>",'<span class="status">'+escapeHTML(p.status==="active"?t("Ativo","Aktywny","Active"):(p.status||t("Ativo","Aktywny","Active")))+'</span>','<button class="secondary-btn" data-action="edit-catalog" data-kind="professional" data-id="'+escapeHTML(p.id)+'" data-name="'+escapeHTML(p.name)+'" data-color="'+escapeHTML(p.color||"#336699")+'">'+t("Editar","Edytuj","Edit")+'</button> <button class="secondary-btn" data-action="deactivate-catalog" data-kind="professional" data-id="'+escapeHTML(p.id)+'">'+t("Desativar","Dezaktywuj","Deactivate")+'</button>']));
    }else if(state.view==="services"){
     const defCur=activeTenant?.currency||I18N.defaultCurrency||"PLN";
-    body=heading(t("Serviços","Usługi"),t("Cadastre preços e duração, edite ou desative serviços.","Dodawaj ceny i czas trwania usług, edytuj lub dezaktywuj."))+
-     '<div class="panel settings-card"><form id="firebaseServiceForm" class="form-grid"><input type="hidden" name="itemId"><label>'+t("Nome","Nazwa usługi")+'<input name="name" required minlength="2" maxlength="100"></label><label>'+t("Duração (minutos)","Czas trwania (minuty)")+'<input name="durationMinutes" type="number" min="5" max="480" step="5" value="30" required></label><label>'+t("Preço (unidades mínimas)","Cena (w groszach)")+'<input name="priceMinor" type="number" min="0" step="1" value="5000" required></label><label>'+t("Moeda","Waluta")+'<input name="currency" value="'+escapeHTML(defCur)+'" minlength="3" maxlength="3" required></label><button class="primary-btn" type="submit">'+t("Guardar serviço","Zapisz usługę")+'</button><button class="secondary-btn" type="button" data-action="clear-catalog-form">'+t("Limpar","Wyczyść")+'</button></form><small>'+t("Exemplo: 5000 = 50,00 "+defCur+".","Przykład: 5000 = 50,00 "+defCur+".")+'</small></div>'+
-     tableHtml([t("SERVIÇO","USŁUGA"),t("DURAÇÃO","CZAS"),t("PREÇO","CENA"),t("ESTADO","STATUS"),t("AÇÕES","AKCJE")],services.map(s=>["<strong>"+escapeHTML(s.name)+"</strong>",(s.durationMinutes??"—")+" min",escapeHTML(money(s.priceMinor,s.currency)),'<span class="status">'+escapeHTML(s.status==="active"?t("Ativo","Aktywna"):(s.status||t("Ativo","Aktywna")))+'</span>','<button class="secondary-btn" data-action="edit-catalog" data-kind="service" data-id="'+escapeHTML(s.id)+'" data-name="'+escapeHTML(s.name)+'" data-duration="'+escapeHTML(s.durationMinutes)+'" data-price="'+escapeHTML(s.priceMinor)+'" data-currency="'+escapeHTML(s.currency||defCur)+'">'+t("Editar","Edytuj")+'</button> <button class="secondary-btn" data-action="deactivate-catalog" data-kind="service" data-id="'+escapeHTML(s.id)+'">'+t("Desativar","Dezaktywuj")+'</button>']));
+    body=heading(t("Serviços","Usługi","Services"),t("Cadastre preços e duração, edite ou desative serviços.","Dodawaj ceny i czas trwania usług, edytuj lub dezaktywuj.","Manage treatment types, durations, and fees."))+
+     '<div class="panel settings-card"><form id="firebaseServiceForm" class="form-grid"><input type="hidden" name="itemId"><label>'+t("Nome","Nazwa usługi","Service name")+'<input name="name" required minlength="2" maxlength="100"></label><label>'+t("Duração (minutos)","Czas trwania (minuty)","Duration (minutes)")+'<input name="durationMinutes" type="number" min="5" max="480" step="5" value="30" required></label><label>'+t("Preço (unidades mínimas)","Cena (w groszach)","Price (minor units / cents)")+'<input name="priceMinor" type="number" min="0" step="1" value="5000" required></label><label>'+t("Moeda","Waluta","Currency")+'<input name="currency" value="'+escapeHTML(defCur)+'" minlength="3" maxlength="3" required></label><button class="primary-btn" type="submit">'+t("Guardar serviço","Zapisz usługę","Save service")+'</button><button class="secondary-btn" type="button" data-action="clear-catalog-form">'+t("Limpar","Wyczyść","Clear")+'</button></form><small>'+t("Exemplo: 5000 = 50,00 "+defCur+".","Przykład: 5000 = 50,00 "+defCur+".","Example: 5000 = 50.00 "+defCur+".")+'</small></div>'+
+     tableHtml([t("SERVIÇO","USŁUGA","SERVICE"),t("DURAÇÃO","CZAS","DURATION"),t("PREÇO","CENA","PRICE"),t("ESTADO","STATUS","STATUS"),t("AÇÕES","AKCJE","ACTIONS")],services.map(s=>["<strong>"+escapeHTML(s.name)+"</strong>",(s.durationMinutes??"—")+" min",escapeHTML(money(s.priceMinor,s.currency)),'<span class="status">'+escapeHTML(s.status==="active"?t("Ativo","Aktywna","Active"):(s.status||t("Ativo","Aktywna","Active")))+'</span>','<button class="secondary-btn" data-action="edit-catalog" data-kind="service" data-id="'+escapeHTML(s.id)+'" data-name="'+escapeHTML(s.name)+'" data-duration="'+escapeHTML(s.durationMinutes)+'" data-price="'+escapeHTML(s.priceMinor)+'" data-currency="'+escapeHTML(s.currency||defCur)+'">'+t("Editar","Edytuj","Edit")+'</button> <button class="secondary-btn" data-action="deactivate-catalog" data-kind="service" data-id="'+escapeHTML(s.id)+'">'+t("Desativar","Dezaktywuj","Deactivate")+'</button>']));
    }else if(state.view==="clients"){
-    body=heading(t("Clientes","Klienci"),t("Dados de contacto privados da empresa, disponíveis apenas a membros autenticados.","Prywatna baza klientów Twojej firmy, widoczna wyłącznie dla zalogowanego zespołu."))+
-     '<div class="panel settings-card"><form id="firebaseClientForm" class="form-grid"><input type="hidden" name="clientId"><label>'+t("Nome","Imię i nazwisko")+'<input name="name" required minlength="2" maxlength="100"></label><label>'+t("Telefone","Telefon")+'<input name="phone" type="tel" maxlength="30"></label><label>E-mail<input name="email" type="email" maxlength="254"></label><label>'+t("Notas","Notatki")+'<textarea name="notes" maxlength="300"></textarea></label><button class="primary-btn" type="submit">'+t("Guardar cliente","Zapisz klienta")+'</button><button class="secondary-btn" type="button" data-action="clear-client-form">'+t("Limpar","Wyczyść")+'</button></form></div>'+
-     '<div class="toolbar"><input class="search-input" id="search" placeholder="'+t("Pesquisar nome ou contacto...","Szukaj po nazwisku, telefonie lub e-mailu...")+'" value="'+escapeHTML(state.query)+'"></div>'+
-     tableHtml([t("CLIENTE","KLIENT"),t("TELEFONE","TELEFON"),"E-MAIL",t("NOTAS","NOTATKI"),t("AÇÕES","AKCJE")],clients.filter(x=>(x.name+" "+x.phone+" "+x.email).toLowerCase().includes(state.query.toLowerCase())).map(x=>["<strong>"+escapeHTML(x.name)+"</strong>",escapeHTML(x.phone||"—"),escapeHTML(x.email||"—"),escapeHTML(x.notes||"—"),'<button class="secondary-btn" data-action="edit-client" data-id="'+escapeHTML(x.id)+'" data-name="'+escapeHTML(x.name)+'" data-phone="'+escapeHTML(x.phone||"")+'" data-email="'+escapeHTML(x.email||"")+'" data-notes="'+escapeHTML(x.notes||"")+'">'+t("Editar","Edytuj")+'</button> <button class="secondary-btn" data-action="deactivate-client" data-id="'+escapeHTML(x.id)+'">'+t("Desativar","Dezaktywuj")+'</button>']));
+    body=heading(t("Clientes","Klienci","Clients"),t("Dados de contacto privados da empresa, disponíveis apenas a membros autenticados.","Prywatna baza klientów Twojej firmy, widoczna wyłącznie dla zalogowanego zespołu.","Private client directory visible only to authenticated clinic staff."))+
+     '<div class="panel settings-card"><form id="firebaseClientForm" class="form-grid"><input type="hidden" name="clientId"><label>'+t("Nome","Imię i nazwisko","Name")+'<input name="name" required minlength="2" maxlength="100"></label><label>'+t("Telefone","Telefon","Phone")+'<input name="phone" type="tel" maxlength="30"></label><label>E-mail<input name="email" type="email" maxlength="254"></label><label>'+t("Notas","Notatki","Notes")+'<textarea name="notes" maxlength="300"></textarea></label><button class="primary-btn" type="submit">'+t("Guardar cliente","Zapisz klienta","Save client")+'</button><button class="secondary-btn" type="button" data-action="clear-client-form">'+t("Limpar","Wyczyść","Clear")+'</button></form></div>'+
+     '<div class="toolbar"><input class="search-input" id="search" placeholder="'+t("Pesquisar nome ou contacto...","Szukaj po nazwisku, telefonie lub e-mailu...","Search name or contact...")+'" value="'+escapeHTML(state.query)+'"></div>'+
+     tableHtml([t("CLIENTE","KLIENT","CLIENT"),t("TELEFONE","TELEFON","PHONE"),"E-MAIL",t("NOTAS","NOTATKI","NOTES"),t("AÇÕES","AKCJE","ACTIONS")],clients.filter(x=>(x.name+" "+x.phone+" "+x.email).toLowerCase().includes(state.query.toLowerCase())).map(x=>["<strong>"+escapeHTML(x.name)+"</strong>",escapeHTML(x.phone||"—"),escapeHTML(x.email||"—"),escapeHTML(x.notes||"—"),'<button class="secondary-btn" data-action="edit-client" data-id="'+escapeHTML(x.id)+'" data-name="'+escapeHTML(x.name)+'" data-phone="'+escapeHTML(x.phone||"")+'" data-email="'+escapeHTML(x.email||"")+'" data-notes="'+escapeHTML(x.notes||"")+'">'+t("Editar","Edytuj","Edit")+'</button> <button class="secondary-btn" data-action="deactivate-client" data-id="'+escapeHTML(x.id)+'">'+t("Desativar","Dezaktywuj","Deactivate")+'</button>']));
    }else if(state.view==="team"){
     if(window.BookingTeam?.configureLive){
       window.BookingTeam.configureLive({ workspaceAdapter: firebaseWorkspaceAdapter, tenantId });
@@ -644,22 +658,22 @@ function renderFirebaseView(){
       body=heading(t("Equipe e acessos","Zespół i dostępy"),t("Gestão de equipa.","Zarządzanie zespołem."))+'<div class="panel settings-card">'+t("Módulo de equipa não carregado.","Moduł zespołu nie został załadowany.")+'</div>';
     }
    }else if(state.view==="settings"){
-    const days=I18N.isPl?["Niedziela","Poniedziałek","Wtorek","Środa","Czwartek","Piątek","Sobota"]:["Domingo","Segunda-feira","Terça-feira","Quarta-feira","Quinta-feira","Sexta-feira","Sábado"];
+    const days=I18N.isPl?["Niedziela","Poniedziałek","Wtorek","Środa","Czwartek","Piątek","Sobota"]:I18N.isEn?["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"]:["Domingo","Segunda-feira","Terça-feira","Quarta-feira","Quinta-feira","Sexta-feira","Sábado"];
     const compSched=scheduleSettings?.companySchedule||{};
     const exceptions=scheduleSettings?.exceptions||[];
     const proExceptions=scheduleSettings?.professionalExceptions||[];
     const blocks=scheduleSettings?.blocks||[];
 
-    const companyFormHtml='<section class="panel settings-card schedule-editor"><div class="panel-heading"><div><h2>'+t("Funcionamento semanal da empresa","Godziny otwarcia firmy")+'</h2><p>'+t("Limite máximo para qualquer agendamento.","Maksymalny zakres godzin dla wszystkich rezerwacji.")+'</p></div></div><form id="firebaseCompanyScheduleForm">'+
+    const companyFormHtml='<section class="panel settings-card schedule-editor"><div class="panel-heading"><div><h2>'+t("Funcionamento semanal da empresa","Godziny otwarcia firmy","Clinic weekly opening hours")+'</h2><p>'+t("Limite máximo para qualquer agendamento.","Maksymalny zakres godzin dla wszystkich rezerwacji.","Maximum bookable hours across all practitioners.")+'</p></div></div><form id="firebaseCompanyScheduleForm">'+
       days.map((d,i)=>{
         const ps=compSched[i]||[];
         const p=ps[0],q=ps[1];
-        return '<div class="multi-period-row"><strong>'+d+'</strong><label><input type="checkbox" name="open-'+i+'" '+(p?'checked':'')+'> '+t("Aberto","Otwarte")+'</label>'+
-          '<div class="period-fields"><span>'+t("Período 1","Zmiana 1")+'</span><input type="time" name="start-'+i+'" value="'+(p?.start||'09:00')+'"><span>'+t("até","do")+'</span><input type="time" name="end-'+i+'" value="'+(p?.end||'18:00')+'">'+
-          '<span>'+t("pausa","przerwa")+'</span><input type="time" name="break-start-'+i+'" value="'+(p?.breaks?.[0]?.start||'')+'"><span>'+t("até","do")+'</span><input type="time" name="break-end-'+i+'" value="'+(p?.breaks?.[0]?.end||'')+'"></div>'+
-          '<div class="period-fields"><span>'+t("Período 2","Zmiana 2")+'</span><input type="time" name="start2-'+i+'" value="'+(q?.start||'')+'"><span>'+t("até","do")+'</span><input type="time" name="end2-'+i+'" value="'+(q?.end||'')+'"></div></div>';
+        return '<div class="multi-period-row"><strong>'+d+'</strong><label><input type="checkbox" name="open-'+i+'" '+(p?'checked':'')+'> '+t("Aberto","Otwarte","Open")+'</label>'+
+          '<div class="period-fields"><span>'+t("Período 1","Zmiana 1","Shift 1")+'</span><input type="time" name="start-'+i+'" value="'+(p?.start||'09:00')+'"><span>'+t("até","do","to")+'</span><input type="time" name="end-'+i+'" value="'+(p?.end||'18:00')+'">'+
+          '<span>'+t("pausa","przerwa","break")+'</span><input type="time" name="break-start-'+i+'" value="'+(p?.breaks?.[0]?.start||'')+'"><span>'+t("até","do","to")+'</span><input type="time" name="break-end-'+i+'" value="'+(p?.breaks?.[0]?.end||'')+'"></div>'+
+          '<div class="period-fields"><span>'+t("Período 2","Zmiana 2","Shift 2")+'</span><input type="time" name="start2-'+i+'" value="'+(q?.start||'')+'"><span>'+t("até","do","to")+'</span><input type="time" name="end2-'+i+'" value="'+(q?.end||'')+'"></div></div>';
       }).join('')+
-      '<div class="schedule-form-footer"><small>'+t("Desmarque o dia para fechar. O intervalo é opcional.","Odznacz dzień, aby ustawić jako zamknięty. Przerwa jest opcjonalna.")+'</small><button class="primary-btn" type="submit">'+t("Guardar horário da empresa","Zapisz godziny firmy")+'</button></div></form></section>';
+      '<div class="schedule-form-footer"><small>'+t("Desmarque o dia para fechar. O intervalo é opcional.","Odznacz dzień, aby ustawić jako zamknięty. Przerwa jest opcjonalna.","Uncheck a day to mark it closed. Breaks are optional.")+'</small><button class="primary-btn" type="submit">'+t("Guardar horário da empresa","Zapisz godziny firmy","Save clinic hours")+'</button></div></form></section>';
 
     const proFormHtml=pros.length?('<section class="panel settings-card schedule-editor"><div class="panel-heading"><div><h2>'+t("Horários individuais dos profissionais","Indywidualne grafiki specjalistów")+'</h2><p>'+t("Defina horários específicos por profissional dentro do horário da empresa.","Ustaw godziny pracy dla wybranego specjalisty w ramach godzin firmy.")+'</p></div></div><form id="firebaseProfessionalScheduleForm">'+
       '<label class="schedule-person-label">'+t("Profissional","Specjalista")+' <select name="professionalId">'+pros.map(p=>'<option value="'+escapeHTML(p.id)+'">'+escapeHTML(p.name)+'</option>').join('')+'</select></label>'+
@@ -726,22 +740,47 @@ function renderFirebaseView(){
        :'<p class="empty-state">'+t("Nenhum cliente na lista de espera.","Brak klientów na liście oczekujących.","No customers currently on the waitlist.")+'</p>')+
       '</section>';
 
-    body=heading(t("Configuração de Horários e Disponibilidade","Ustawienia godzin i dostępności"),t("Gerencie horários da empresa, equipa, folgas e bloqueios.","Zarządzaj godzinami otwarcia firmy, grafikiem zespołu, urlopami i blokadami."))+
-      companyFormHtml+proFormHtml+closureHtml+proAbsenceHtml+blocksHtml+notificationsHtml+waitlistHtml;
+    const intakeCfg=intakeResult?.intake||{
+     enabled:false,
+     consentRequired:true,
+     consentText:"I confirm the information above is accurate and consent to my appointment and the clinic's cancellation policy.",
+     questions:[
+      {id:"q1",label:"Main reason for visit / area of discomfort",required:true},
+      {id:"q2",label:"Relevant injuries, surgeries, or health conditions",required:false},
+      {id:"q3",label:"Goals or notes for your practitioner",required:false}
+     ]
+    };
+    const intakeRows=[0,1,2,3,4].map(i=>{
+     const q=intakeCfg.questions?.[i]||{id:"q"+(i+1),label:"",required:false};
+     return '<div class="period-fields" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">'+
+      '<input type="hidden" name="intakeId-'+i+'" value="'+escapeHTML(q.id||("q"+(i+1)))+'">'+
+      '<input type="text" name="intakeLabel-'+i+'" maxlength="160" style="flex:1;min-width:220px;" placeholder="'+t("Pergunta "+(i+1)+" (deixe vazio para ocultar)","Pytanie "+(i+1)+" (puste = ukryte)","Question "+(i+1)+" (leave blank to hide)")+'" value="'+escapeHTML(q.label||"")+'">'+
+      '<label style="display:flex;align-items:center;gap:4px;white-space:nowrap;"><input type="checkbox" name="intakeReq-'+i+'" '+(q.required?'checked':'')+'> '+t("Obrigatória","Wymagane","Required")+'</label>'+
+     '</div>';
+    }).join("");
+    const intakeHtml='<section class="panel settings-card schedule-editor"><div class="panel-heading"><div><h2>'+t("Ficha pré-consulta e consentimento","Ankieta przed wizytą i zgoda","Pre-visit intake & consent form")+'</h2><p>'+t("Colete informações e consentimento do cliente antes do agendamento online.","Zbierz informacje i zgodę klienta podczas rezerwacji online.","Collect short health/visit notes and timestamped consent on your public booking page.")+'</p></div></div><form id="firebaseIntakeSettingsForm" class="form-grid">'+
+      '<label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" name="intakeEnabled" '+(intakeCfg.enabled?'checked':'')+'> '+t("Ativar ficha pré-consulta na página pública","Włącz ankietę przed wizytą na stronie rezerwacji","Require pre-visit intake form on public booking page")+'</label>'+
+      '<div style="margin:6px 0;"><strong>'+t("Perguntas (até 5)","Pytania (maks. 5)","Questions (up to 5)")+'</strong>'+intakeRows+'</div>'+
+      '<label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" name="consentRequired" '+(intakeCfg.consentRequired!==false?'checked':'')+'> '+t("Exigir aceite de consentimento","Wymagaj akceptacji zgody","Require consent checkbox")+'</label>'+
+      '<label>'+t("Texto de consentimento","Treść zgody","Consent statement")+' <textarea name="consentText" rows="3" maxlength="600">'+escapeHTML(intakeCfg.consentText||"")+'</textarea></label>'+
+      '<div class="schedule-form-footer"><small>'+t("Para triagem pré-consulta e anotações de sessão — não é um prontuário eletrônico (EHR) certificado.","Do ankiety przed wizytą i notatek z sesji — nie jest certyfikowanym systemem EHR.","Used for pre-visit appointment intake and session notes — not a certified medical EHR.")+'</small><button class="primary-btn" type="submit">'+t("Salvar ficha pré-consulta","Zapisz ankietę","Save intake form")+'</button></div></form></section>';
+
+    body=heading(t("Configuração de Horários e Disponibilidade","Ustawienia godzin i dostępności","Settings & Availability"),t("Gerencie horários da empresa, equipa, folgas e bloqueios.","Zarządzaj godzinami otwarcia firmy, grafikiem zespołu, urlopami i blokadami.","Manage clinic hours, team schedules, reminders, intake forms, and waitlist."))+
+      companyFormHtml+proFormHtml+closureHtml+proAbsenceHtml+blocksHtml+notificationsHtml+intakeHtml+waitlistHtml;
    }else{
     const currentTenant=(firebaseWorkspaceSession?.tenants||[]).find(t=>t.tenantId===tenantId);
     const slug=currentTenant?.slug||"";
     const publicUrl=window.location.origin+window.location.pathname+"?s="+encodeURIComponent(slug);
     const branding=currentTenant?.branding||{};
-    body=heading(t("Página pública de agendamento","Publiczna strona rezerwacji"),t("Personalize a vitrine da sua empresa e compartilhe seu link de reservas.","Dostosuj wygląd strony swojej firmy i udostępnij link klientom."))+
-      '<section class="panel settings-card public-link-card"><div class="panel-heading"><div><h2>'+t("Endereço público","Adres publiczny")+'</h2><p>'+t("Escolha o endereço que seus clientes vão compartilhar.","Wybierz krótki adres, który udostępnisz swoim klientom.")+'</p></div><span class="status">'+t("Ativo","Aktywny")+'</span></div>'+
-      '<form id="publicSlugForm" class="public-slug-form"><div class="form-field"><label for="publicSlugInput">'+t("Seu endereço personalizado","Twój własny adres")+'</label><div class="slug-input-wrap"><span>'+escapeHTML(window.location.host+window.location.pathname+'?s=')+'</span><input id="publicSlugInput" name="slug" value="'+escapeHTML(slug)+'" minlength="3" maxlength="40" pattern="[a-z0-9]+(-[a-z0-9]+)*" required></div><small>'+t("Use letras minúsculas, números e hífens. Mínimo de 3 caracteres.","Używaj małych liter, cyfr i myślników. Minimum 3 znaki.")+'</small></div><button class="primary-btn" type="submit">'+t("Salvar endereço","Zapisz adres")+'</button></form>'+
-      '<div class="setting-row"><div><strong>'+t("Link para seus clientes","Link dla Twoich klientów")+'</strong><small id="publicBookingUrl">'+escapeHTML(publicUrl)+'</small></div><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="secondary-btn" data-action="copy-public-link" data-url="'+escapeHTML(publicUrl)+'">'+t("Copiar link","Kopiuj link")+'</button><a class="primary-btn" style="text-decoration:none;" href="'+escapeHTML(publicUrl)+'" target="_blank" rel="noopener">'+t("Pré-visualizar página ↗","Podgląd strony ↗")+'</a></div></div></section>'+
-      '<section class="panel settings-card public-branding-card"><div class="panel-heading"><div><h2>'+t("Identidade da página","Wygląd strony")+'</h2><p>'+t("Logo, apresentação, cores e estilo da página de agendamento.","Logo, opis firmy, kolory i styl strony rezerwacji.")+'</p></div></div>'+
-      '<form id="publicBrandingForm" class="public-branding-form" data-current-logo="'+escapeHTML(branding.logoDataUrl||'')+'"><div class="form-grid"><div class="form-field"><label>'+t("Nome público da empresa","Publiczna nazwa firmy")+'</label><input name="name" maxlength="80" value="'+escapeHTML(branding.name||currentTenant?.name||"")+'" required></div><div class="form-field"><label>'+t("Localização","Lokalizacja")+'</label><input name="location" maxlength="160" value="'+escapeHTML(branding.location||"")+'" placeholder="'+t("Cidade, bairro ou endereço","Miasto, dzielnica lub adres")+'"></div><div class="form-field"><label>'+t("WhatsApp / telefone","Telefon / WhatsApp")+'</label><input name="phone" maxlength="40" value="'+escapeHTML(branding.phone||"")+'" placeholder="'+t("+55 ...","+48 ...")+'"></div><div class="form-field"><label>'+t("Apresentação","Opis firmy")+'</label><textarea name="description" maxlength="400" rows="3" placeholder="'+t("Conte aos clientes sobre sua empresa","Opowiedz klientom o swojej firmie")+'">'+escapeHTML(branding.description||"")+'</textarea></div></div>'+
-      '<div class="branding-logo-field"><div><strong>'+t("Logotipo","Logo")+'</strong><small>PNG, JPG / WebP · max 180 KB</small></div><input type="file" name="logo" accept="image/png,image/jpeg,image/webp"><div class="logo-preview">'+(branding.logoDataUrl?'<img src="'+escapeHTML(branding.logoDataUrl)+'" alt="Logo">':'<span>'+t("Prévia do logotipo","Podgląd logo")+'</span>')+'</div></div>'+
-      '<div class="branding-controls"><label>'+t("Cor principal","Kolor główny")+' <input type="color" name="primaryColor" value="'+escapeHTML(branding.primaryColor||"#4568e8")+'"></label><label>'+t("Cor de destaque","Kolor akcentu")+' <input type="color" name="accentColor" value="'+escapeHTML(branding.accentColor||"#159b72")+'"></label><label>'+t("Layout","Układ")+' <select name="layout"><option value="classic" '+((branding.layout||"classic")==="classic"?"selected":"")+'>'+t("Clássico","Klasyczny")+'</option><option value="editorial" '+(branding.layout==="editorial"?"selected":"")+'>Editorial</option><option value="minimal" '+(branding.layout==="minimal"?"selected":"")+'>'+t("Minimalista","Minimalistyczny")+'</option></select></label></div>'+
-      '<div class="schedule-form-footer"><small>'+t("As alterações são salvas na conta da empresa e aparecem na página pública.","Zmiany są zapisywane od razu na Twojej publicznej stronie rezerwacji.")+'</small><button class="primary-btn" type="submit">'+t("Salvar personalização","Zapisz zmiany")+'</button></div></form></section>';
+    body=heading(t("Página pública de agendamento","Publiczna strona rezerwacji","Public booking page"),t("Personalize a vitrine da sua empresa e compartilhe seu link de reservas.","Dostosuj wygląd strony swojej firmy i udostępnij link klientom.","Customize your clinic page and share your booking link."))+
+      '<section class="panel settings-card public-link-card"><div class="panel-heading"><div><h2>'+t("Endereço público","Adres publiczny","Public link")+'</h2><p>'+t("Escolha o endereço que seus clientes vão compartilhar.","Wybierz krótki adres, który udostępnisz swoim klientom.","Choose the short link you share with clients.")+'</p></div><span class="status">'+t("Ativo","Aktywny","Active")+'</span></div>'+
+      '<form id="publicSlugForm" class="public-slug-form"><div class="form-field"><label for="publicSlugInput">'+t("Seu endereço personalizado","Twój własny adres","Custom booking slug")+'</label><div class="slug-input-wrap"><span>'+escapeHTML(window.location.host+window.location.pathname+'?s=')+'</span><input id="publicSlugInput" name="slug" value="'+escapeHTML(slug)+'" minlength="3" maxlength="40" pattern="[a-z0-9]+(-[a-z0-9]+)*" required></div><small>'+t("Use letras minúsculas, números e hífens. Mínimo de 3 caracteres.","Używaj małych liter, cyfr i myślników. Minimum 3 znaki.","Use lowercase letters, numbers, and hyphens (min 3 characters).")+'</small></div><button class="primary-btn" type="submit">'+t("Salvar endereço","Zapisz adres","Save link")+'</button></form>'+
+      '<div class="setting-row"><div><strong>'+t("Link para seus clientes","Link dla Twoich klientów","Shareable booking link")+'</strong><small id="publicBookingUrl">'+escapeHTML(publicUrl)+'</small></div><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="secondary-btn" data-action="copy-public-link" data-url="'+escapeHTML(publicUrl)+'">'+t("Copiar link","Kopiuj link","Copy link")+'</button><a class="primary-btn" style="text-decoration:none;" href="'+escapeHTML(publicUrl)+'" target="_blank" rel="noopener">'+t("Pré-visualizar página ↗","Podgląd strony ↗","Preview page ↗")+'</a></div></div></section>'+
+      '<section class="panel settings-card public-branding-card"><div class="panel-heading"><div><h2>'+t("Identidade da página","Wygląd strony","Branding & layout")+'</h2><p>'+t("Logo, apresentação, cores e estilo da página de agendamento.","Logo, opis firmy, kolory i styl strony rezerwacji.","Logo, clinic intro, colors, and style.")+'</p></div></div>'+
+      '<form id="publicBrandingForm" class="public-branding-form" data-current-logo="'+escapeHTML(branding.logoDataUrl||'')+'"><div class="form-grid"><div class="form-field"><label>'+t("Nome público da empresa","Publiczna nazwa firmy","Public clinic name")+'</label><input name="name" maxlength="80" value="'+escapeHTML(branding.name||currentTenant?.name||"")+'" required></div><div class="form-field"><label>'+t("Localização","Lokalizacja","Location / address")+'</label><input name="location" maxlength="160" value="'+escapeHTML(branding.location||"")+'" placeholder="'+t("Cidade, bairro ou endereço","Miasto, dzielnica lub adres","City, area, or street address")+'"></div><div class="form-field"><label>'+t("WhatsApp / telefone","Telefon / WhatsApp","Phone / WhatsApp")+'</label><input name="phone" maxlength="40" value="'+escapeHTML(branding.phone||"")+'" placeholder="'+t("+55 ...","+48 ...","+44 ...")+'"></div><div class="form-field"><label>'+t("Apresentação","Opis firmy","About your clinic")+'</label><textarea name="description" maxlength="400" rows="3" placeholder="'+t("Conte aos clientes sobre sua empresa","Opowiedz klientom o swojej firmie","Tell clients what to expect")+'">'+escapeHTML(branding.description||"")+'</textarea></div></div>'+
+      '<div class="branding-logo-field"><div><strong>'+t("Logotipo","Logo","Logo")+'</strong><small>PNG, JPG / WebP · max 180 KB</small></div><input type="file" name="logo" accept="image/png,image/jpeg,image/webp"><div class="logo-preview">'+(branding.logoDataUrl?'<img src="'+escapeHTML(branding.logoDataUrl)+'" alt="Logo">':'<span>'+t("Prévia do logotipo","Podgląd logo","Logo preview")+'</span>')+'</div></div>'+
+      '<div class="branding-controls"><label>'+t("Cor principal","Kolor główny","Primary color")+' <input type="color" name="primaryColor" value="'+escapeHTML(branding.primaryColor||"#4568e8")+'"></label><label>'+t("Cor de destaque","Kolor akcentu","Accent color")+' <input type="color" name="accentColor" value="'+escapeHTML(branding.accentColor||"#159b72")+'"></label><label>'+t("Layout","Układ","Layout")+' <select name="layout"><option value="classic" '+((branding.layout||"classic")==="classic"?"selected":"")+'>'+t("Clássico","Klasyczny","Classic")+'</option><option value="editorial" '+(branding.layout==="editorial"?"selected":"")+'>Editorial</option><option value="minimal" '+(branding.layout==="minimal"?"selected":"")+'>'+t("Minimalista","Minimalistyczny","Minimal")+'</option></select></label></div>'+
+      '<div class="schedule-form-footer"><small>'+t("As alterações são salvas na conta da empresa e aparecem na página pública.","Zmiany są zapisywane od razu na Twojej publicznej stronie rezerwacji.","Changes save immediately to your live booking page.")+'</small><button class="primary-btn" type="submit">'+t("Salvar personalização","Zapisz zmiany","Save branding")+'</button></div></form></section>';
    }
    content.innerHTML=body+demoNotice;
   }catch(error){
@@ -762,7 +801,7 @@ function render(){
  const views={overview,calendar,appointments,professionals,services,clients,team:()=>window.BookingTeam.render(),"public-page":publicPage,settings,billing:billingDemo};
  const viewKey=views[state.view]?state.view:"overview";
  state.view=viewKey;
- document.getElementById("breadcrumbTitle").textContent=titles[viewKey]||"Visão geral";
+ document.getElementById("breadcrumbTitle").textContent=getViewTitles()[viewKey]||t("Visão geral","Przegląd","Overview");
  content.innerHTML=views[viewKey]();
  updateAppointmentsBadge(state.appointments.length);
  document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===viewKey));
@@ -782,11 +821,14 @@ window.BookingApp=Object.freeze({
   const selected=adapter.getSelectedTenantId()||(session.tenants.length===1?session.tenants[0].tenantId:"");
   if(selected){await adapter.selectTenant(selected);workspaceSelect.value=selected;}
   const tenant=(session.tenants||[]).find(t=>t.tenantId===selected);
-  if(tenant){activeWorkspaceName=tenant.name;workspaceName.textContent=tenant.name;workspaceRole.textContent=(tenant.role==="owner"?t("Proprietário","Właściciel"):tenant.role==="admin"?t("Administrador","Administrator"):t("Equipa","Zespół"))+" · Firebase";}
+  if(tenant&&(tenant.market==="intl"||tenant.lang==="en")&&window.BookingI18n?.setRuntimeLang){
+   window.BookingI18n.setRuntimeLang("en");
+  }
+  if(tenant){activeWorkspaceName=tenant.name;workspaceName.textContent=tenant.name;workspaceRole.textContent=(tenant.role==="owner"?t("Proprietário","Właściciel","Owner"):tenant.role==="admin"?t("Administrador","Administrator","Admin"):t("Equipa","Zespół","Practitioner"))+" · Firebase";}
   if(selected&&window.BookingTeam?.configureLive){
    window.BookingTeam.configureLive({workspaceAdapter:adapter,tenantId:selected});
   }
-  document.querySelector(".demo-pill").textContent=window.BookingFirebaseRuntime?.mode==="firebase-emulator"?"FIREBASE EMULATOR":t("FIREBASE CONECTADO","POŁĄCZONO");
+  document.querySelector(".demo-pill").textContent=window.BookingFirebaseRuntime?.mode==="firebase-emulator"?"FIREBASE EMULATOR":t("FIREBASE CONECTADO","POŁĄCZONO","CONNECTED");
   syncAccountUI({
    name:session.user?.displayName||"",
    email:session.user?.email||"",
@@ -949,6 +991,35 @@ document.addEventListener("click",async e=>{
   if(!window.confirm("Desativar este cadastro? Ele deixará de estar disponível para novos agendamentos."))return;
   try{await firebaseWorkspaceAdapter.saveCatalogItem({kind:button.dataset.kind,itemId:button.dataset.id,status:"inactive"});firebaseCatalog=null;render();toast("Cadastro desativado.");}
   catch(error){toast(error.message||"Não foi possível desativar.");}
+ }
+ if(button.dataset.action==="open-appointment-notes"){
+  const appt=firebaseAppointmentsById.get(button.dataset.id);
+  if(!appt)return;
+  const wrap=document.createElement("div");wrap.className="modal-backdrop";
+  const answers=Array.isArray(appt.intakeAnswers)?appt.intakeAnswers:[];
+  const answersHtml=answers.length
+   ?answers.map(x=>'<div style="padding:8px 10px;background:#f8f9fc;border:1px solid var(--line);border-radius:8px;margin-bottom:8px;"><small style="display:block;color:#647087;font-weight:600;">'+escapeHTML(x.label)+'</small><div style="font-size:12px;margin-top:2px;">'+escapeHTML(x.answer)+'</div></div>').join("")
+   :'<p style="font-size:12px;color:#7d8798;margin:4px 0 12px;">'+t("Nenhuma resposta pré-consulta registada.","Brak odpowiedzi z ankiety.","No pre-visit intake answers recorded.")+'</p>';
+  const consentBadge=appt.consentAcceptedAt
+   ?'<p style="font-size:11px;color:#159b72;margin:4px 0 12px;">✓ '+t("Consentimento aceito em ","Zgoda zaakceptowana: ","Consent accepted: ")+escapeHTML(new Date(appt.consentAcceptedAt).toLocaleString(I18N.locale,{dateStyle:"short",timeStyle:"short"}))+'</p>'
+   :'';
+  wrap.innerHTML='<form class="modal" id="firebaseAppointmentNotesForm" style="max-width:520px;"><h2>'+escapeHTML(appt.clientName||t("Agendamento","Wizyta","Appointment"))+'</h2><p>'+escapeHTML((appt.serviceName||"")+" · "+(appt.proName||"")+" · "+new Date(appt.startAtMs).toLocaleString(I18N.locale,{dateStyle:"short",timeStyle:"short"}))+'</p>'+
+   '<div style="margin-bottom:14px;"><strong style="font-size:12px;display:block;margin-bottom:6px;">'+t("Ficha pré-consulta","Ankieta przed wizytą","Pre-visit intake")+'</strong>'+answersHtml+consentBadge+'</div>'+
+   '<div class="form-field"><label>'+t("Notas privadas da sessão","Prywatne notatki z sesji","Private session notes")+'</label><textarea name="notes" rows="5" maxlength="1000" placeholder="'+t("Anote observações para a próxima sessão...","Zapisz uwagi przed kolejną wizytą...","Add private session notes or follow-up plan...")+'">'+escapeHTML(appt.notes||"")+'</textarea></div>'+
+   '<small style="display:block;color:#8a94a5;font-size:10px;margin:6px 0 14px;">'+t("Visível apenas para a equipe autenticada. Não é um prontuário eletrônico (EHR) certificado.","Widoczne wyłącznie dla zespołu. Nie jest certyfikowanym systemem EHR.","Visible only to clinic staff. Not a certified medical EHR.")+'</small>'+
+   '<div class="modal-actions"><button type="button" class="secondary-btn" data-action="close-modal">'+t("Fechar","Zamknij","Close")+'</button><button type="submit" class="primary-btn">'+t("Salvar notas","Zapisz notatki","Save notes")+'</button></div></form>';
+  document.body.append(wrap);
+  wrap.addEventListener("click",ev=>{if(ev.target===wrap||ev.target.closest('[data-action="close-modal"]'))wrap.remove();});
+  wrap.querySelector("form").addEventListener("submit",async ev=>{
+   ev.preventDefault();
+   const btn=ev.target.querySelector('[type="submit"]');btn.disabled=true;
+   try{
+    const tenantId=firebaseWorkspaceAdapter?.getSelectedTenantId();
+    await firebaseWorkspaceAdapter.saveAppointmentNotes({tenantId,appointmentId:appt.id,notes:ev.target.elements.notes.value});
+    wrap.remove();render();toast(t("Notas da sessão salvas.","Notatki zapisane.","Session notes saved."));
+   }catch(err){toast(err.message||t("Erro ao salvar notas.","Błąd zapisu notatek.","Could not save notes."));btn.disabled=false;}
+  });
+  return;
  }
  if(button.dataset.action==="new-firebase-appointment"){openFirebaseAppointmentModal();return;}
  if(button.dataset.action==="cancel-firebase-appointment"){
@@ -1219,6 +1290,28 @@ document.addEventListener("submit",async e=>{
    });
    render();toast(t("Configurações de lembretes salvas.","Ustawienia przypomnień zapisane.","Reminder settings saved."));
   }catch(err){toast(err.message||t("Erro ao salvar lembretes.","Błąd zapisu ustawień.","Could not save reminder settings."));}
+ }else if(f.id==="firebaseIntakeSettingsForm"){
+  e.preventDefault();
+  try{
+   const questions=[];
+   for(let i=0;i<5;i++){
+    const label=String(f.elements["intakeLabel-"+i]?.value||"").trim();
+    if(!label)continue;
+    questions.push({
+     id:String(f.elements["intakeId-"+i]?.value||("q"+(i+1))).trim(),
+     label,
+     required:Boolean(f.elements["intakeReq-"+i]?.checked)
+    });
+   }
+   await firebaseWorkspaceAdapter.saveIntakeSettings({
+    tenantId,
+    enabled:Boolean(f.elements.intakeEnabled?.checked),
+    consentRequired:Boolean(f.elements.consentRequired?.checked),
+    consentText:String(f.elements.consentText?.value||"").trim(),
+    questions
+   });
+   render();toast(t("Ficha pré-consulta salva.","Ankieta przed wizytą zapisana.","Intake form settings saved."));
+  }catch(err){toast(err.message||t("Erro ao salvar ficha pré-consulta.","Błąd zapisu ankiety.","Could not save intake form."));}
  }
 });
 document.addEventListener("submit",e=>{if(e.target.id==="professionalScheduleForm"){e.preventDefault();const f=e.target,person=f.elements.professional.value,next={};for(const d of [1,2,3,4,5,6,0]){if(!f.elements["open-"+d].checked){next[d]=[];continue;}const start=f.elements["start-"+d].value,end=f.elements["end-"+d].value,bs=f.elements["break-start-"+d].value,be=f.elements["break-end-"+d].value,company=state.companySchedule[d]||[];if(!start||!end||start>=end||!company.some(p=>start>=p.start&&end<=p.end)){toast("O horário individual deve estar dentro do horário da empresa.");return;}if((bs&&!be)||(!bs&&be)||(bs&&!(start<bs&&bs<be&&be<end))){toast("Intervalo inválido.");return;}const start2=f.elements["start2-"+d].value,end2=f.elements["end2-"+d].value,periods=[{start,end,breaks:bs?[{start:bs,end:be}]:[]}];if((start2&&!end2)||(!start2&&end2)||(start2&&start2>=end2)){toast("Verifique o segundo período.");return;}if(start2){if(start2<end){toast("O segundo período deve começar após o primeiro.");return;}if(!company.some(p=>start2>=p.start&&end2<=p.end)){toast("O segundo período deve estar dentro do horário da empresa.");return;}periods.push({start:start2,end:end2,breaks:[]});}next[d]=periods;}state.professionalSchedules[person]=next;persistDemoState();render();toast("Horário individual atualizado.");}});
@@ -1276,6 +1369,9 @@ async function initPublicCustomerBooking(slug){
   if(metaDesc){
    metaDesc.setAttribute("content",branding.description||pubT("Agende seu horário online em "+publicName+" com confirmação imediata pelo Bookei.","Umów wizytę online w "+publicName+" z natychmiastowym potwierdzeniem przez Bookei.","Book your appointment online at "+publicName+" with instant confirmation on Bookei."));
   }
+  const intakeData=pageData.intake&&pageData.intake.enabled?pageData.intake:null;
+  const intakeQuestions=intakeData&&Array.isArray(intakeData.questions)?intakeData.questions:[];
+  const intakeBlockHtml=intakeData?`<div style="margin-bottom:24px;padding-top:8px;border-top:1px solid var(--line);"><div class="panel-heading"><div><h2>${pubT("5. Ficha pré-consulta e consentimento","5. Ankieta przed wizytą i zgoda","5. Pre-visit intake & consent")}</h2><p>${pubT("Ajuda o profissional a se preparar para o seu atendimento.","Pomaga specjaliście przygotować się do Twojej wizyty.","Helps your practitioner prepare for your appointment.")}</p></div></div><div class="form-grid" style="gap:12px;">${intakeQuestions.map(q=>`<div class="form-field"><label>${escapeHTML(q.label)}${q.required?' *':''}</label><textarea name="intake_${escapeHTML(q.id)}" rows="2" maxlength="500" ${q.required?'required':''}></textarea></div>`).join("")}${intakeData.consentRequired?`<label style="display:flex;align-items:flex-start;gap:10px;font-size:12px;line-height:1.45;cursor:pointer;background:#f8f9fc;border:1px solid var(--line);border-radius:10px;padding:12px;"><input type="checkbox" name="intakeConsent" required style="margin-top:2px;"><span>${escapeHTML(intakeData.consentText||"")}</span></label>`:''}</div></div>`:"";
   const logo=typeof branding.logoDataUrl==="string"&&/^data:image\/(png|jpeg|webp);base64,/.test(branding.logoDataUrl)?branding.logoDataUrl:"";
   content.innerHTML=`<main class="public-site layout-${layout}" style="--site-primary:${primary};--site-accent:${accent};"><div class="site-wrap">
    <nav class="site-nav"><div class="site-brand">${logo?'<img class="site-logo" src="'+escapeHTML(logo)+'" alt="Logo '+escapeHTML(publicName)+'">':'<span class="site-mark">'+escapeHTML(publicName.charAt(0).toUpperCase())+'</span>'}<span>${escapeHTML(publicName)}</span></div><span class="site-kicker">${pubT("Agendamento online","Rezerwacja online","Online booking")}</span></nav>
@@ -1283,7 +1379,7 @@ async function initPublicCustomerBooking(slug){
    <section class="site-section"><h2>${pubT("Nossos serviços","Nasze usługi","Our services")}</h2><p>${pubT("Escolha o atendimento ideal para você.","Wybierz idealną usługę dla siebie.","Choose the service that fits you best.")}</p><div class="site-cards">${services.map(s=>'<article class="site-card"><strong>'+escapeHTML(s.name)+'</strong><small>'+s.durationMinutes+' '+pubT("minutos de atendimento","minut","minutes")+'</small><div class="site-price">'+new Intl.NumberFormat(pubLocale,{style:'currency',currency:s.currency||pubCurrency}).format(s.priceMinor/100)+'</div></article>').join("")||'<article class="site-card">'+pubT("Consulte nossos serviços disponíveis.","Sprawdź dostępne usługi.","Check our available services.")+'</article>'}</div></section>
    ${pros.length?'<section class="site-section"><h2>'+pubT("Conheça nossa equipe","Poznaj nasz zespół","Meet our team")+'</h2><p>'+pubT("Profissionais preparados para atender você.","Specjaliści gotowi zadbać o Twoją wizytę.","Specialists ready to take care of your visit.")+'</p><div class="site-cards">'+pros.map(p=>'<article class="site-card"><strong>'+escapeHTML(p.name)+'</strong><small>'+pubT("Profissional","Specjalista","Specialist")+'</small></article>').join("")+'</div></section>':""}
    <section class="site-booking" id="booking"><div class="panel" style="padding:24px 20px;margin-bottom:16px;"><div class="site-kicker">${pubT("RESERVE SEU HORÁRIO","ZAREZERWUJ TERMIN","BOOK AN APPOINTMENT")}</div><h2 style="font:800 26px Manrope;margin:8px 0 5px;">${pubT("Faça seu agendamento","Umów wizytę online","Book online")}</h2><p style="font-size:12px;color:#758196;margin:0;">${pubT("Selecione o serviço, profissional e horário disponíveis.","Wybierz usługę, specjalistę i dostępny termin.","Select an available service, specialist, and time slot.")}</p></div>
-   <form id="publicBookingForm" class="panel settings-card" style="max-width:100%;"><div class="panel-heading"><div><h2>${pubT("1. Selecione o serviço","1. Wybierz usługę","1. Select a service")}</h2><p>${pubT("Preço e duração do serviço","Cena i czas trwania usługi","Service price and duration")}</p></div></div><div class="form-grid" style="grid-template-columns:repeat(auto-fill, minmax(200px, 1fr));gap:10px;margin-bottom:24px;">${services.map(s=>`<label style="border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;align-items:center;gap:10px;cursor:pointer;background:#fff;"><input type="radio" name="publicService" value="${escapeHTML(s.id)}" ${s.id===selectedServiceId?'checked':''}><div><strong>${escapeHTML(s.name)}</strong><small style="display:block;color:#7d8798;">${s.durationMinutes} min · ${new Intl.NumberFormat(pubLocale,{style:'currency',currency:s.currency||pubCurrency}).format(s.priceMinor/100)}</small></div></label>`).join("")}</div><div class="panel-heading"><div><h2>${pubT("2. Profissional","2. Specjalista","2. Specialist")}</h2><p>${pubT("Escolha um profissional ou qualquer disponível","Wybierz konkretnego specjalistę lub dowolnego dostępnego","Choose a specialist or first available")}</p></div></div><div class="form-grid" style="grid-template-columns:repeat(auto-fill, minmax(160px, 1fr));gap:10px;margin-bottom:24px;"><label style="border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;align-items:center;gap:10px;cursor:pointer;background:#fff;"><input type="radio" name="publicPro" value="" checked><div><strong>${pubT("Qualquer profissional","Dowolny specjalista","Any specialist")}</strong><small style="display:block;color:#7d8798;">${pubT("Primeiro disponível","Pierwszy wolny termin","First available")}</small></div></label>${pros.map(p=>`<label style="border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;align-items:center;gap:10px;cursor:pointer;background:#fff;"><input type="radio" name="publicPro" value="${escapeHTML(p.id)}"><div><strong>${escapeHTML(p.name)}</strong></div></label>`).join("")}</div><div class="panel-heading"><div><h2>${pubT("3. Data e horário","3. Data i godzina","3. Date & time")}</h2><p>${pubT("Disponibilidade real da agenda","Aktualna dostępność w kalendarzu","Live calendar availability")}</p></div></div><div class="form-grid" style="grid-template-columns:1fr 1fr;gap:12px;margin-bottom:24px;"><div class="form-field"><label>${pubT("Data","Data","Date")}</label><input type="date" id="publicBookingDate" value="${selectedDate}" min="${isoDate(today)}" required></div><div class="form-field"><label>${pubT("Horário disponível","Dostępna godzina","Available time")}</label><select id="publicBookingSlotSelect" required><option value="">${pubT("A procurar horários...","Szukanie wolnych godzin...","Checking availability...")}</option></select></div></div><p id="publicSlotMsg" class="availability-message" style="margin-top:-14px;margin-bottom:20px;"></p><div class="panel-heading"><div><h2>${pubT("4. Seus dados","4. Twoje dane","4. Your details")}</h2><p>${pubT("Para confirmar sua reserva","Potrzebne do potwierdzenia wizyty","Used to confirm your appointment")}</p></div></div><div class="form-grid" style="gap:12px;margin-bottom:24px;"><div class="form-field"><label>${pubT("Nome completo","Imię i nazwisko","Full name")}</label><input name="clientName" required maxlength="100" placeholder="${pubT("Seu nome","Twoje imię i nazwisko","Your name")}"></div><div class="form-field"><label>${pubT("WhatsApp / Telefone","Telefon","Phone / WhatsApp")}</label><input name="clientPhone" type="tel" required maxlength="30" placeholder="${pubT("(11) 98888-7777","+48 600 123 456","+44 7700 900123")}"></div><div class="form-field"><label>${pubT("E-mail (opcional)","E-mail (opcjonalnie)","Email (optional)")}</label><input name="clientEmail" type="email" maxlength="254" placeholder="${pubT("voce@email.com","twoj@email.pl","you@example.com")}"></div><div class="form-field"><label>${pubT("Observações (opcional)","Uwagi (opcjonalnie)","Notes (optional)")}</label><input name="notes" maxlength="300" placeholder="${pubT("Alguma informação adicional","Dodatkowe informacje do wizyty","Any extra details for your visit")}"></div></div><div style="border-top:1px solid var(--line);padding-top:16px;display:flex;justify-content:flex-end;"><button class="primary-btn" type="submit" id="btnConfirmPublicBooking" style="padding:14px 28px;font-size:13px;">${pubT("Confirmar agendamento","Potwierdź rezerwację","Confirm booking")}</button></div></form>
+   <form id="publicBookingForm" class="panel settings-card" style="max-width:100%;"><div class="panel-heading"><div><h2>${pubT("1. Selecione o serviço","1. Wybierz usługę","1. Select a service")}</h2><p>${pubT("Preço e duração do serviço","Cena i czas trwania usługi","Service price and duration")}</p></div></div><div class="form-grid" style="grid-template-columns:repeat(auto-fill, minmax(200px, 1fr));gap:10px;margin-bottom:24px;">${services.map(s=>`<label style="border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;align-items:center;gap:10px;cursor:pointer;background:#fff;"><input type="radio" name="publicService" value="${escapeHTML(s.id)}" ${s.id===selectedServiceId?'checked':''}><div><strong>${escapeHTML(s.name)}</strong><small style="display:block;color:#7d8798;">${s.durationMinutes} min · ${new Intl.NumberFormat(pubLocale,{style:'currency',currency:s.currency||pubCurrency}).format(s.priceMinor/100)}</small></div></label>`).join("")}</div><div class="panel-heading"><div><h2>${pubT("2. Profissional","2. Specjalista","2. Specialist")}</h2><p>${pubT("Escolha um profissional ou qualquer disponível","Wybierz konkretnego specjalistę lub dowolnego dostępnego","Choose a specialist or first available")}</p></div></div><div class="form-grid" style="grid-template-columns:repeat(auto-fill, minmax(160px, 1fr));gap:10px;margin-bottom:24px;"><label style="border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;align-items:center;gap:10px;cursor:pointer;background:#fff;"><input type="radio" name="publicPro" value="" checked><div><strong>${pubT("Qualquer profissional","Dowolny specjalista","Any specialist")}</strong><small style="display:block;color:#7d8798;">${pubT("Primeiro disponível","Pierwszy wolny termin","First available")}</small></div></label>${pros.map(p=>`<label style="border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;align-items:center;gap:10px;cursor:pointer;background:#fff;"><input type="radio" name="publicPro" value="${escapeHTML(p.id)}"><div><strong>${escapeHTML(p.name)}</strong></div></label>`).join("")}</div><div class="panel-heading"><div><h2>${pubT("3. Data e horário","3. Data i godzina","3. Date & time")}</h2><p>${pubT("Disponibilidade real da agenda","Aktualna dostępność w kalendarzu","Live calendar availability")}</p></div></div><div class="form-grid" style="grid-template-columns:1fr 1fr;gap:12px;margin-bottom:24px;"><div class="form-field"><label>${pubT("Data","Data","Date")}</label><input type="date" id="publicBookingDate" value="${selectedDate}" min="${isoDate(today)}" required></div><div class="form-field"><label>${pubT("Horário disponível","Dostępna godzina","Available time")}</label><select id="publicBookingSlotSelect" required><option value="">${pubT("A procurar horários...","Szukanie wolnych godzin...","Checking availability...")}</option></select></div></div><p id="publicSlotMsg" class="availability-message" style="margin-top:-14px;margin-bottom:20px;"></p><div class="panel-heading"><div><h2>${pubT("4. Seus dados","4. Twoje dane","4. Your details")}</h2><p>${pubT("Para confirmar sua reserva","Potrzebne do potwierdzenia wizyty","Used to confirm your appointment")}</p></div></div><div class="form-grid" style="gap:12px;margin-bottom:24px;"><div class="form-field"><label>${pubT("Nome completo","Imię i nazwisko","Full name")}</label><input name="clientName" required maxlength="100" placeholder="${pubT("Seu nome","Twoje imię i nazwisko","Your name")}"></div><div class="form-field"><label>${pubT("WhatsApp / Telefone","Telefon","Phone / WhatsApp")}</label><input name="clientPhone" type="tel" required maxlength="30" placeholder="${pubT("(11) 98888-7777","+48 600 123 456","+44 7700 900123")}"></div><div class="form-field"><label>${pubT("E-mail (opcional)","E-mail (opcjonalnie)","Email (optional)")}</label><input name="clientEmail" type="email" maxlength="254" placeholder="${pubT("voce@email.com","twoj@email.pl","you@example.com")}"></div><div class="form-field"><label>${pubT("Observações (opcional)","Uwagi (opcjonalnie)","Notes (optional)")}</label><input name="notes" maxlength="300" placeholder="${pubT("Alguma informação adicional","Dodatkowe informacje do wizyty","Any extra details for your visit")}"></div></div>${intakeBlockHtml}<div style="border-top:1px solid var(--line);padding-top:16px;display:flex;justify-content:flex-end;"><button class="primary-btn" type="submit" id="btnConfirmPublicBooking" style="padding:14px 28px;font-size:13px;">${pubT("Confirmar agendamento","Potwierdź rezerwację","Confirm booking")}</button></div></form>
    <div id="publicWaitlistBox" class="panel settings-card" hidden style="max-width:100%;margin-top:16px;"><div class="panel-heading"><div><h2>${pubT("Entrar na lista de espera","Dołącz do listy oczekujących","Join the waitlist")}</h2><p>${pubT("Avisaremos por e-mail assim que um horário abrir nesta data.","Dam znać e-mailem, gdy w tym dniu zwolni się termin.","We will email you as soon as a slot opens up on this date.")}</p></div></div><form id="publicWaitlistForm" class="form-grid" style="gap:12px;"><div class="form-field"><label>${pubT("Nome completo","Imię i nazwisko","Full name")}</label><input name="waitlistName" required maxlength="100" placeholder="${pubT("Seu nome","Twoje imię i nazwisko","Your name")}"></div><div class="form-field"><label>${pubT("E-mail","E-mail","Email")}</label><input name="waitlistEmail" type="email" required maxlength="254" placeholder="${pubT("voce@email.com","twoj@email.pl","you@example.com")}"></div><div class="form-field"><label>${pubT("Telefone (opcional)","Telefon (opcjonalnie)","Phone (optional)")}</label><input name="waitlistPhone" type="tel" maxlength="30" placeholder="${pubT("(11) 98888-7777","+48 600 123 456","+44 7700 900123")}"></div><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;"><p id="publicWaitlistMsg" style="margin:0;font-size:12px;color:#5b677e;"></p><button class="secondary-btn" type="submit" id="btnJoinWaitlist">${pubT("Me avisar se abrir vaga","Powiadom o wolnym terminie","Notify me if a slot opens")}</button></div></form></div></section>
    <footer style="text-align:center;color:#8b95a5;font-size:10px;margin-top:35px;">${pubT("Agendamento online seguro","Bezpieczna rezerwacja online","Secure online booking")} · ${escapeHTML(publicName)}</footer>
   </div></main>`;
@@ -1349,9 +1445,11 @@ async function initPublicCustomerBooking(slug){
     const clientPhone=form.elements.clientPhone.value.trim();
     const clientEmail=form.elements.clientEmail.value.trim();
     const notes=form.elements.notes.value.trim();
+    const intakeAnswers=intakeData?intakeQuestions.map(q=>({questionId:q.id,answer:String(form.elements["intake_"+q.id]?.value||"").trim()})).filter(a=>a.answer):undefined;
+    const consentAccepted=intakeData?(intakeData.consentRequired?Boolean(form.elements.intakeConsent?.checked):true):undefined;
 
     const res=await adapter.createPublicAppointment({
-     slug,serviceId:sId,professionalId:proId,startAtMs,clientName,clientPhone,clientEmail,notes
+     slug,serviceId:sId,professionalId:proId,startAtMs,clientName,clientPhone,clientEmail,notes,intakeAnswers,consentAccepted
     });
 
     const chosenSvc=services.find(s=>s.id===sId);

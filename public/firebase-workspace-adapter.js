@@ -316,14 +316,15 @@
         if (!slug || !serviceId || !date) throw new Error("Dados da consulta incompletos.");
         return invoke("getPublicAvailability", { slug, serviceId, professionalId, date });
       },
-      async createPublicAppointment({ slug, serviceId, professionalId = "", startAtMs, clientName, clientPhone, clientEmail = "", notes = "", idempotencyKey } = {}) {
+      async createPublicAppointment({ slug, serviceId, professionalId = "", startAtMs, clientName, clientPhone, clientEmail = "", notes = "", intakeAnswers, consentAccepted, idempotencyKey } = {}) {
         if (!slug || !serviceId || !startAtMs || !clientName || !clientPhone) {
           throw new Error("Preencha todos os dados obrigatórios da reserva.");
         }
         const key = idempotencyKey || `pub-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-        return invoke("createPublicAppointment", {
-          slug, serviceId, professionalId, startAtMs, clientName, clientPhone, clientEmail, notes, idempotencyKey: key
-        });
+        const payload = { slug, serviceId, professionalId, startAtMs, clientName, clientPhone, clientEmail, notes, idempotencyKey: key };
+        if (Array.isArray(intakeAnswers)) payload.intakeAnswers = intakeAnswers;
+        if (typeof consentAccepted === "boolean") payload.consentAccepted = consentAccepted;
+        return invoke("createPublicAppointment", payload);
       },
       async getPublicAppointment({ tenantId, appointmentId, token } = {}) {
         if (!tenantId || !appointmentId || !token) throw new Error("Invalid booking link.");
@@ -346,6 +347,19 @@
       async saveNotificationSettings({ tenantId, remindersEnabled, reminderHoursBefore, cancellationCutoffHours, whatsappReminders, language } = {}) {
         const id = await requireSelectedTenant(tenantId);
         return invoke("saveNotificationSettings", { tenantId: id, remindersEnabled, reminderHoursBefore, cancellationCutoffHours, whatsappReminders, language });
+      },
+      async getIntakeSettings({ tenantId } = {}) {
+        const id = await requireSelectedTenant(tenantId);
+        return invoke("getIntakeSettings", { tenantId: id });
+      },
+      async saveIntakeSettings({ tenantId, enabled, consentRequired, consentText, questions } = {}) {
+        const id = await requireSelectedTenant(tenantId);
+        return invoke("saveIntakeSettings", { tenantId: id, enabled, consentRequired, consentText, questions });
+      },
+      async saveAppointmentNotes({ tenantId, appointmentId, notes = "" } = {}) {
+        const id = await requireSelectedTenant(tenantId);
+        if (!appointmentId) throw new Error("Appointment ID is required.");
+        return invoke("saveAppointmentNotes", { tenantId: id, appointmentId, notes });
       },
       async getTenantWaitlist({ tenantId } = {}) {
         const id = await requireSelectedTenant(tenantId);

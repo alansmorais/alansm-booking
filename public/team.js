@@ -26,11 +26,11 @@
     return String(value == null ? "" : value).replaceAll("&", "&amp;").replaceAll("<", "&lt;")
       .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
   }
-  const t = (pt, pl) => (window.BookingI18n?.isPl ? pl : pt);
+  const t = (pt, pl, en) => (window.BookingI18n?.t ? window.BookingI18n.t(pt, pl, en) : (window.BookingI18n?.isPl ? pl : pt));
   function roleLabel(role) {
-    return role === "owner" ? t("Proprietário", "Właściciel") : role === "admin" ? t("Administrador", "Administrator") : t("Equipa", "Zespół");
+    return role === "owner" ? t("Proprietário", "Właściciel", "Owner") : role === "admin" ? t("Administrador", "Administrator", "Admin") : t("Equipa", "Zespół", "Practitioner");
   }
-  function statusLabel(status) { return status === "active" ? t("Ativo", "Aktywny") : t("Suspenso", "Zawieszony"); }
+  function statusLabel(status) { return status === "active" ? t("Ativo", "Aktywny", "Active") : t("Suspenso", "Zawieszony", "Suspended"); }
   function renderDemo() {
     const rows = data.members.map((m, i) =>
       "<tr><td><strong>" + esc(m.name) + "</strong></td><td>" + esc(m.email) + "</td><td>" +
@@ -63,22 +63,22 @@
       (m.status === "active" ? "suspended" : "active") + "\">" + (m.status === "active" ? "Suspender" : "Reativar") +
       "</button>") + "</td></tr>").join("");
     const invites = liveData.invitations.map(x => "<tr><td>" + esc(x.email) + "</td><td>" +
-      esc(roleLabel(x.role)) + "</td><td><span class=\"status pending\">" + t("Pendente", "Oczekujące") + "</span></td><td>" +
+      esc(roleLabel(x.role)) + "</td><td><span class=\"status pending\">" + t("Pendente", "Oczekujące", "Pending") + "</span></td><td>" +
       (x.expiresAtMs ? esc(new Date(x.expiresAtMs).toLocaleDateString(window.BookingI18n?.locale || "pt-BR")) : "—") + "</td></tr>").join("");
-    return "<div class=\"page-heading\"><div><div class=\"eyebrow\">" + t("GESTÃO DA EMPRESA", "ZARZĄDZANIE FIRMĄ") + "</div><h1>" + t("Equipe e acessos", "Zespół i dostępy") + "</h1>" +
-      "<p>" + t("Membros e convites da empresa selecionada.", "Członkowie zespołu i zaproszenia dla wybranej firmy.") + "</p></div><span class=\"demo-pill\">" + t("BACKEND CONECTADO", "POŁĄCZONO") + "</span></div>" +
+    return "<div class=\"page-heading\"><div><div class=\"eyebrow\">" + t("GESTÃO DA EMPRESA", "ZARZĄDZANIE FIRMĄ", "CLINIC MANAGEMENT") + "</div><h1>" + t("Equipe e acessos", "Zespół i dostępy", "Team & access") + "</h1>" +
+      "<p>" + t("Membros e convites da empresa selecionada.", "Członkowie zespołu i zaproszenia dla wybranej firmy.", "Members and invitations for the selected workspace.") + "</p></div><span class=\"demo-pill\">" + t("BACKEND CONECTADO", "POŁĄCZONO", "CONNECTED") + "</span></div>" +
       (liveNotice ? "<div class=\"team-note\" role=\"status\">" + esc(liveNotice) + "</div>" : "") +
-      "<section class=\"panel team-panel\"><div class=\"panel-heading\"><div><h2>" + t("Membros da equipa", "Członkowie zespołu") + "</h2><p>" + t("Dados carregados do espaço de trabalho.", "Aktualni użytkownicy z dostępem do panelu.") + "</p></div>" +
-      "<span class=\"status\">" + liveData.members.length + " " + t("membros", "osób") + "</span></div><div class=\"table-wrap\"><table class=\"data-table\">" +
-      "<thead><tr><th>" + t("MEMBRO", "OSOBA") + "</th><th>E-MAIL</th><th>" + t("PERFIL", "ROLA") + "</th><th>" + t("ESTADO", "STATUS") + "</th><th>" + t("AÇÃO", "AKCJA") + "</th></tr></thead><tbody>" +
-      (rows || "<tr><td colspan=\"5\" class=\"empty-state\">" + t("Nenhum membro encontrado.", "Brak członków zespołu.") + "</td></tr>") + "</tbody></table></div></section>" +
-      "<section class=\"panel team-panel\"><div class=\"panel-heading\"><div><h2>" + t("Convidar membro", "Zaproś współpracownika") + "</h2><p>" + t("O convite será criado no backend. O envio automático de e-mail ainda não está configurado.", "Zaproszenie zostanie utworzone w systemie. Skopiuj wygenerowany token i przekaż go pracownikowi.") + "</p></div></div>" +
-      "<form id=\"teamLiveInviteForm\" class=\"team-invite-form\"><label>E-mail<input name=\"email\" type=\"email\" maxlength=\"160\" placeholder=\"" + t("pessoa@empresa.com", "pracownik@firma.pl") + "\" required></label>" +
-      "<label>" + t("Perfil", "Rola") + "<select name=\"role\"><option value=\"staff\">" + t("Equipa (staff)", "Pracownik (staff)") + "</option><option value=\"admin\">" + t("Administrador", "Administrator") + "</option></select></label>" +
-      "<button class=\"primary-btn\" type=\"submit\">" + t("Criar convite", "Utwórz zaproszenie") + "</button></form>" +
-      (invites ? "<div class=\"table-wrap\"><table class=\"data-table\"><thead><tr><th>E-MAIL</th><th>" + t("PERFIL", "ROLA") + "</th><th>" + t("ESTADO", "STATUS") + "</th><th>" + t("EXPIRA", "WYGASA") + "</th></tr></thead><tbody>" +
-      invites + "</tbody></table></div>" : "<p class=\"empty-state\">" + t("Nenhum convite pendente.", "Brak oczekujących zaproszeń.") + "</p>") +
-      "</section><div class=\"team-note\"><strong>" + t("Segurança:", "Bezpieczeństwo:") + "</strong> " + t("as permissões são validadas pelas Firebase Functions. O proprietário não pode ser suspenso. Convites expiram em sete dias e só podem ser aceitos por uma conta com e-mail verificado correspondente.", "uprawnienia są weryfikowane po stronie serwera. Właściciela nie można zawiesić. Zaproszenia wygasają po 7 dniach.") + "</div>";
+      "<section class=\"panel team-panel\"><div class=\"panel-heading\"><div><h2>" + t("Membros da equipa", "Członkowie zespołu", "Team members") + "</h2><p>" + t("Dados carregados do espaço de trabalho.", "Aktualni użytkownicy z dostępem do panelu.", "Current users with workspace access.") + "</p></div>" +
+      "<span class=\"status\">" + liveData.members.length + " " + t("membros", "osób", "members") + "</span></div><div class=\"table-wrap\"><table class=\"data-table\">" +
+      "<thead><tr><th>" + t("MEMBRO", "OSOBA", "MEMBER") + "</th><th>E-MAIL</th><th>" + t("PERFIL", "ROLA", "ROLE") + "</th><th>" + t("ESTADO", "STATUS", "STATUS") + "</th><th>" + t("AÇÃO", "AKCJA", "ACTION") + "</th></tr></thead><tbody>" +
+      (rows || "<tr><td colspan=\"5\" class=\"empty-state\">" + t("Nenhum membro encontrado.", "Brak członków zespołu.", "No team members found.") + "</td></tr>") + "</tbody></table></div></section>" +
+      "<section class=\"panel team-panel\"><div class=\"panel-heading\"><div><h2>" + t("Convidar membro", "Zaproś współpracownika", "Invite team member") + "</h2><p>" + t("O convite será criado no backend. O envio automático de e-mail ainda não está configurado.", "Zaproszenie zostanie utworzone w systemie. Skopiuj wygenerowany token i przekaż go pracownikowi.", "Creates an invitation link on the server. Share the generated token with your practitioner or admin.") + "</p></div></div>" +
+      "<form id=\"teamLiveInviteForm\" class=\"team-invite-form\"><label>E-mail<input name=\"email\" type=\"email\" maxlength=\"160\" placeholder=\"" + t("pessoa@empresa.com", "pracownik@firma.pl", "practitioner@clinic.com") + "\" required></label>" +
+      "<label>" + t("Perfil", "Rola", "Role") + "<select name=\"role\"><option value=\"staff\">" + t("Equipa (staff)", "Pracownik (staff)", "Practitioner (staff)") + "</option><option value=\"admin\">" + t("Administrador", "Administrator", "Admin") + "</option></select></label>" +
+      "<button class=\"primary-btn\" type=\"submit\">" + t("Criar convite", "Utwórz zaproszenie", "Create invitation") + "</button></form>" +
+      (invites ? "<div class=\"table-wrap\"><table class=\"data-table\"><thead><tr><th>E-MAIL</th><th>" + t("PERFIL", "ROLA", "ROLE") + "</th><th>" + t("ESTADO", "STATUS", "STATUS") + "</th><th>" + t("EXPIRA", "WYGASA", "EXPIRES") + "</th></tr></thead><tbody>" +
+      invites + "</tbody></table></div>" : "<p class=\"empty-state\">" + t("Nenhum convite pendente.", "Brak oczekujących zaproszeń.", "No pending invitations.") + "</p>") +
+      "</section><div class=\"team-note\"><strong>" + t("Segurança:", "Bezpieczeństwo:", "Security:") + "</strong> " + t("as permissões são validadas pelas Firebase Functions. O proprietário não pode ser suspenso. Convites expiram em sete dias e só podem ser aceitos por uma conta com e-mail verificado correspondente.", "uprawnienia są weryfikowane po stronie serwera. Właściciela nie można zawiesić. Zaproszenia wygasają po 7 dniach.", "Permissions are enforced server-side. Owners cannot be suspended. Invitations expire in 7 days and require a matching verified email.") + "</div>";
   }
   function render() {
     if (!live) return renderDemo();

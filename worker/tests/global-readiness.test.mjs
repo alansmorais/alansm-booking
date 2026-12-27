@@ -564,3 +564,150 @@ test("reminders: runReminders sends email + WhatsApp once, skips no-contact and 
     globalThis.fetch = originalFetch;
   }
 });
+
+test("intake, consent & session notes: settings, public booking enforcement, agenda read, and notes auth", async () => {
+  const backend = setupMockBackend();
+  const ownerToken = backend.createIdToken({ sub: "cl-owner", email: "co@example.com" });
+  const staffToken = backend.createIdToken({ sub: "cl-staff", email: "cs@example.com" });
+  const outsiderToken = backend.createIdToken({ sub: "outsider", email: "out@example.com" });
+  backend.registerUser({ uid: "cl-owner", email: "co@example.com", emailVerified: true });
+  backend.registerUser({ uid: "cl-staff", email: "cs@example.com", emailVerified: true });
+  backend.registerUser({ uid: "outsider", email: "out@example.com", emailVerified: true });
+
+  backend.seedDocument("tenantSlugs/physio-hub", { tenantId: "t-physio" });
+  backend.seedDocument("tenants/t-physio", {
+    name: "Physio Hub", slug: "physio-hub", market: "intl", lang: "en",
+    timezone: "UTC", currency: "GBP", status: "active",
+    subscriptionStatus: "active", planId: "clinic-gbp",
+    subscriptionEndsAt: new Date(Date.now() + 30 * 86400000).toISOString()
+  });
+  backend.seedDocument("tenants/t-physio/members/cl-owner", { uid: "cl-owner", tenantId: "t-physio", role: "owner", status: "active" });
+  backend.seedDocument("tenants/t-physio/members/cl-staff", { uid: "cl-staff", tenantId: "t-physio", role: "staff", status: "active" });
+  backend.seedDocument("tenants/t-physio/services/srv-phys", { name: "Initial Physio Assessment", durationMinutes: 45, priceMinor: 7500, currency: "GBP", status: "active" });
+  backend.seedDocument("tenants/t-physio/professionals/pro-phys", { name: "Dr Mark", status: "active" });
+  backend.seedDocument("tenants/t-physio/scheduleSettings/company", { days: fullDaySchedule });
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = backend.mockFetch;
+  try {
+    // 1. Default intake settings returned as disabled with 3 clinic questions.
+    const defRes = await worker.fetch(new Request("https://api.example/api/getIntakeSettings", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + ownerToken, "content-type": "application/json" },
+      body: JSON.stringify({ tenantId: "t-physio" })
+    }), backend.env);
+    assert.equal(defRes.status, 200);
+    const defBody = await defRes.json();
+    assert.equal(defBody.intake.enabled, false);
+    assert.equal(defBody.intake.questions.length, 3);
+
+    // Public booking page hides intake when disabled.
+    const pubOff = await (await worker.fetch(new Request("https://api.example/api/getPublicBookingPage", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ slug: "physio-hub" })
+    }), backend.env)).json();
+    assert.deepEqual(pubOff.intake, { enabled: false });
+
+    // 2. Enable and save custom intake questions + consent.
+    const saveRes = await worker.fetch(new Request("https://api.example/api/saveIntakeSettings", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + ownerToken, "content-type": "application/json" },
+      body: JSON.stringify({
+        tenantId: "t-physio",
+        enabled: true,
+        consentRequired: true,
+        consentText: "I consent to physiotherapy assessment and the 24h cancellation policy.",
+        questions: [
+          { id: "pain", label: "Primary area of pain", required: true },
+          { id: "history", label: "Recent injuries", required: false }
+        ]
+      })
+    }), backend.env);
+    assert.equal(saveRes.status, 200);
+
+    // Public booking page now returns intake config.
+    const pubOn = await (await worker.fetch(new Request("https://api.example/api/getPublicBookingPage", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ slug: "physio-hub" })
+    }), backend.env)).json();
+    assert.equal(pubOn.intake.enabled, true);
+    assert.equal(pubOn.intake.questions.length, 2);
+
+    const slotMs = futureSlotMs(4, 10, 0);
+    // 3. Reject missing required intake answer (400).
+    const missingAns = await worker.fetch(new Request("https://api.example/api/createPublicAppointment", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        slug: "physio-hub", serviceId: "srv-phys", professionalId: "pro-phys",
+        startAtMs: slotMs, clientName: "Alex Patient", clientPhone: "+44 7700 900555",
+        intakeAnswers: [], consentAccepted: true, idempotencyKey: "intake-miss-ans"
+      })
+    }), backend.env);
+    assert.equal(missingAns.status, 400);
+
+    // 4. Reject missing consent (400).
+    const missingConsent = await worker.fetch(new Request("https://api.example/api/createPublicAppointment", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        slug: "physio-hub", serviceId: "srv-phys", professionalId: "pro-phys",
+        startAtMs: slotMs, clientName: "Alex Patient", clientPhone: "+44 7700 900555",
+        intakeAnswers: [{ questionId: "pain", answer: "Lower back" }],
+        consentAccepted: false, idempotencyKey: "intake-miss-consent"
+      })
+    }), backend.env);
+    assert.equal(missingConsent.status, 400);
+
+    // 5. Succeed when answered and consented.
+    const okRes = await worker.fetch(new Request("https://api.example/api/createPublicAppointment", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        slug: "physio-hub", serviceId: "srv-phys", professionalId: "pro-phys",
+        startAtMs: slotMs, clientName: "Alex Patient", clientPhone: "+44 7700 900555",
+        clientEmail: "alex@example.com",
+        intakeAnswers: [
+          { questionId: "pain", answer: "Lower back stiffness" },
+          { questionId: "history", answer: "Running strain 2 weeks ago" }
+        ],
+        consentAccepted: true, idempotencyKey: "intake-ok-key-01"
+      })
+    }), backend.env);
+    assert.equal(okRes.status, 200);
+    const okBody = await okRes.json();
+
+    // Check appointment and client records stored intake metadata.
+    const apptDoc = backend.getDocument(`tenants/t-physio/appointments/${okBody.appointmentId}`);
+    assert.equal(apptDoc.fields.intakeAnswers.length, 2);
+    assert.ok(apptDoc.fields.consentAcceptedAt);
+    const clientDoc = backend.getDocument(`tenants/t-physio/clients/${apptDoc.fields.clientId}`);
+    assert.ok(clientDoc.fields.lastIntakeAt);
+    assert.ok(clientDoc.fields.lastConsentAt);
+
+    // 6. getAgendaAppointments returns intakeAnswers and consentAcceptedAt.
+    const agendaRes = await (await worker.fetch(new Request("https://api.example/api/getAgendaAppointments", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + staffToken, "content-type": "application/json" },
+      body: JSON.stringify({ tenantId: "t-physio", startAtMs: slotMs - 3600000, endAtMs: slotMs + 7200000 })
+    }), backend.env)).json();
+    assert.equal(agendaRes.appointments.length, 1);
+    assert.equal(agendaRes.appointments[0].intakeAnswers[0].answer, "Lower back stiffness");
+    assert.ok(agendaRes.appointments[0].consentAcceptedAt);
+
+    // 7. saveAppointmentNotes allows staff (200) and rejects outsider (403).
+    const noteOk = await worker.fetch(new Request("https://api.example/api/saveAppointmentNotes", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + staffToken, "content-type": "application/json" },
+      body: JSON.stringify({ tenantId: "t-physio", appointmentId: okBody.appointmentId, notes: "Follow-up stretching plan in 1 week." })
+    }), backend.env);
+    assert.equal(noteOk.status, 200);
+    assert.equal((await noteOk.json()).notes, "Follow-up stretching plan in 1 week.");
+
+    const noteDenied = await worker.fetch(new Request("https://api.example/api/saveAppointmentNotes", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + outsiderToken, "content-type": "application/json" },
+      body: JSON.stringify({ tenantId: "t-physio", appointmentId: okBody.appointmentId, notes: "Should fail" })
+    }), backend.env);
+    assert.equal(noteDenied.status, 403);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

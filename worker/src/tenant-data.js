@@ -52,7 +52,12 @@ export async function getAgendaAppointments(claims,input,env){
   const appointments=docs.flatMap(d=>{
    const v=d.fields,start=timestampMs(v.startAt),end=timestampMs(v.endAt);
    if(!Number.isFinite(start)||!Number.isFinite(end)||end<=startAtMs||start>=endAtMs||!["pending","booked","confirmed","cancelled","completed","no_show"].includes(v.status))return [];
-   return [{id:d.id,professionalId:clean(v.professionalId,128),serviceId:clean(v.serviceId,128),clientId:clean(v.clientId,128),clientName:clean(v.clientName,100),notes:clean(v.notes,500),startAtMs:start,endAtMs:end,status:clean(v.status,24),priceMinor:Number.isSafeInteger(v.priceMinor)?v.priceMinor:null,currency:/^[A-Z]{3}$/.test(v.currency||"")?v.currency:null}];
+   const intakeAnswers=Array.isArray(v.intakeAnswers)?v.intakeAnswers.flatMap(a=>{
+    const label=clean(a?.label,160),answer=clean(a?.answer,500);
+    return (label&&answer)?[{questionId:clean(a?.questionId,24),label,answer}]:[];
+   }):[];
+   const consentAcceptedAt=typeof v.consentAcceptedAt==="string"?v.consentAcceptedAt:null;
+   return [{id:d.id,professionalId:clean(v.professionalId,128),serviceId:clean(v.serviceId,128),clientId:clean(v.clientId,128),clientName:clean(v.clientName,100),notes:typeof v.notes==="string"?v.notes.trim().slice(0,1000):"",intakeAnswers,consentAcceptedAt,startAtMs:start,endAtMs:end,status:clean(v.status,24),priceMinor:Number.isSafeInteger(v.priceMinor)?v.priceMinor:null,currency:/^[A-Z]{3}$/.test(v.currency||"")?v.currency:null}];
   });
   return {ok:true,appointments,truncated:docs.length===500};
  });

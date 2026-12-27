@@ -132,3 +132,86 @@ export async function saveNotificationSettings(claims, input, env) {
     return { ok: true, settings: settingsView({ ...tenant, ...patch }) };
   });
 }
+
+// ── Pre-visit intake & consent form settings ──
+
+const DEFAULT_CONSENT_TEXT = "I confirm the information above is accurate and consent to my appointment and the clinic's cancellation policy.";
+const DEFAULT_INTAKE_QUESTIONS = Object.freeze([
+  Object.freeze({ id: "q1", label: "Main reason for visit / area of discomfort", required: true }),
+  Object.freeze({ id: "q2", label: "Relevant injuries, surgeries, or health conditions", required: false }),
+  Object.freeze({ id: "q3", label: "Goals or notes for your practitioner", required: false })
+]);
+
+export function normalizeIntakeConfig(raw) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  const enabled = src.enabled === true;
+  const consentRequired = src.consentRequired !== false;
+  const consentText = clean(src.consentText, 600) || DEFAULT_CONSENT_TEXT;
+  const rawQuestions = Array.isArray(src.questions) ? src.questions : null;
+  let questions;
+  if (rawQuestions && rawQuestions.length) {
+    questions = rawQuestions.slice(0, 5).flatMap((q, i) => {
+      const label = clean(q?.label, 160);
+      if (label.length < 2) return [];
+      const rawId = typeof q?.id === "string" ? q.id.trim() : "";
+      const id = /^[a-zA-Z0-9_-]{1,24}$/.test(rawId) ? rawId : `q${i + 1}`;
+      return [{ id, label, required: q?.required === true }];
+    });
+  } else {
+    questions = DEFAULT_INTAKE_QUESTIONS.map((q) => ({ ...q }));
+  }
+  return { enabled, consentRequired, consentText, questions };
+}
+
+export async function getIntakeSettings(claims, input, env) {
+  const tenantId = clean(input?.tenantId, 128);
+  await verifyUser(claims, env);
+  return withTx(env, async (tx) => {
+    const { tenant } = await manager(tx, claims.sub, tenantId);
+    return { ok: true, intake: normalizeIntakeConfig(tenant.intakeConfig) };
+  });
+}
+
+export async function saveIntakeSettings(claims, input, env) {
+  const tenantId = clean(input?.tenantId, 128);
+  if (!validId(tenantId)) throw fail("invalid-argument", "Invalid business.");
+  if (typeof input?.enabled !== "boolean") throw fail("invalid-argument", "Invalid intake enabled flag.");
+  if (input?.consentRequired !== undefined && typeof input.consentRequired !== "boolean") {
+    throw fail("invalid-argument", "Invalid consent required flag.");
+  }
+  const consentRequired = input?.consentRequired !== false;
+  const consentText = clean(input?.consentText, 600);
+  if (input.enabled && consentRequired && consentText.length < 10) {
+    throw fail("invalid-argument", "Consent text must be at least 10 characters when consent is required.");
+  }
+  const rawQuestions = input?.questions;
+  if (!Array.isArray(rawQuestions) || rawQuestions.length > 5) {
+    throw fail("invalid-argument", "Provide between 0 and 5 intake questions.");
+  }
+  const seenIds = new Set();
+  const questions = rawQuestions.map((q, i) => {
+    const rawId = typeof q?.id === "string" ? q.id.trim() : `q${i + 1}`;
+    const id = /^[a-zA-Z0-9_-]{1,24}$/.test(rawId) ? rawId : `q${i + 1}`;
+    const label = clean(q?.label, 160);
+    if (label.length < 2) throw fail("invalid-argument", `Question ${i + 1} must be at least 2 characters.`);
+    if (seenIds.has(id)) throw fail("invalid-argument", "Duplicate intake question id.");
+    seenIds.add(id);
+    return { id, label, required: q?.required === true };
+  });
+  const intakeConfig = {
+    enabled: input.enabled,
+    consentRequired,
+    consentText: consentText || DEFAULT_CONSENT_TEXT,
+    questions
+  };
+  await verifyUser(claims, env);
+  return withTx(env, async (tx) => {
+    await manager(tx, claims.sub, tenantId);
+    tx.transform(`tenants/${tenantId}`, { intakeConfig }, ["updatedAt"], { merge: true });
+    tx.transform(`tenants/${tenantId}/auditLog/${auditId()}`, {
+      tenantId, actorUid: claims.sub, action: "tenant.intake_settings_updated",
+      resourceType: "tenant", resourceId: tenantId
+    }, ["createdAt"]);
+    return { ok: true, intake: intakeConfig };
+  });
+}

@@ -1,5 +1,6 @@
 import { createFirestoreRest } from "./firestore-rest.js";
 import { sendBookingConfirmation, tenantLang } from "./customer-flow.js";
+import { normalizeIntakeConfig } from "./manage-booking.js";
 import { buildManageUrl } from "./manage-link.js";
 import { evaluateTenantAccess, inferTenantMarket } from "./billing.js";
 const clean=(v,n)=>typeof v==="string"?v.trim().replace(/\s+/g," ").slice(0,n):"";
@@ -25,7 +26,8 @@ export async function getPublicBookingPage(input,env){
  const slug=slugify(clean(input?.slug,80));if(slug.length<3||reserved.has(slug))throw fail("invalid-argument","Endereço público inválido.");
  return readTx(env,async tx=>{const {tenantId,tenant}=await tenantBySlug(tx,slug),parent="tenants/"+tenantId;
  const [pros,services]=await Promise.all([tx.query({from:[{collectionId:"professionals"}],where:eq("status","active"),limit:100},parent),tx.query({from:[{collectionId:"services"}],where:eq("status","active"),limit:200},parent)]);
- return{ok:true,tenant:{tenantId,name:clean(tenant.name,80),slug,market:inferTenantMarket(tenant),lang:tenantLang(tenant),timezone:clean(tenant.timezone||"America/Sao_Paulo",80),currency:clean(tenant.currency||"BRL",3),branding:tenant.publicBranding&&typeof tenant.publicBranding==="object"?tenant.publicBranding:{}},professionals:pros.map(d=>({id:d.id,name:clean(d.fields.name||d.fields.displayName,100),color:typeof d.fields.color==="string"?clean(d.fields.color,20):"#336699"})),services:services.map(d=>({id:d.id,name:clean(d.fields.name||d.fields.title,100),durationMinutes:Number.isInteger(d.fields.durationMinutes)?d.fields.durationMinutes:30,priceMinor:Number.isSafeInteger(d.fields.priceMinor)?d.fields.priceMinor:0,currency:/^[A-Z]{3}$/.test(d.fields.currency||"")?d.fields.currency:(clean(tenant.currency||"BRL",3))}))};});
+ const intakeCfg=normalizeIntakeConfig(tenant.intakeConfig);
+ return{ok:true,tenant:{tenantId,name:clean(tenant.name,80),slug,market:inferTenantMarket(tenant),lang:tenantLang(tenant),timezone:clean(tenant.timezone||"America/Sao_Paulo",80),currency:clean(tenant.currency||"BRL",3),branding:tenant.publicBranding&&typeof tenant.publicBranding==="object"?tenant.publicBranding:{}},professionals:pros.map(d=>({id:d.id,name:clean(d.fields.name||d.fields.displayName,100),color:typeof d.fields.color==="string"?clean(d.fields.color,20):"#336699"})),services:services.map(d=>({id:d.id,name:clean(d.fields.name||d.fields.title,100),durationMinutes:Number.isInteger(d.fields.durationMinutes)?d.fields.durationMinutes:30,priceMinor:Number.isSafeInteger(d.fields.priceMinor)?d.fields.priceMinor:0,currency:/^[A-Z]{3}$/.test(d.fields.currency||"")?d.fields.currency:(clean(tenant.currency||"BRL",3))})),intake:intakeCfg.enabled?intakeCfg:{enabled:false}};});
 }
 export async function getPublicAvailability(input,env){
  const slug=slugify(clean(input?.slug,80)),serviceId=clean(input?.serviceId,128),professionalId=clean(input?.professionalId,128),date=input?.date;
@@ -116,10 +118,28 @@ export async function createPublicAppointment(input,env,ctx){
   if(blocked)throw fail("already-exists","Este horário está bloqueado.",409);
   const conflict=appointments.some(d=>{const a=d.fields||{},s=Date.parse(a.startAt),e=Date.parse(a.endAt);return["confirmed","booked","pending"].includes(a.status)&&Number.isFinite(s)&&Number.isFinite(e)&&startMs<e&&s<endMs;});
   if(conflict)throw fail("already-exists","Este profissional já possui um agendamento neste horário.",409);
+  const intakeCfg=normalizeIntakeConfig(tenant.intakeConfig);
+  const intakeAnswers=[];
+  let consentAcceptedAt=null;
+  if(intakeCfg.enabled){
+   const rawAnswers=Array.isArray(input?.intakeAnswers)?input.intakeAnswers:[];
+   const byId=new Map(rawAnswers.map(a=>[clean(a?.questionId,24),clean(a?.answer,500)]));
+   for(const q of intakeCfg.questions){
+    const ans=byId.get(q.id)||"";
+    if(q.required&&!ans)throw fail("invalid-argument","Please answer all required intake questions.");
+    if(ans)intakeAnswers.push({questionId:q.id,label:q.label,answer:ans});
+   }
+   if(intakeCfg.consentRequired&&input?.consentAccepted!==true){
+    throw fail("invalid-argument","Please accept the consent statement to complete your booking.");
+   }
+   if(input?.consentAccepted===true)consentAcceptedAt=new Date().toISOString();
+  }
   const clientId=clients.length?clients[0].id:crypto.randomUUID().replace(/-/g,""),appointmentId=crypto.randomUUID().replace(/-/g,""),audit=auditId();
   guardPaths.forEach((path,index)=>{const revision=guards[index].fields?.revision;tx.transform(path,{professionalId:chosen,utcDay:firstDay+index,revision:Number.isSafeInteger(revision)?revision+1:1},["updatedAt"]);});
-  if(!clients.length)tx.transform(parent+"/clients/"+clientId,{tenantId,name:clientName,phone:clientPhone,email:clientEmail,status:"active",origin:"public_booking"},["createdAt","updatedAt"]);
-  tx.transform(parent+"/appointments/"+appointmentId,{tenantId,professionalId:chosen,serviceId,clientId,clientName,clientPhone,clientEmail:clientEmail||null,startAt:start,endAt:end,status:"confirmed",origin:"public_online",priceMinor,currency,notes},["createdAt","updatedAt"]);
+  const intakeClientMeta=intakeCfg.enabled?{lastIntakeAt:new Date().toISOString(),...(consentAcceptedAt?{lastConsentAt:consentAcceptedAt}:{})}:{};
+  if(!clients.length)tx.transform(parent+"/clients/"+clientId,{tenantId,name:clientName,phone:clientPhone,email:clientEmail,status:"active",origin:"public_booking",...intakeClientMeta},["createdAt","updatedAt"]);
+  else if(intakeCfg.enabled)tx.transform(parent+"/clients/"+clientId,intakeClientMeta,["updatedAt"],{merge:true});
+  tx.transform(parent+"/appointments/"+appointmentId,{tenantId,professionalId:chosen,serviceId,clientId,clientName,clientPhone,clientEmail:clientEmail||null,startAt:start,endAt:end,status:"confirmed",origin:"public_online",priceMinor,currency,notes,...(intakeCfg.enabled?{intakeAnswers,consentAcceptedAt}:{})},["createdAt","updatedAt"]);
   tx.transform(idemPath,{requestHash,appointmentId},["createdAt"]);
   tx.transform(parent+"/auditLog/"+audit,{tenantId,actorUid:"public",action:"appointment.created_public",resourceType:"appointment",resourceId:appointmentId},["createdAt"]);
   await tx.commit();
