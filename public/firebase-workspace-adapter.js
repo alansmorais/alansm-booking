@@ -266,6 +266,13 @@
           market: String(market || window.BookingI18n?.market || "br").trim().toLowerCase()
         });
       },
+      async sendVerificationEmail({ lang = "", market = "", name = "" } = {}) {
+        return invoke("sendVerificationEmail", {
+          lang: String(lang || "").trim().toLowerCase(),
+          market: String(market || window.BookingI18n?.market || "br").trim().toLowerCase(),
+          name: String(name || "").trim()
+        });
+      },
       async reportPixPayment({ tenantId, payerName, note = "" } = {}) {
         const id = await requireSelectedTenant(tenantId);
         const cleanPayer = String(payerName || "").trim();

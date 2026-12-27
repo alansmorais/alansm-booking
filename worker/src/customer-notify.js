@@ -84,7 +84,7 @@ export function toWhatsAppNumber(phone, market) {
   return local.length >= 8 && local.length <= 11 ? cc + local : "";
 }
 
-export async function sendEmail(env, { to, subject, body, replyTo = "" }) {
+export async function sendEmail(env, { to, subject, body, html = "", replyTo = "" }) {
   if (!env?.RESEND_API_KEY || !env?.EMAIL_FROM) return { ok: false, skipped: "email-not-configured" };
   const address = text(to, 254).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) return { ok: false, skipped: "invalid-recipient" };
@@ -94,6 +94,7 @@ export async function sendEmail(env, { to, subject, body, replyTo = "" }) {
       headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
       body: JSON.stringify({
         from: env.EMAIL_FROM, to: [address], subject, text: body,
+        ...(typeof html === "string" && html.trim() ? { html } : {}),
         ...(replyTo && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(replyTo) ? { reply_to: replyTo } : {})
       })
     });

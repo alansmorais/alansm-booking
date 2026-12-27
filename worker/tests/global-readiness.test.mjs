@@ -711,3 +711,105 @@ test("intake, consent & session notes: settings, public booking enforcement, age
     globalThis.fetch = originalFetch;
   }
 });
+
+test("email-verify: sends branded Resend email without firebaseapp.com and verifies token via Identity Toolkit", async () => {
+  const backend = setupMockBackend();
+  const uid = "new-clinic-user-1";
+  const email = "owner@newclinic.example";
+  backend.registerUser({ uid, email, emailVerified: false, displayName: "Dr. Sarah" });
+  const unverifiedToken = backend.createIdToken({ sub: uid, email, email_verified: false, name: "Dr. Sarah" });
+
+  const sentEmails = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes("api.resend.com/emails")) {
+      sentEmails.push(JSON.parse(init.body || "{}"));
+      return new Response(JSON.stringify({ id: "re_verify_1" }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    return backend.mockFetch(url, init);
+  };
+  try {
+    backend.env.RESEND_API_KEY = "re_test_key";
+    backend.env.EMAIL_FROM = "Bookei <noreply@contact.bookei.app.br>";
+    backend.env.MANAGE_LINK_SECRET = "test-manage-link-secret-key-123456";
+
+    // 1. Send verification email
+    const sendRes = await worker.fetch(new Request("https://api.example/api/sendVerificationEmail", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + unverifiedToken, "content-type": "application/json" },
+      body: JSON.stringify({ lang: "en", market: "intl", name: "Dr. Sarah" })
+    }), backend.env);
+    assert.equal(sendRes.status, 200);
+    const sendBody = await sendRes.json();
+    assert.equal(sendBody.ok, true);
+    assert.equal(sendBody.sent, true);
+
+    assert.equal(sentEmails.length, 1);
+    const mail = sentEmails[0];
+    assert.equal(mail.from, "Bookei <noreply@contact.bookei.app.br>");
+    assert.deepEqual(mail.to, [email]);
+    assert.match(mail.subject, /Bookei/);
+    assert.ok(mail.html && mail.html.includes("Confirm my email"));
+    assert.ok(!mail.text.includes("firebaseapp.com"));
+    assert.ok(!mail.html.includes("firebaseapp.com"));
+
+    // Extract link parameters from email text
+    const urlMatch = mail.text.match(/https:\/\/alansmsolutions\.com\/bookei\/verify\.html\?[^\s]+/);
+    assert.ok(urlMatch, "Verification URL should be present in email text");
+    const parsedUrl = new URL(urlMatch[0]);
+    assert.equal(parsedUrl.searchParams.get("u"), uid);
+    assert.equal(parsedUrl.searchParams.get("lang"), "en");
+    const exp = Number(parsedUrl.searchParams.get("e"));
+    const sig = parsedUrl.searchParams.get("k");
+    assert.ok(exp > Date.now());
+    assert.ok(sig && sig.length >= 20);
+
+    // 2. Reject missing fields (400)
+    const missingRes = await worker.fetch(new Request("https://api.example/api/verifyEmailToken", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({})
+    }), backend.env);
+    assert.equal(missingRes.status, 400);
+
+    // 3. Reject tampered token (403)
+    const tamperedRes = await worker.fetch(new Request("https://api.example/api/verifyEmailToken", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ uid, exp, token: "A".repeat(sig.length) })
+    }), backend.env);
+    assert.equal(tamperedRes.status, 403);
+
+    // 4. Reject expired token (410)
+    const expiredRes = await worker.fetch(new Request("https://api.example/api/verifyEmailToken", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ uid, exp: Date.now() - 1000, token: sig })
+    }), backend.env);
+    assert.equal(expiredRes.status, 410);
+
+    // 5. Accept valid token and mark emailVerified: true
+    const okRes = await worker.fetch(new Request("https://api.example/api/verifyEmailToken", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ uid, exp, token: sig })
+    }), backend.env);
+    assert.equal(okRes.status, 200);
+    const okBody = await okRes.json();
+    assert.equal(okBody.ok, true);
+    assert.equal(okBody.verified, true);
+
+    // 6. Calling again returns alreadyVerified: true
+    const repeatRes = await worker.fetch(new Request("https://api.example/api/verifyEmailToken", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ uid, exp, token: sig })
+    }), backend.env);
+    assert.equal(repeatRes.status, 200);
+    const repeatBody = await repeatRes.json();
+    assert.equal(repeatBody.ok, true);
+    assert.equal(repeatBody.alreadyVerified, true);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

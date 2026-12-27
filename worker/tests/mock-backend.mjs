@@ -245,6 +245,32 @@ export function setupMockBackend() {
       });
     }
 
+    if (urlStr.includes(`identitytoolkit.googleapis.com/v1/projects/${PROJECT_ID}/accounts:lookup`)) {
+      const body = JSON.parse(init.body || "{}");
+      const ids = Array.isArray(body.localId) ? body.localId : [];
+      const found = ids.map((id) => users.get(id)).filter(Boolean);
+      return new Response(JSON.stringify({ users: found }), {
+        status: 200,
+        headers: { "content-type": "application/json" }
+      });
+    }
+
+    if (urlStr.includes(`identitytoolkit.googleapis.com/v1/projects/${PROJECT_ID}/accounts:update`)) {
+      const body = JSON.parse(init.body || "{}");
+      const user = body.localId ? users.get(body.localId) : null;
+      if (!user) {
+        return new Response(JSON.stringify({ error: { message: "USER_NOT_FOUND" } }), {
+          status: 400,
+          headers: { "content-type": "application/json" }
+        });
+      }
+      if (typeof body.emailVerified === "boolean") user.emailVerified = body.emailVerified;
+      return new Response(JSON.stringify({ localId: user.localId, emailVerified: user.emailVerified }), {
+        status: 200,
+        headers: { "content-type": "application/json" }
+      });
+    }
+
     if (urlStr.includes("identitytoolkit.googleapis.com/v1/accounts:lookup")) {
       const body = JSON.parse(init.body || "{}");
       const parts = String(body.idToken || "").split(".");

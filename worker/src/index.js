@@ -13,11 +13,12 @@ import { getSalaoMichellyPublicStatus, getSalaoMichellyBillingStatus, createSala
 import { notifyRegistration } from "./notifications.js";
 import { getPublicAppointment, cancelPublicAppointment, getNotificationSettings, saveNotificationSettings, getIntakeSettings, saveIntakeSettings, getTenantWaitlist } from "./manage-booking.js";
 import { joinWaitlist, runReminders } from "./customer-flow.js";
+import { sendVerificationEmail, verifyEmailToken } from "./email-verify.js";
 const PROJECT_ID = "gen-lang-client-0623364466";
 const FIREBASE_ISSUER = `https://securetoken.google.com/${PROJECT_ID}`;
 const FIREBASE_JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
-const FIRESTORE_SCOPE = "https://www.googleapis.com/auth/datastore";
+const GOOGLE_API_SCOPES = "https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/identitytoolkit";
 
 const json = (body, status = 200, extraHeaders = {}) => new Response(JSON.stringify(body), {
   status,
@@ -115,7 +116,7 @@ async function getGoogleAccessToken(env) {
   const encode = (value) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(value))))
     .replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
   const unsigned = encode({ alg: "RS256", typ: "JWT" }) + "." + encode({
-    iss: account.client_email, scope: FIRESTORE_SCOPE, aud: GOOGLE_TOKEN_URL,
+    iss: account.client_email, scope: GOOGLE_API_SCOPES, aud: GOOGLE_TOKEN_URL,
     iat: now, exp: now + 3600
   });
   const privateKey = await crypto.subtle.importKey(
@@ -226,7 +227,7 @@ export default {
       const country = /^[A-Z]{2}$/.test(rawCountry) ? rawCountry : "";
       return json({ ok: true, country }, 200, { ...cors, "cache-control": "no-store" });
     }
-    if (["/api/getPublicBookingPage", "/api/getPublicAvailability", "/api/createPublicAppointment", "/api/getPublicAppointment", "/api/cancelPublicAppointment", "/api/joinWaitlist"].includes(url.pathname)) {
+    if (["/api/getPublicBookingPage", "/api/getPublicAvailability", "/api/createPublicAppointment", "/api/getPublicAppointment", "/api/cancelPublicAppointment", "/api/joinWaitlist", "/api/verifyEmailToken"].includes(url.pathname)) {
       if (request.method !== "POST") return json({ error: { code: "method-not-allowed", message: "Método não permitido." } }, 405, cors);
       try {
         const body = await request.json().catch(() => ({}));
@@ -238,11 +239,12 @@ export default {
             : url.pathname === "/api/createPublicAppointment" ? await createPublicAppointment(body, apiEnv, ctx)
             : url.pathname === "/api/getPublicAppointment" ? await getPublicAppointment(body, apiEnv)
             : url.pathname === "/api/cancelPublicAppointment" ? await cancelPublicAppointment(body, apiEnv, ctx)
+            : url.pathname === "/api/verifyEmailToken" ? await verifyEmailToken(body, apiEnv)
             : await joinWaitlist(body, apiEnv);
         return json(result, 200, cors);
       } catch (error) {
         const code = error.code || "internal";
-        const status = error.status || (code === "not-found" ? 404 : code === "failed-precondition" ? 412 : code === "invalid-argument" ? 400 : code === "already-exists" ? 409 : code === "resource-exhausted" ? 429 : 500);
+        const status = error.status || (code === "permission-denied" ? 403 : code === "not-found" ? 404 : code === "failed-precondition" ? 412 : code === "invalid-argument" ? 400 : code === "already-exists" ? 409 : code === "resource-exhausted" ? 429 : 500);
         return json({ error: { code, message: status >= 500 ? "Não foi possível concluir a consulta. Tente novamente." : error.message } }, status, cors);
       }
     }
@@ -306,6 +308,7 @@ export default {
         const body = await request.json().catch(() => ({}));
         const subscriptionBypassRoutes = new Set([
           "/api/notifyRegistration",
+          "/api/sendVerificationEmail",
           "/api/createTenant",
           "/api/getSession",
           "/api/getBillingStatus",
@@ -339,6 +342,7 @@ export default {
         }
         const apiEnv = { ...env, getGoogleAccessToken: () => getGoogleAccessToken(env) };
         if (url.pathname === "/api/notifyRegistration") result = await notifyRegistration(authClaims, body, apiEnv, ctx);
+        else if (url.pathname === "/api/sendVerificationEmail") result = await sendVerificationEmail(authClaims, body, apiEnv);
         else if (url.pathname === "/api/createTenant") result = await createTenant(authClaims, { ...body, country: body.country || String(request.cf?.country || request.headers.get("CF-IPCountry") || "") }, apiEnv, ctx);
         else if (url.pathname === "/api/updateTenantSlug") result = await updateTenantSlug(authClaims, body, apiEnv);
         else if (url.pathname === "/api/updateTenantBranding") result = await updateTenantBranding(authClaims, body, apiEnv);
