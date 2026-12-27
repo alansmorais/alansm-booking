@@ -157,6 +157,9 @@
       document.title = "Bookei — Online Booking for Clinics & Teams";
       setText("#authTitle", "Sign in to your clinic workspace");
       setText("#authSubtitle", "7-day free trial · 0% booking commission · built for clinics & teams.");
+      setText(".auth-kicker", "ONLINE BOOKING · 7-DAY FREE TRIAL");
+      setText("#authVerifiedBanner strong", "Email verified");
+      setText("#authSwitchAccount", "Switch account");
       setText('#authTabs [data-auth-tab="login"]', "Sign in");
       setText('#authTabs [data-auth-tab="register"]', "Create account");
       setLabelText("#authLoginForm", "email", "Email", "you@clinic.com");
@@ -173,7 +176,7 @@
       const enterDemo = document.querySelector("#enterDemo");
       if (enterDemo) enterDemo.innerHTML = 'Explore local demo <span>→</span>';
       const noticeStrong = document.querySelector(".auth-notice strong");
-      if (noticeStrong) noticeStrong.textContent = "Connection status";
+      if (noticeStrong) noticeStrong.textContent = "Status";
 
       const navLabels = document.querySelectorAll(".nav-label");
       if (navLabels[0]) navLabels[0].textContent = "MAIN MENU";
