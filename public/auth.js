@@ -27,10 +27,21 @@ const businessName = register.querySelector('[name="businessName"]');
 const slug = register.querySelector('[name="slug"]');
 const slugPreview = gate.querySelector("#slugPreview");
 const notice = gate.querySelector("#authNoticeText");
+const noticeHeading = gate.querySelector(".auth-notice strong");
 const completeButton = gate.querySelector("#completeVerification");
+const enterDemoButton = gate.querySelector("#enterDemo");
 const registerSubmit = register.querySelector('[type="submit"]');
 const loginSubmit = login.querySelector('[type="submit"]');
 const logoutButton = document.getElementById("logoutButton");
+const useAnotherEmailButton = document.createElement("button");
+useAnotherEmailButton.type = "button";
+useAnotherEmailButton.id = "authUseAnotherEmail";
+useAnotherEmailButton.className = "auth-switch-btn";
+useAnotherEmailButton.hidden = true;
+useAnotherEmailButton.style.marginTop = "8px";
+useAnotherEmailButton.style.width = "100%";
+useAnotherEmailButton.textContent = t("Usar outro e-mail", "Użyj innego adresu e-mail", "Use a different email");
+if (completeButton?.parentNode) completeButton.parentNode.appendChild(useAnotherEmailButton);
 
 const PENDING_TENANT_KEY = "alansm_booking_pending_tenant";
 let slugEdited = false;
@@ -44,11 +55,11 @@ let authFlowBusy = false;
 let autoCheckLastAt = 0;
 
 const firebaseEnvironmentLabel = () =>
-  window.BookingFirebaseRuntime?.mode === "firebase-emulator" ? "Firebase Emulator" : "Firebase";
+  window.BookingFirebaseRuntime?.mode === "firebase-emulator" ? "Firebase Emulator" : "Bookei";
 const verificationInstructions = () =>
   window.BookingFirebaseRuntime?.mode === "firebase-emulator"
-    ? t("Abra o link de verificação nos registos do Firebase Emulator.", "Otwórz link weryfikacyjny w logach Firebase Emulatora.")
-    : t("Abra o link de verificação enviado para o seu e-mail.", "Otwórz link weryfikacyjny wysłany na Twój adres e-mail.");
+    ? t("Abra o link de verificação nos registos do emulador local.", "Otwórz link weryfikacyjny w logach emulatora.", "Open the verification link in the local emulator logs.")
+    : t("Abra o link de confirmação enviado para o seu e-mail (confira também a pasta de spam).", "Otwórz link potwierdzający wysłany na Twój e-mail (sprawdź też folder spam).", "Open the confirmation link sent to your email (check your spam folder too).");
 
 function normalizeEmail(value) {
   return String(value || "").trim().toLowerCase();
@@ -72,25 +83,29 @@ function friendlyAuthError(error, fallback) {
   if (code === "auth/email-already-in-use" || /email-already-in-use/i.test(message)) {
     return t(
       "Este e-mail já tem uma conta criada. Entre com a sua palavra-passe para continuar.",
-      "Ten adres e-mail ma już założone konto. Zaloguj się swoim hasłem, aby kontynuować."
+      "Ten adres e-mail ma już założone konto. Zaloguj się swoim hasłem, aby kontynuować.",
+      "An account with this email already exists. Sign in with your password to continue."
     );
   }
   if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found" || /invalid-credential|wrong-password|user-not-found/i.test(message)) {
     return t(
       "E-mail ou palavra-passe incorretos. Verifique os dados e tente novamente.",
-      "Nieprawidłowy adres e-mail lub hasło. Sprawdź dane i spróbuj ponownie."
+      "Nieprawidłowy adres e-mail lub hasło. Sprawdź dane i spróbuj ponownie.",
+      "Incorrect email or password. Please check your details and try again."
     );
   }
   if (code === "auth/too-many-requests" || /too-many-requests/i.test(message)) {
     return t(
       "Muitas tentativas seguidas. Aguarde alguns instantes antes de tentar novamente.",
-      "Zbyt wiele prób z rzędu. Odczekaj chwilę przed kolejną próbą."
+      "Zbyt wiele prób z rzędu. Odczekaj chwilę przed kolejną próbą.",
+      "Too many attempts. Please wait a moment and try again."
     );
   }
   if (code === "auth/weak-password" || /weak-password/i.test(message)) {
     return t(
       "A palavra-passe precisa ter pelo menos 8 caracteres.",
-      "Hasło musi składać się z co najmniej 8 znaków."
+      "Hasło musi składać się z co najmniej 8 znaków.",
+      "Password must be at least 8 characters long."
     );
   }
   return I18N.translateError(message, fallback);
@@ -191,7 +206,47 @@ function setNotice(message) {
   if (notice) notice.textContent = message;
 }
 
+function resetVerificationView() {
+  if (enterDemoButton) enterDemoButton.hidden = false;
+  if (useAnotherEmailButton) useAnotherEmailButton.hidden = true;
+  if (noticeHeading) noticeHeading.textContent = t("Estado", "Status", "Status");
+}
+
+function showPendingVerificationView(email, { restored = false } = {}) {
+  const safeEmail = String(email || currentUser?.email || "").trim();
+  if (tabsContainer) tabsContainer.hidden = true;
+  if (verifiedBanner) verifiedBanner.hidden = true;
+  login.hidden = true;
+  register.hidden = true;
+  if (enterDemoButton) enterDemoButton.hidden = true;
+  if (completeButton) completeButton.hidden = false;
+  if (useAnotherEmailButton) {
+    useAnotherEmailButton.hidden = false;
+    useAnotherEmailButton.textContent = t("Usar outro e-mail", "Użyj innego adresu e-mail", "Use a different email");
+  }
+  title.textContent = restored
+    ? t("Confirme o seu e-mail", "Potwierdź swój adres e-mail", "Confirm your email")
+    : t("Conta criada com sucesso!", "Konto zostało utworzone!", "Account created!");
+  if (subtitle) {
+    subtitle.textContent = t(
+      "Falta apenas confirmar o seu e-mail para ativar a sua conta e abrir o painel.",
+      "Potwierdź swój adres e-mail, aby aktywować konto i otworzyć panel.",
+      "Just confirm your email to activate your account and open your workspace."
+    );
+  }
+  if (noticeHeading) {
+    noticeHeading.textContent = t("Verifique a sua caixa de entrada", "Sprawdź swoją skrzynkę e-mail", "Check your inbox");
+  }
+  const emailPart = safeEmail ? ` (${safeEmail})` : "";
+  setNotice(t(
+    `Enviamos um link de confirmação para o seu e-mail${emailPart}. Clique no link (confira também o spam) — assim que confirmar, o seu painel abre automaticamente.`,
+    `Wysłaliśmy link potwierdzający na Twój adres e-mail${emailPart}. Kliknij link (sprawdź też spam) — po potwierdzeniu panel otworzy się automatycznie.`,
+    `We sent a confirmation link to your email${emailPart}. Click the link (check spam too) — your workspace will open automatically as soon as you confirm.`
+  ));
+}
+
 function selectTab(tab) {
+  resetVerificationView();
   const isRegister = tab === "register";
   const hasVerifiedUser = currentUser?.emailVerified === true;
   const isCompanyCompletion = isRegister && hasVerifiedUser;
@@ -209,24 +264,26 @@ function selectTab(tab) {
   login.hidden = isRegister;
   register.hidden = !isRegister;
   title.textContent = isCompanyCompletion
-    ? t("Conclua o espaço da sua empresa", "Dokończ konfigurację swojej firmy")
+    ? t("Conclua o espaço da sua empresa", "Dokończ konfigurację swojej firmy", "Finish setting up your clinic")
     : isRegister
-      ? t("Crie o espaço da sua empresa", "Utwórz przestrzeń dla swojej firmy")
-      : t("Bem-vindo ao Bookei", "Witaj w Bookei");
+      ? t("Crie o espaço da sua empresa", "Utwórz przestrzeń dla swojej firmy", "Create your clinic workspace")
+      : t("Bem-vindo ao Bookei", "Witaj w Bookei", "Welcome to Bookei");
   if (subtitle) {
     subtitle.textContent = isCompanyCompletion
       ? t(
           "A sua conta já está confirmada. Informe os dados da empresa uma única vez para aceder ao painel.",
-          "Twoje konto jest już potwierdzone. Podaj dane firmy jeden raz, aby otworzyć panel."
+          "Twoje konto jest już potwierdzone. Podaj dane firmy jeden raz, aby otworzyć panel.",
+          "Your email is verified. Enter your clinic details once to open your workspace."
         )
       : t(
           "Entre na sua conta ou prepare o espaço de trabalho da sua empresa.",
-          "Zaloguj się na swoje konto lub przygotuj przestrzeń roboczą dla swojej firmy."
+          "Zaloguj się na swoje konto lub przygotuj przestrzeń roboczą dla swojej firmy.",
+          "Sign in to your account or set up your clinic workspace."
         );
   }
   registerSubmit.textContent = isCompanyCompletion
-    ? t("Criar espaço da empresa e entrar no painel", "Utwórz przestrzeń firmy i otwórz panel")
-    : t("Criar conta e enviar confirmação", "Załóż konto i wyślij potwierdzenie");
+    ? t("Criar espaço da empresa e entrar no painel", "Utwórz przestrzeń firmy i otwórz panel", "Create workspace & open dashboard")
+    : t("Criar conta e enviar confirmação", "Załóż konto i wyślij potwierdzenie", "Create account & send confirmation");
   register.querySelectorAll('[name="displayName"],[name="email"],[name="password"]').forEach((field) => {
     field.disabled = hasVerifiedUser;
     field.required = !hasVerifiedUser;
@@ -283,8 +340,8 @@ function businessDetails() {
 function updateSlug() {
   const value = window.BookingOnboarding.normalizeSlug(slug.value);
   slugPreview.textContent = value
-    ? t("Link previsto: /", "Planowany link: /") + value
-    : t("O endereço será usado no link público da sua empresa.", "Ten adres będzie używany w publicznym linku rezerwacji Twojej firmy.");
+    ? t("Link previsto: /", "Planowany link: /", "Booking link: /") + value
+    : t("O endereço será usado no link público da sua empresa.", "Ten adres będzie używany w publicznym linku rezerwacji Twojej firmy.", "Used for your public online booking link.");
 }
 
 async function enterVerifiedWorkspace(source) {
@@ -292,22 +349,23 @@ async function enterVerifiedWorkspace(source) {
   if (session.tenants.length) {
     await clearAllPendingCompanyState();
     clearRegisterQueryParam();
+    resetVerificationView();
     if (completeButton) completeButton.hidden = true;
     await window.BookingApp?.connectFirebaseWorkspace(workspace, session);
     setNotice(
       source === "restore"
-        ? t("Sessão Firebase recuperada e painel conectado aos dados da empresa.", "Sesja została przywrócona, a panel połączony z danymi firmy.")
-        : t(`Login confirmado. Os dados da empresa foram carregados do ${firebaseEnvironmentLabel()}.`, `Zalogowano pomyślnie. Dane firmy zostały pobrane z ${firebaseEnvironmentLabel()}.`)
+        ? t("Sessão recuperada e painel conectado aos dados da empresa.", "Sesja została przywrócona, a panel połączony z danymi firmy.", "Session restored and workspace connected.")
+        : t("Login confirmado. Os dados da empresa foram carregados.", "Zalogowano pomyślnie. Dane firmy zostały pobrane.", "Signed in and workspace loaded.")
     );
     if (source !== "restore") {
-      notify(t("Autenticação e espaço de trabalho conectados.", "Zalogowano i połączono z panelem firmy."));
+      notify(t("Autenticação e espaço de trabalho conectados.", "Zalogowano i połączono z panelem firmy.", "Signed in to your workspace."));
     }
     return { connected: true };
   }
 
   const saved = loadPendingTenant(currentUser?.email);
   if (saved) {
-    setNotice(t("E-mail confirmado! A criar automaticamente o espaço da sua empresa...", "E-mail potwierdzony! Automatyczne tworzenie przestrzeni Twojej firmy..."));
+    setNotice(t("E-mail confirmado! A criar automaticamente o espaço da sua empresa...", "E-mail potwierdzony! Automatyczne tworzenie przestrzeni Twojej firmy...", "Email confirmed! Setting up your workspace..."));
     try {
       const savedTz = saved.timezone || I18N.defaultTimezone;
       const savedDefer = saved.market === "" && saved.currency === "" && isNonBrazilTz(savedTz);
@@ -320,18 +378,19 @@ async function enterVerifiedWorkspace(source) {
       });
       await clearAllPendingCompanyState();
       clearRegisterQueryParam();
+      resetVerificationView();
       if (completeButton) completeButton.hidden = true;
       const updatedSession = await workspace.getSession();
       await window.BookingApp?.connectFirebaseWorkspace(workspace, updatedSession);
-      setNotice(t(`E-mail confirmado, empresa criada e painel conectado ao ${firebaseEnvironmentLabel()}.`, `E-mail potwierdzony, firma utworzona i połączona z ${firebaseEnvironmentLabel()}.`));
-      notify(t("Empresa criada e painel conectado.", "Firma została utworzona i połączona z panelem."));
+      setNotice(t("E-mail confirmado, empresa criada e painel conectado.", "E-mail potwierdzony, firma utworzona i połączona z panelem.", "Email confirmed and workspace ready."));
+      notify(t("Empresa criada e painel conectado.", "Firma została utworzona i połączona z panelem.", "Workspace created and ready."));
       return { connected: true, autoCreated: true };
     } catch (error) {
       prefillCompanyFields(saved);
       selectTab("register");
       if (completeButton) completeButton.hidden = true;
-      const detail = error?.message || t("Não foi possível criar a empresa automaticamente.", "Nie udało się automatycznie utworzyć firmy.");
-      setNotice(t(`A sua conta está confirmada, mas é necessário ajustar os dados da empresa: ${detail}`, `Twoje konto jest potwierdzone, ale należy poprawić dane firmy: ${detail}`));
+      const detail = error?.message || t("Não foi possível criar a empresa automaticamente.", "Nie udało się automatycznie utworzyć firmy.", "Could not create your workspace automatically.");
+      setNotice(t(`A sua conta está confirmada, mas é necessário ajustar os dados da empresa: ${detail}`, `Twoje konto jest potwierdzone, ale należy poprawić dane firmy: ${detail}`, `Your email is verified, please adjust your clinic details: ${detail}`));
       notify(detail);
       return { connected: false };
     }
@@ -341,8 +400,8 @@ async function enterVerifiedWorkspace(source) {
   if (completeButton) completeButton.hidden = true;
   setNotice(
     source === "restore"
-      ? t("Conta confirmada. Falta apenas informar o nome e o endereço público da sua empresa para abrir o painel.", "Konto potwierdzone. Wystarczy podać nazwę i adres publiczny firmy, aby otworzyć panel.")
-      : t("Login confirmado. Falta apenas criar o espaço da sua empresa para aceder ao painel.", "Zalogowano pomyślnie. Utwórz teraz przestrzeń swojej firmy, aby otworzyć panel.")
+      ? t("Conta confirmada. Falta apenas informar o nome e o endereço público da sua empresa para abrir o painel.", "Konto potwierdzone. Wystarczy podać nazwę i adres publiczny firmy, aby otworzyć panel.", "Email verified. Enter your clinic name and booking link to open your workspace.")
+      : t("Login confirmado. Falta apenas criar o espaço da sua empresa para aceder ao painel.", "Zalogowano pomyślnie. Utwórz teraz przestrzeń swojej firmy, aby otworzyć panel.", "Signed in. Create your clinic workspace to open your dashboard.")
   );
   return { connected: false };
 }
@@ -408,8 +467,8 @@ async function performSignOut() {
     if (completeButton) completeButton.hidden = true;
     selectTab("login");
     gate.hidden = false;
-    setNotice(t("Sessão terminada com sucesso. Entre novamente para aceder ao painel.", "Wylogowano pomyślnie. Zaloguj się ponownie, aby otworzyć panel."));
-    notify(t("Sessão terminada com sucesso.", "Wylogowano pomyślnie."));
+    setNotice(t("Sessão terminada com sucesso. Entre novamente para aceder ao painel.", "Wylogowano pomyślnie. Zaloguj się ponownie, aby otworzyć panel.", "Signed out. Sign in again to open your workspace."));
+    notify(t("Sessão terminada com sucesso.", "Wylogowano pomyślnie.", "Signed out."));
     return { signedOut: true };
   } catch (error) {
     const message = error?.message || t("Não foi possível terminar a sessão.", "Nie udało się wylogować.");
@@ -439,20 +498,30 @@ switchAccountButton?.addEventListener("click", async () => {
   } catch {}
 });
 
+useAnotherEmailButton?.addEventListener("click", async () => {
+  try {
+    await performSignOut();
+  } catch {}
+});
+
 completeButton?.addEventListener("click", async () => {
   if (!firebaseReady || !onboarding) {
-    setNotice("A autenticação ainda está a iniciar. Atualize a página e tente novamente.");
+    setNotice(t("A autenticação ainda está a iniciar. Atualize a página e tente novamente.", "System jeszcze się uruchamia. Odśwież stronę i spróbuj ponownie.", "Still starting up. Refresh the page and try again."));
     return;
   }
   authFlowBusy = true;
   completeButton.disabled = true;
-  setNotice("A verificar a confirmação do e-mail e a preparar o espaço da empresa...");
+  setNotice(t("A verificar a confirmação do e-mail...", "Sprawdzanie potwierdzenia e-mail...", "Checking your email confirmation..."));
   try {
     currentUser = await auth.reloadCurrentUser();
     if (!currentUser?.emailVerified) {
-      const message = `Ainda não conseguimos confirmar o e-mail. ${verificationInstructions()} Depois tente novamente.`;
+      const message = t(
+        `Ainda não conseguimos confirmar o e-mail. ${verificationInstructions()} Depois tente novamente.`,
+        `Nie udało się jeszcze potwierdzić adresu e-mail. ${verificationInstructions()} Następnie spróbuj ponownie.`,
+        `We haven't seen your email confirmation yet. ${verificationInstructions()} Then try again.`
+      );
       setNotice(message);
-      notify("A confirmação ainda não foi reconhecida.");
+      notify(t("A confirmação ainda não foi reconhecida.", "Potwierdzenie nie zostało jeszcze wykryte.", "Confirmation not detected yet."));
       return;
     }
 
@@ -460,10 +529,11 @@ completeButton?.addEventListener("click", async () => {
     if (existing.tenants.length) {
       await clearAllPendingCompanyState();
       clearRegisterQueryParam();
+      resetVerificationView();
       completeButton.hidden = true;
       await window.BookingApp?.connectFirebaseWorkspace(workspace, existing);
-      setNotice(`E-mail confirmado e painel conectado ao ${firebaseEnvironmentLabel()}.`);
-      notify("Painel conectado com sucesso.");
+      setNotice(t("E-mail confirmado e painel conectado.", "E-mail potwierdzony i panel połączony.", "Email confirmed and workspace connected."));
+      notify(t("Painel conectado com sucesso.", "Panel połączony pomyślnie.", "Workspace connected."));
       return;
     }
 
@@ -475,20 +545,29 @@ completeButton?.addEventListener("click", async () => {
       currentUser = auth.getCurrentUser();
       await clearAllPendingCompanyState();
       clearRegisterQueryParam();
+      resetVerificationView();
       completeButton.hidden = true;
       const session = await workspace.getSession();
       await window.BookingApp?.connectFirebaseWorkspace(workspace, session);
-      setNotice(`E-mail confirmado, empresa criada e painel conectado ao ${firebaseEnvironmentLabel()}.`);
-      notify("Empresa criada com sucesso.");
+      setNotice(t("E-mail confirmado e espaço da empresa criado.", "E-mail potwierdzony i przestrzeń firmy utworzona.", "Email confirmed and workspace ready."));
+      notify(t("Empresa criada com sucesso.", "Firma została utworzona pomyślnie.", "Workspace created."));
     } else {
-      const message = `Ainda não conseguimos confirmar o e-mail. ${verificationInstructions()} Depois tente novamente.`;
+      const message = t(
+        `Ainda não conseguimos confirmar o e-mail. ${verificationInstructions()} Depois tente novamente.`,
+        `Nie udało się jeszcze potwierdzić adresu e-mail. ${verificationInstructions()} Następnie spróbuj ponownie.`,
+        `We haven't seen your email confirmation yet. ${verificationInstructions()} Then try again.`
+      );
       setNotice(message);
-      notify("A confirmação ainda não foi reconhecida.");
+      notify(t("A confirmação ainda não foi reconhecida.", "Potwierdzenie nie zostało jeszcze wykryte.", "Confirmation not detected yet."));
     }
   } catch (error) {
-    const detail = error?.message || "erro desconhecido";
-    setNotice(`O e-mail pode já estar confirmado, mas não foi possível criar a empresa ou abrir o painel. Detalhe: ${detail}`);
-    notify(`Não foi possível concluir: ${detail}`);
+    const detail = error?.message || t("erro desconhecido", "nieznany błąd", "unknown error");
+    setNotice(t(
+      `O e-mail pode já estar confirmado, mas não foi possível abrir o painel. Detalhe: ${detail}`,
+      `E-mail może być już potwierdzony, ale nie udało się otworzyć panelu. Szczegóły: ${detail}`,
+      `Your email may already be verified, but we could not open your workspace. Detail: ${detail}`
+    ));
+    notify(t(`Não foi possível concluir: ${detail}`, `Nie udało się dokończyć: ${detail}`, `Could not finish: ${detail}`));
     console.error("Falha ao concluir o onboarding após verificação:", error);
   } finally {
     completeButton.disabled = false;
@@ -507,17 +586,16 @@ login.addEventListener("submit", async (event) => {
   if (loginSubmit) loginSubmit.disabled = true;
   try {
     if (!firebaseReady) {
-      throw new Error("A ligação com o Firebase ainda não foi inicializada. Atualize a página e verifique a configuração.");
+      throw new Error(t("O sistema ainda está a iniciar. Atualize a página e tente novamente.", "System jeszcze się uruchamia. Odśwież stronę i spróbuj ponownie.", "Still starting up. Refresh the page and try again."));
     }
     const data = values(login);
     await auth.signIn({ email: data.email.trim(), password: data.password });
     currentUser = await auth.reloadCurrentUser();
     if (!currentUser?.emailVerified) {
       await auth.sendEmailVerification(verificationContinueSettings());
-      if (completeButton) completeButton.hidden = false;
       prefillCompanyFields(loadPendingTenant(currentUser?.email));
-      setNotice(`A conta existe, mas o e-mail ainda não foi confirmado. ${verificationInstructions()} Assim que confirmar e voltar para esta aba, o painel abrirá automaticamente.`);
-      notify("Confirmação de e-mail necessária.");
+      showPendingVerificationView(currentUser?.email, { restored: true });
+      notify(t("Confirmação de e-mail necessária.", "Wymagane potwierdzenie adresu e-mail.", "Email confirmation required."));
       return;
     }
     await enterVerifiedWorkspace("login");
@@ -535,7 +613,7 @@ register.addEventListener("submit", async (event) => {
   registerSubmit.disabled = true;
   try {
     if (!firebaseReady || !workspace || !onboarding) {
-      throw new Error("A ligação com o Firebase ainda não foi inicializada. Atualize a página e verifique a configuração.");
+      throw new Error(t("O sistema ainda está a iniciar. Atualize a página e tente novamente.", "System jeszcze się uruchamia. Odśwież stronę i spróbuj ponownie.", "Still starting up. Refresh the page and try again."));
     }
     const details = businessDetails();
     if (currentUser?.emailVerified) {
@@ -550,10 +628,11 @@ register.addEventListener("submit", async (event) => {
       });
       await clearAllPendingCompanyState();
       clearRegisterQueryParam();
+      resetVerificationView();
       const session = await workspace.getSession();
       await window.BookingApp?.connectFirebaseWorkspace(workspace, session);
-      setNotice(t(`Empresa criada e painel conectado ao ${firebaseEnvironmentLabel()}.`, `Firma utworzona i panel połączony z ${firebaseEnvironmentLabel()}.`));
-      notify(t("Espaço de empresa criado.", "Przestrzeń firmy została utworzona."));
+      setNotice(t("Empresa criada e painel conectado.", "Firma utworzona i panel połączony.", "Workspace created and ready."));
+      notify(t("Espaço de empresa criado.", "Przestrzeń firmy została utworzona.", "Workspace created."));
       return;
     }
     const data = values(register);
@@ -576,19 +655,16 @@ register.addEventListener("submit", async (event) => {
         slug: details.slug,
         market: details.market || I18N.market || "br"
       }).catch(() => {});
-      completeButton.hidden = false;
-      setNotice(t(
-        `Conta criada no ${firebaseEnvironmentLabel()}. ${verificationInstructions()} Assim que confirmar e voltar para esta aba (ou entrar em outro dispositivo), a empresa será criada automaticamente.`,
-        `Konto utworzone w ${firebaseEnvironmentLabel()}. ${verificationInstructions()} Po potwierdzeniu i powrocie na tę kartę firma zostanie utworzona automatycznie.`
-      ));
-      notify(t("Conta criada. Confirme o e-mail para continuar.", "Konto utworzone. Potwierdź adres e-mail, aby kontynuować."));
+      showPendingVerificationView(trimmedEmail);
+      notify(t("Conta criada! Confirme o seu e-mail para continuar.", "Konto utworzone! Potwierdź adres e-mail, aby kontynuować.", "Account created! Confirm your email to continue."));
     } else {
       await clearAllPendingCompanyState();
       clearRegisterQueryParam();
+      resetVerificationView();
       const session = await workspace.getSession();
       await window.BookingApp?.connectFirebaseWorkspace(workspace, session);
-      setNotice(t(`E-mail confirmado, empresa criada e painel conectado ao ${firebaseEnvironmentLabel()}.`, `E-mail potwierdzony, firma utworzona i połączona z ${firebaseEnvironmentLabel()}.`));
-      notify(t("Conta e empresa criadas com sucesso.", "Konto i firma zostały utworzone pomyślnie."));
+      setNotice(t("E-mail confirmado e espaço da empresa criado.", "E-mail potwierdzony i przestrzeń firmy utworzona.", "Email confirmed and workspace ready."));
+      notify(t("Conta e empresa criadas com sucesso.", "Konto i firma zostały utworzone pomyślnie.", "Account and workspace created."));
     }
   } catch (error) {
     const code = String(error?.code || "");
@@ -631,8 +707,9 @@ async function initialize() {
     onboarding = window.BookingOnboarding.createOnboardingFlow({ auth, workspace });
     firebaseReady = true;
     setNotice(t(
-      `Ligação estabelecida com o ${firebaseEnvironmentLabel()} do projeto ASMAutomatedServices.`,
-      `Połączono z systemem ${firebaseEnvironmentLabel()}. Możesz się zalogować lub założyć konto.`
+      "Pronto para entrar ou criar a sua conta.",
+      "Gotowe. Możesz się zalogować lub założyć konto.",
+      "Ready to sign in or create your account."
     ));
 
     fb.authSdk.onAuthStateChanged(fb.auth, async (user) => {
@@ -644,15 +721,14 @@ async function initialize() {
           await enterVerifiedWorkspace("restore");
         } else {
           prefillCompanyFields(loadPendingTenant(currentUser.email));
-          if (completeButton) completeButton.hidden = false;
-          setNotice(`Sessão recuperada, mas o e-mail ainda precisa de confirmação. ${verificationInstructions()} Assim que confirmar e voltar para esta aba, o painel abrirá automaticamente.`);
+          showPendingVerificationView(currentUser.email, { restored: true });
         }
       } catch (error) {
-        setNotice(friendlyAuthError(error, "Não foi possível recuperar os espaços desta conta."));
+        setNotice(friendlyAuthError(error, t("Não foi possível recuperar os espaços desta conta.", "Nie udało się pobrać danych konta.", "Could not load your workspace.")));
       }
     });
   } catch (error) {
-    setNotice("Não foi possível iniciar o Firebase: " + (error.message || "erro desconhecido"));
+    setNotice(t("Não foi possível iniciar o acesso: ", "Nie udało się uruchomić logowania: ", "Could not start sign-in: ") + (error.message || t("erro desconhecido", "nieznany błąd", "unknown error")));
   }
 }
 

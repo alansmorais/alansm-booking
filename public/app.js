@@ -548,7 +548,7 @@ function renderFirebaseView(){
    const tableHtml=(headers,rows)=>'<div class="panel table-wrap"><table class="data-table"><thead><tr>'+headers.map(h=>"<th>"+h+"</th>").join("")+'</tr></thead><tbody>'+(rows.length?rows.map(r=>"<tr>"+r.map(c=>"<td>"+c+"</td>").join("")+"</tr>").join(""):'<tr><td colspan="'+headers.length+'" class="empty-state">'+t("Nenhum registo encontrado.","Brak wyników.","No records found.")+'</td></tr>')+'</tbody></table></div>';
    const firebaseModeLabel=window.BookingFirebaseRuntime?.mode==="firebase-emulator"?"Firebase Emulator":"Firebase";
    const firebaseModeDescription=window.BookingFirebaseRuntime?.mode==="firebase-emulator"?t("Esta integração utiliza emuladores locais.","Połączenie z lokalnym emulatorem.","Connected to local emulators."):t("Esta integração utiliza o projeto Firebase configurado.","Dane firmy są bezpiecznie zapisywane w chmurze.","Clinic data is saved securely in the cloud.");
-   const demoNotice=I18N.isPl?'<div class="demo-banner">Dane pobrane z '+firebaseModeLabel+'. '+firebaseModeDescription+'</div>':I18N.isEn?'<div class="demo-banner">Connected to '+firebaseModeLabel+'. '+firebaseModeDescription+'</div>':'<div class="demo-banner">Dados carregados do '+firebaseModeLabel+'. Nenhum dado fictício será exibido aqui. '+firebaseModeDescription+'</div>';
+   const demoNotice=I18N.isPl?'<div class="demo-banner">Dane pobrane z '+firebaseModeLabel+'. '+firebaseModeDescription+'</div>':I18N.isEn?'<div class="demo-banner">Connected. '+firebaseModeDescription+'</div>':'<div class="demo-banner">Dados carregados do '+firebaseModeLabel+'. Nenhum dado fictício será exibido aqui. '+firebaseModeDescription+'</div>';
    let body="";
    if(state.view==="overview"){
     let trialBanner="";
@@ -824,11 +824,11 @@ window.BookingApp=Object.freeze({
   if(tenant&&(tenant.market==="intl"||tenant.lang==="en")&&window.BookingI18n?.setRuntimeLang){
    window.BookingI18n.setRuntimeLang("en");
   }
-  if(tenant){activeWorkspaceName=tenant.name;workspaceName.textContent=tenant.name;workspaceRole.textContent=(tenant.role==="owner"?t("Proprietário","Właściciel","Owner"):tenant.role==="admin"?t("Administrador","Administrator","Admin"):t("Equipa","Zespół","Practitioner"))+" · Firebase";}
+  if(tenant){activeWorkspaceName=tenant.name;workspaceName.textContent=tenant.name;workspaceRole.textContent=(tenant.role==="owner"?t("Proprietário","Właściciel","Owner"):tenant.role==="admin"?t("Administrador","Administrator","Admin"):t("Equipa","Zespół","Practitioner"))+" · Bookei";}
   if(selected&&window.BookingTeam?.configureLive){
    window.BookingTeam.configureLive({workspaceAdapter:adapter,tenantId:selected});
   }
-  document.querySelector(".demo-pill").textContent=window.BookingFirebaseRuntime?.mode==="firebase-emulator"?"FIREBASE EMULATOR":t("FIREBASE CONECTADO","POŁĄCZONO","CONNECTED");
+  document.querySelector(".demo-pill").textContent=window.BookingFirebaseRuntime?.mode==="firebase-emulator"?"FIREBASE EMULATOR":t("CONECTADO","POŁĄCZONO","CONNECTED");
   syncAccountUI({
    name:session.user?.displayName||"",
    email:session.user?.email||"",
