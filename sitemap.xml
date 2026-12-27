@@ -104,6 +104,12 @@
     <priority>0.95</priority>
   </url>
   <url>
+    <loc>https://bookei.app.br/en/clinics/</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+  </url>
+  <url>
     <loc>https://bookei.app.br/en/pricing/</loc>
     <lastmod>2026-12-27</lastmod>
     <changefreq>weekly</changefreq>

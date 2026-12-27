@@ -5,7 +5,7 @@
   window.__bookingDashboardControlsBound = true;
 
   const $ = (selector) => document.querySelector(selector);
-  const t = (pt, pl) => (window.BookingI18n?.isPl ? pl : pt);
+  const t = (pt, pl, en) => (window.BookingI18n?.t ? window.BookingI18n.t(pt, pl, en) : (window.BookingI18n?.isPl ? pl : pt));
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
     "&": "&amp;",
     "<": "&lt;",
@@ -172,10 +172,10 @@
 
   function openNotifications(trigger = $("#notificationsButton")) {
     return openDialog({
-      title: t("Notificações", "Powiadomienia"),
-      subtitle: t("Avisos reais relacionados com a atividade desta empresa.", "Aktualne powiadomienia dotyczące Twojej firmy."),
+      title: t("Notificações", "Powiadomienia", "Notifications"),
+      subtitle: t("Avisos reais relacionados com a atividade desta empresa.", "Aktualne powiadomienia dotyczące Twojej firmy.", "Live updates for your clinic workspace."),
       body: renderNotificationsBody(),
-      actions: `<button type="button" class="utility-secondary" data-close>${t("Fechar", "Zamknij")}</button>`,
+      actions: `<button type="button" class="utility-secondary" data-close>${t("Fechar", "Zamknij", "Close")}</button>`,
       trigger,
       onMount: (backdrop) => {
         const bindReadHandlers = () => {
@@ -215,74 +215,74 @@
 
   function openHelp(trigger = $("#helpButton")) {
     return openDialog({
-      title: t("Guia rápido do Bookei", "Szybki poradnik Bookei"),
-      subtitle: t("Siga estes passos para configurar e gerir a agenda da sua empresa.", "Wykonaj te kroki, aby skonfigurować i zarządzać grafikiem swojej firmy."),
+      title: t("Guia rápido do Bookei", "Szybki poradnik Bookei", "Bookei Quick Setup Guide"),
+      subtitle: t("Siga estes passos para configurar e gerir a agenda da sua empresa.", "Wykonaj te kroki, aby skonfigurować i zarządzać grafikiem swojej firmy.", "Follow these steps to configure your clinic calendar and booking page."),
       body: `
         <div class="utility-guide-list">
           <article>
             <span>01</span>
             <div>
-              <strong>${t("Configurar serviços, preços e durações", "Skonfiguruj usługi, ceny i czas trwania")}</strong>
-              <p>${t("Cadastre cada serviço com o tempo de duração e o valor corretos para que os horários disponíveis sejam calculados automaticamente.", "Dodaj każdą usługę z odpowiednim czasem trwania i ceną, aby system automatycznie wyliczał wolne terminy.")}</p>
+              <strong>${t("Configurar serviços, preços e durações", "Skonfiguruj usługi, ceny i czas trwania", "Add services, durations & pricing")}</strong>
+              <p>${t("Cadastre cada serviço com o tempo de duração e o valor corretos para que os horários disponíveis sejam calculados automaticamente.", "Dodaj każdą usługę z odpowiednim czasem trwania i ceną, aby system automatycznie wyliczał wolne terminy.", "Configure each appointment type with accurate duration and fee so available slots calculate automatically.")}</p>
               <div class="utility-guide-links">
-                <button type="button" class="utility-link-btn" data-go-view="services">${t("Abrir Serviços →", "Otwórz Usługi →")}</button>
+                <button type="button" class="utility-link-btn" data-go-view="services">${t("Abrir Serviços →", "Otwórz Usługi →", "Open Services →")}</button>
               </div>
             </div>
           </article>
           <article>
             <span>02</span>
             <div>
-              <strong>${t("Registar profissionais", "Dodaj specjalistów")}</strong>
-              <p>${t("Adicione os profissionais da sua equipa para organizar a agenda individual e permitir reservas na página pública.", "Dodaj członków zespołu, aby prowadzić indywidualne grafiki i umożliwić rezerwacje na stronie publicznej.")}</p>
+              <strong>${t("Registar profissionais", "Dodaj specjalistów", "Add practitioners")}</strong>
+              <p>${t("Adicione os profissionais da sua equipa para organizar a agenda individual e permitir reservas na página pública.", "Dodaj członków zespołu, aby prowadzić indywidualne grafiki i umożliwić rezerwacje na stronie publicznej.", "Add each practitioner so they have their own schedule and appear on your booking page.")}</p>
               <div class="utility-guide-links">
-                <button type="button" class="utility-link-btn" data-go-view="professionals">${t("Abrir Profissionais →", "Otwórz Specjaliści →")}</button>
+                <button type="button" class="utility-link-btn" data-go-view="professionals">${t("Abrir Profissionais →", "Otwórz Specjaliści →", "Open Practitioners →")}</button>
               </div>
             </div>
           </article>
           <article>
             <span>03</span>
             <div>
-              <strong>${t("Configurar horários e disponibilidade", "Ustaw godziny pracy i dostępność")}</strong>
-              <p>${t("Defina o horário de funcionamento da empresa, pausas, feriados, folgas e bloqueios pontuais na agenda.", "Określ godziny otwarcia firmy, przerwy, święta, urlopy i jednorazowe blokady w kalendarzu.")}</p>
+              <strong>${t("Configurar horários e disponibilidade", "Ustaw godziny pracy i dostępność", "Set hours, reminders & intake form")}</strong>
+              <p>${t("Defina o horário de funcionamento da empresa, pausas, feriados, folgas e bloqueios pontuais na agenda.", "Określ godziny otwarcia firmy, przerwy, święta, urlopy i jednorazowe blokady w kalendarzu.", "Configure clinic hours, breaks, reminders, cancellation cutoffs, and your pre-visit intake & consent form.")}</p>
               <div class="utility-guide-links">
-                <button type="button" class="utility-link-btn" data-go-view="settings">${t("Abrir Configurações →", "Otwórz Ustawienia →")}</button>
+                <button type="button" class="utility-link-btn" data-go-view="settings">${t("Abrir Configurações →", "Otwórz Ustawienia →", "Open Settings →")}</button>
               </div>
             </div>
           </article>
           <article>
             <span>04</span>
             <div>
-              <strong>${t("Gerir agendamentos e clientes", "Zarządzaj rezerwacjami i klientami")}</strong>
-              <p>${t("Acompanhe reservas na agenda semanal, atualize o estado dos atendimentos e consulte a base de clientes da empresa.", "Śledź wizyty w grafiku tygodniowym, aktualizuj ich status oraz przeglądaj bazę swoich klientów.")}</p>
+              <strong>${t("Gerir agendamentos e clientes", "Zarządzaj rezerwacjami i klientami", "Manage appointments & clients")}</strong>
+              <p>${t("Acompanhe reservas na agenda semanal, atualize o estado dos atendimentos e consulte a base de clientes da empresa.", "Śledź wizyty w grafiku tygodniowym, aktualizuj ich status oraz przeglądaj bazę swoich klientów.", "Review bookings, intake answers, consent timestamps, and private session notes from one place.")}</p>
               <div class="utility-guide-links">
-                <button type="button" class="utility-link-btn" data-go-view="appointments">${t("Abrir Agendamentos →", "Otwórz Rezerwacje →")}</button>
-                <button type="button" class="utility-link-btn" data-go-view="clients">${t("Abrir Clientes →", "Otwórz Klienci →")}</button>
-                <button type="button" class="utility-link-btn" data-go-view="calendar">${t("Agenda semanal →", "Grafik tygodniowy →")}</button>
+                <button type="button" class="utility-link-btn" data-go-view="appointments">${t("Abrir Agendamentos →", "Otwórz Rezerwacje →", "Open Appointments →")}</button>
+                <button type="button" class="utility-link-btn" data-go-view="clients">${t("Abrir Clientes →", "Otwórz Klienci →", "Open Clients →")}</button>
+                <button type="button" class="utility-link-btn" data-go-view="calendar">${t("Agenda semanal →", "Grafik tygodniowy →", "Weekly calendar →")}</button>
               </div>
             </div>
           </article>
           <article>
             <span>05</span>
             <div>
-              <strong>${t("Configurar e partilhar a página de reservas", "Skonfiguruj i udostępnij stronę rezerwacji")}</strong>
-              <p>${t("Personalize a identidade visual, ajuste o endereço público e partilhe o link para os seus clientes reservarem online.", "Dostosuj logo, kolory i własny adres strony, a następnie udostępnij link klientom do rezerwacji online.")}</p>
+              <strong>${t("Configurar e partilhar a página de reservas", "Skonfiguruj i udostępnij stronę rezerwacji", "Customize & share your booking page")}</strong>
+              <p>${t("Personalize a identidade visual, ajuste o endereço público e partilhe o link para os seus clientes reservarem online.", "Dostosuj logo, kolory i własny adres strony, a następnie udostępnij link klientom do rezerwacji online.", "Add your logo, colors, and share your link on Google Maps, Instagram, and your website.")}</p>
               <div class="utility-guide-links">
-                <button type="button" class="utility-link-btn" data-go-view="public-page">${t("Abrir Página de reservas →", "Otwórz Strona rezerwacji →")}</button>
+                <button type="button" class="utility-link-btn" data-go-view="public-page">${t("Abrir Página de reservas →", "Otwórz Strona rezerwacji →", "Open Booking page →")}</button>
               </div>
             </div>
           </article>
           <article>
             <span>06</span>
             <div>
-              <strong>${t("Convidar membros da equipa e gerir permissões", "Zaproś zespół i zarządzaj uprawnieniami")}</strong>
-              <p>${t("Envie convites por e-mail e controle o perfil de acesso de cada colaborador no espaço de trabalho.", "Wysyłaj zaproszenia e-mail i kontroluj poziom dostępu każdego pracownika w panelu.")}</p>
+              <strong>${t("Convidar membros da equipa e gerir permissões", "Zaproś zespół i zarządzaj uprawnieniami", "Invite your team & manage roles")}</strong>
+              <p>${t("Envie convites por e-mail e controle o perfil de acesso de cada colaborador no espaço de trabalho.", "Wysyłaj zaproszenia e-mail i kontroluj poziom dostępu każdego pracownika w panelu.", "Invite practitioners or admins with role-based workspace permissions.")}</p>
               <div class="utility-guide-links">
-                <button type="button" class="utility-link-btn" data-go-view="team">${t("Abrir Equipe e acessos →", "Otwórz Zespół i dostępy →")}</button>
+                <button type="button" class="utility-link-btn" data-go-view="team">${t("Abrir Equipe e acessos →", "Otwórz Zespół i dostępy →", "Open Team & access →")}</button>
               </div>
             </div>
           </article>
         </div>`,
-      actions: `<button type="button" class="utility-secondary" data-close>${t("Fechar guia", "Zamknij poradnik")}</button>`,
+      actions: `<button type="button" class="utility-secondary" data-close>${t("Fechar guia", "Zamknij poradnik", "Close guide")}</button>`,
       trigger
     });
   }
@@ -293,8 +293,8 @@
       ? `<div class="utility-account-workspace"><span>${t("Espaço atual", "Aktywna firma")}</span><strong>${esc(info.workspaceName)}${info.workspaceRole ? ` · ${esc(info.workspaceRole)}` : ""}</strong></div>`
       : "";
     return openDialog({
-      title: t("A sua conta", "Twoje konto"),
-      subtitle: t("Dados da sessão autenticada e atalhos do espaço de trabalho.", "Dane zalogowanej sesji i szybkie skróty panelu."),
+      title: t("A sua conta", "Twoje konto", "Your account"),
+      subtitle: t("Dados da sessão autenticada e atalhos do espaço de trabalho.", "Dane zalogowanej sesji i szybkie skróty panelu.", "Session details and workspace shortcuts."),
       body: `
         <div class="utility-account">
           <div class="utility-account-avatar">${esc(info.initials)}</div>
@@ -305,12 +305,12 @@
         </div>
         ${workspaceMeta}
         <div class="utility-account-links">
-          <button type="button" class="utility-secondary" data-go-view="settings">${t("⚙ Configurações da agenda", "⚙ Ustawienia grafiku")}</button>
-          <button type="button" class="utility-secondary" data-go-view="team">${t("♙ Equipe e acessos", "♙ Zespół i dostępy")}</button>
+          <button type="button" class="utility-secondary" data-go-view="settings">${t("⚙ Configurações da agenda", "⚙ Ustawienia grafiku", "⚙ Schedule & intake settings")}</button>
+          <button type="button" class="utility-secondary" data-go-view="team">${t("♙ Equipe e acessos", "♙ Zespół i dostępy", "♙ Team & access")}</button>
         </div>
-        <p class="utility-account-note">${t("Ao terminar a sessão, sairá apenas deste dispositivo. Os dados da empresa, serviços, profissionais e agendamentos permanecem intactos.", "Wylogowanie dotyczy tylko tego urządzenia. Dane firmy, usługi, specjaliści i rezerwacje pozostają bezpieczne.")}</p>
+        <p class="utility-account-note">${t("Ao terminar a sessão, sairá apenas deste dispositivo. Os dados da empresa, serviços, profissionais e agendamentos permanecem intactos.", "Wylogowanie dotyczy tylko tego urządzenia. Dane firmy, usługi, specjaliści i rezerwacje pozostają bezpieczne.", "Signing out only ends your session on this device. All clinic data remains safe.")}</p>
         <p class="utility-error" id="utilityLogoutError" role="alert" hidden></p>`,
-      actions: `<button type="button" class="utility-secondary" data-close>${t("Fechar", "Zamknij")}</button><button type="button" class="utility-danger" data-logout>${t("Terminar sessão", "Wyloguj się")}</button>`,
+      actions: `<button type="button" class="utility-secondary" data-close>${t("Fechar", "Zamknij", "Close")}</button><button type="button" class="utility-danger" data-logout>${t("Terminar sessão", "Wyloguj się", "Sign out")}</button>`,
       trigger,
       onMount: (backdrop) => {
         const logoutBtn = backdrop.querySelector("[data-logout]");
