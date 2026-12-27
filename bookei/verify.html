@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Confirm email | Bookei</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="./styles.css">
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: #f4f6fb;
+      color: #162033;
+      padding: 20px;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+    }
+    .verify-card {
+      width: 100%;
+      max-width: 440px;
+      background: #fff;
+      border: 1px solid #e3e8f2;
+      border-radius: 16px;
+      padding: 32px 26px;
+      box-shadow: 0 12px 32px rgba(22, 32, 51, 0.08);
+      text-align: center;
+    }
+    .verify-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #4568e8;
+      margin-bottom: 18px;
+    }
+    .verify-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 999px;
+      margin: 0 auto 16px;
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+      font-weight: 700;
+      background: #eef2ff;
+      color: #4568e8;
+    }
+    .verify-icon.is-success {
+      background: #edf8f3;
+      color: #159b72;
+    }
+    .verify-icon.is-error {
+      background: #fdecec;
+      color: #c23b3b;
+    }
+    .verify-card h1 {
+      margin: 0 0 8px;
+      font-size: 22px;
+      line-height: 1.25;
+    }
+    .verify-subtitle {
+      margin: 0 0 22px;
+      font-size: 14px;
+      line-height: 1.5;
+      color: #647087;
+    }
+    .verify-btn {
+      display: inline-block;
+      width: 100%;
+      box-sizing: border-box;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 12px 18px;
+      border-radius: 10px;
+      background: #4568e8;
+      color: #fff;
+    }
+    .verify-btn.is-secondary {
+      background: #fff;
+      color: #1f2b40;
+      border: 1px solid #d7deeb;
+    }
+    .verify-footer {
+      margin-top: 22px;
+      font-size: 11px;
+      color: #8a94a6;
+    }
+  </style>
+</head>
+<body>
+  <main class="verify-card" id="verifyRoot" aria-live="polite">
+    <div class="verify-brand">Bookei</div>
+    <div class="verify-icon" id="verifyIcon">…</div>
+    <h1 id="verifyTitle">Confirming your email…</h1>
+    <p class="verify-subtitle" id="verifySubtitle">Please wait a moment while we activate your account.</p>
+    <div id="verifyActions"></div>
+    <div class="verify-footer">Bookei · Online Booking</div>
+  </main>
+
+  <script src="./worker-config.js"></script>
+  <script>
+    (() => {
+      "use strict";
+
+      const COPY = {
+        en: {
+          docTitle: "Confirm email | Bookei",
+          loadingTitle: "Confirming your email…",
+          loadingMsg: "Please wait a moment while we activate your account.",
+          okTitle: "Email confirmed!",
+          okMsg: "Your account is active. Redirecting you to Bookei…",
+          okBtn: "Open Bookei",
+          invalidTitle: "Link unavailable",
+          invalidMsg: "This confirmation link is invalid or incomplete. Sign in to request a new one.",
+          expiredTitle: "Link expired",
+          expiredMsg: "This confirmation link has expired. Sign in to receive a fresh link.",
+          errTitle: "Could not confirm email",
+          errMsg: "We could not verify this link right now. Sign in to try again or request a new email.",
+          backBtn: "Go to sign in"
+        },
+        pt: {
+          docTitle: "Confirmar e-mail | Bookei",
+          loadingTitle: "Confirmando o seu e-mail…",
+          loadingMsg: "Aguarde um instante enquanto ativamos a sua conta.",
+          okTitle: "E-mail confirmado!",
+          okMsg: "A sua conta está ativa. Redirecionando para o Bookei…",
+          okBtn: "Abrir o Bookei",
+          invalidTitle: "Link indisponível",
+          invalidMsg: "Este link de confirmação é inválido ou está incompleto. Entre na conta para solicitar um novo.",
+          expiredTitle: "Link expirado",
+          expiredMsg: "Este link de confirmação expirou. Entre na conta para receber um novo link.",
+          errTitle: "Não foi possível confirmar",
+          errMsg: "Não conseguimos validar este link agora. Entre na conta para tentar novamente.",
+          backBtn: "Ir para o login"
+        },
+        pl: {
+          docTitle: "Potwierdź e-mail | Bookei",
+          loadingTitle: "Potwierdzanie adresu e-mail…",
+          loadingMsg: "Chwileczkę, aktywujemy Twoje konto.",
+          okTitle: "E-mail potwierdzony!",
+          okMsg: "Twoje konto jest aktywne. Przekierowujemy do Bookei…",
+          okBtn: "Otwórz Bookei",
+          invalidTitle: "Link niedostępny",
+          invalidMsg: "Ten link potwierdzający jest nieprawidłowy lub niekompletny. Zaloguj się, aby otrzymać nowy.",
+          expiredTitle: "Link wygasł",
+          expiredMsg: "Ten link potwierdzający wygasł. Zaloguj się, aby otrzymać nowy link.",
+          errTitle: "Nie udało się potwierdzić",
+          errMsg: "Nie udało się teraz zweryfikować linku. Zaloguj się i spróbuj ponownie.",
+          backBtn: "Przejdź do logowania"
+        },
+        es: {
+          docTitle: "Confirmar correo | Bookei",
+          loadingTitle: "Confirmando tu correo…",
+          loadingMsg: "Espera un momento mientras activamos tu cuenta.",
+          okTitle: "¡Correo confirmado!",
+          okMsg: "Tu cuenta está activa. Redirigiendo a Bookei…",
+          okBtn: "Abrir Bookei",
+          invalidTitle: "Enlace no disponible",
+          invalidMsg: "Este enlace de confirmación no es válido o está incompleto. Inicia sesión para pedir uno nuevo.",
+          expiredTitle: "Enlace caducado",
+          expiredMsg: "Este enlace de confirmación ha caducado. Inicia sesión para recibir uno nuevo.",
+          errTitle: "No se pudo confirmar",
+          errMsg: "No pudimos validar este enlace ahora. Inicia sesión para intentarlo de nuevo.",
+          backBtn: "Ir a iniciar sesión"
+        },
+        no: {
+          docTitle: "Bekreft e-post | Bookei",
+          loadingTitle: "Bekrefter e-posten din…",
+          loadingMsg: "Vent et øyeblikk mens vi aktiverer kontoen din.",
+          okTitle: "E-post bekreftet!",
+          okMsg: "Kontoen din er aktiv. Sender deg videre til Bookei…",
+          okBtn: "Åpne Bookei",
+          invalidTitle: "Lenke utilgjengelig",
+          invalidMsg: "Denne bekreftelseslenken er ugyldig eller ufullstendig. Logg inn for å be om en ny.",
+          expiredTitle: "Lenken har utløpt",
+          expiredMsg: "Denne bekreftelseslenken har utløpt. Logg inn for å få en ny lenke.",
+          errTitle: "Kunne ikke bekrefte",
+          errMsg: "Vi kunne ikke bekrefte lenken akkurat nå. Logg inn og prøv igjen.",
+          backBtn: "Gå til innlogging"
+        }
+      };
+
+      const params = new URLSearchParams(window.location.search);
+      const isPlPath = /\/rezerwacje\//.test(window.location.pathname);
+      const rawLang = (params.get("lang") || (isPlPath ? "pl" : "en")).trim().toLowerCase().slice(0, 2);
+      const lang = COPY[rawLang] ? rawLang : "en";
+      const c = COPY[lang];
+
+      document.documentElement.lang = lang;
+      document.title = c.docTitle;
+
+      const iconEl = document.getElementById("verifyIcon");
+      const titleEl = document.getElementById("verifyTitle");
+      const subtitleEl = document.getElementById("verifySubtitle");
+      const actionsEl = document.getElementById("verifyActions");
+
+      const appUrl = new URL("./", window.location.href);
+      if (lang === "en" && !isPlPath) appUrl.searchParams.set("lang", "en");
+      const backHref = appUrl.toString();
+      const verifiedUrl = new URL(backHref);
+      verifiedUrl.searchParams.set("verified", "1");
+      const verifiedHref = verifiedUrl.toString();
+
+      function renderButton(href, label, secondary = false) {
+        actionsEl.replaceChildren();
+        const a = document.createElement("a");
+        a.href = href;
+        a.className = secondary ? "verify-btn is-secondary" : "verify-btn";
+        a.textContent = label;
+        actionsEl.appendChild(a);
+      }
+
+      function showError(title, msg) {
+        iconEl.className = "verify-icon is-error";
+        iconEl.textContent = "!";
+        titleEl.textContent = title;
+        subtitleEl.textContent = msg;
+        renderButton(backHref, c.backBtn, true);
+      }
+
+      function showSuccess() {
+        iconEl.className = "verify-icon is-success";
+        iconEl.textContent = "✓";
+        titleEl.textContent = c.okTitle;
+        subtitleEl.textContent = c.okMsg;
+        renderButton(verifiedHref, c.okBtn, false);
+        setTimeout(() => {
+          window.location.replace(verifiedHref);
+        }, 1500);
+      }
+
+      titleEl.textContent = c.loadingTitle;
+      subtitleEl.textContent = c.loadingMsg;
+
+      const uid = (params.get("u") || "").trim();
+      const exp = (params.get("e") || "").trim();
+      const token = (params.get("k") || "").trim();
+      const apiBase = String(window.BOOKING_API_BASE_URL || "").replace(/\/+$/, "");
+
+      if (!uid || !exp || !token || !apiBase) {
+        showError(c.invalidTitle, c.invalidMsg);
+        return;
+      }
+
+      fetch(apiBase + "/api/verifyEmailToken", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ uid, exp: Number(exp), token })
+      })
+        .then(async (res) => {
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            const err = new Error(data?.error?.message || c.errMsg);
+            err.status = res.status;
+            throw err;
+          }
+          showSuccess();
+        })
+        .catch((err) => {
+          if (err?.status === 410) showError(c.expiredTitle, c.expiredMsg);
+          else if (err?.status === 400 || err?.status === 403 || err?.status === 404) showError(c.invalidTitle, c.invalidMsg);
+          else showError(c.errTitle, c.errMsg);
+        });
+    })();
+  </script>
+</body>
+</html>

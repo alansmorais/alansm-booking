@@ -33,6 +33,15 @@ const enterDemoButton = gate.querySelector("#enterDemo");
 const registerSubmit = register.querySelector('[type="submit"]');
 const loginSubmit = login.querySelector('[type="submit"]');
 const logoutButton = document.getElementById("logoutButton");
+const resendVerificationButton = document.createElement("button");
+resendVerificationButton.type = "button";
+resendVerificationButton.id = "authResendVerification";
+resendVerificationButton.className = "auth-switch-btn";
+resendVerificationButton.hidden = true;
+resendVerificationButton.style.marginTop = "8px";
+resendVerificationButton.style.width = "100%";
+resendVerificationButton.textContent = t("Reenviar e-mail de confirmação", "Wyślij ponownie e-mail potwierdzający", "Resend confirmation email");
+if (completeButton?.parentNode) completeButton.parentNode.appendChild(resendVerificationButton);
 const useAnotherEmailButton = document.createElement("button");
 useAnotherEmailButton.type = "button";
 useAnotherEmailButton.id = "authUseAnotherEmail";
@@ -42,6 +51,7 @@ useAnotherEmailButton.style.marginTop = "8px";
 useAnotherEmailButton.style.width = "100%";
 useAnotherEmailButton.textContent = t("Usar outro e-mail", "Użyj innego adresu e-mail", "Use a different email");
 if (completeButton?.parentNode) completeButton.parentNode.appendChild(useAnotherEmailButton);
+let resendCooldownTimer = null;
 
 const PENDING_TENANT_KEY = "alansm_booking_pending_tenant";
 let slugEdited = false;
@@ -208,6 +218,7 @@ function setNotice(message) {
 
 function resetVerificationView() {
   if (enterDemoButton) enterDemoButton.hidden = false;
+  if (resendVerificationButton) resendVerificationButton.hidden = true;
   if (useAnotherEmailButton) useAnotherEmailButton.hidden = true;
   if (noticeHeading) noticeHeading.textContent = t("Estado", "Status", "Status");
 }
@@ -220,6 +231,13 @@ function showPendingVerificationView(email, { restored = false } = {}) {
   register.hidden = true;
   if (enterDemoButton) enterDemoButton.hidden = true;
   if (completeButton) completeButton.hidden = false;
+  if (resendVerificationButton) {
+    resendVerificationButton.hidden = false;
+    if (!resendCooldownTimer) {
+      resendVerificationButton.disabled = false;
+      resendVerificationButton.textContent = t("Reenviar e-mail de confirmação", "Wyślij ponownie e-mail potwierdzający", "Resend confirmation email");
+    }
+  }
   if (useAnotherEmailButton) {
     useAnotherEmailButton.hidden = false;
     useAnotherEmailButton.textContent = t("Usar outro e-mail", "Użyj innego adresu e-mail", "Use a different email");
@@ -498,6 +516,33 @@ switchAccountButton?.addEventListener("click", async () => {
   } catch {}
 });
 
+resendVerificationButton?.addEventListener("click", async () => {
+  if (!firebaseReady || !currentUser || resendCooldownTimer) return;
+  resendVerificationButton.disabled = true;
+  resendVerificationButton.textContent = t("A reenviar...", "Wysyłanie...", "Sending...");
+  try {
+    await auth.sendEmailVerification(verificationContinueSettings());
+    notify(t("Novo e-mail de confirmação enviado!", "Wysłano nowy e-mail potwierdzający!", "Confirmation email resent!"));
+    let seconds = 30;
+    resendVerificationButton.textContent = t(`Reenviar em ${seconds}s`, `Wyślij ponownie za ${seconds}s`, `Resend in ${seconds}s`);
+    resendCooldownTimer = setInterval(() => {
+      seconds -= 1;
+      if (seconds <= 0) {
+        clearInterval(resendCooldownTimer);
+        resendCooldownTimer = null;
+        resendVerificationButton.disabled = false;
+        resendVerificationButton.textContent = t("Reenviar e-mail de confirmação", "Wyślij ponownie e-mail potwierdzający", "Resend confirmation email");
+      } else {
+        resendVerificationButton.textContent = t(`Reenviar em ${seconds}s`, `Wyślij ponownie za ${seconds}s`, `Resend in ${seconds}s`);
+      }
+    }, 1000);
+  } catch (error) {
+    resendVerificationButton.disabled = false;
+    resendVerificationButton.textContent = t("Reenviar e-mail de confirmação", "Wyślij ponownie e-mail potwierdzający", "Resend confirmation email");
+    notify(friendlyAuthError(error, t("Não foi possível reenviar o e-mail.", "Nie udało się ponownie wysłać wiadomości.", "Could not resend email.")));
+  }
+});
+
 useAnotherEmailButton?.addEventListener("click", async () => {
   try {
     await performSignOut();
@@ -695,7 +740,23 @@ async function initialize() {
       signInWithEmailAndPassword: fb.authSdk.signInWithEmailAndPassword,
       signOut: fb.authSdk.signOut,
       updateProfile: fb.authSdk.updateProfile,
-      sendEmailVerification: fb.authSdk.sendEmailVerification,
+      sendEmailVerification: async (user, actionCodeSettings) => {
+        if (workspace?.sendVerificationEmail && runtime.mode !== "firebase-emulator") {
+          try {
+            const res = await workspace.sendVerificationEmail({
+              lang: I18N.isPl ? "pl" : (I18N.isEn ? "en" : "pt"),
+              market: I18N.isPl ? "pl" : (I18N.isEn ? "intl" : "br"),
+              name: user?.displayName || ""
+            });
+            if (res?.ok) return res;
+          } catch (err) {
+            console.warn("Branded verification email failed, falling back:", err?.message || err);
+          }
+        }
+        return actionCodeSettings
+          ? fb.authSdk.sendEmailVerification(user, actionCodeSettings)
+          : fb.authSdk.sendEmailVerification(user);
+      },
       reload: fb.authSdk.reload
     });
     workspace = window.BookingFirebaseWorkspace.createFirebaseWorkspaceAdapter({
