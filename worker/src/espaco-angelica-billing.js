@@ -1,37 +1,38 @@
 import { createFirestoreRest } from "./firestore-rest.js";
 import {
-  STUDIO_BR_PLAN_ID,
-  STUDIO_BR_PRICE_MINOR,
-  asaasRequest,
-  formatBrlMinor,
-  getAsaasEnvironment,
-  isAsaasConfigured,
-  isValidCpfCnpj,
-  maskCpfCnpj
-} from "./asaas.js";
+  PIX_KEY,
+  PIX_KEY_TYPE,
+  PIX_RECIPIENT_CITY,
+  PIX_RECIPIENT_NAME,
+  buildPixBrCode
+} from "./billing.js";
+import { dispatchAdminAlert } from "./notifications.js";
 
 export const ESPACO_ANGELICA_TENANT_ID = "espaco-angelica";
 export const ESPACO_ANGELICA_SLUG = "espaco-angelica";
 export const ESPACO_ANGELICA_NAME = "Espaço Angélica do Carmo";
 export const ESPACO_ANGELICA_EMAIL = "angelikm19@gmail.com";
-export const ESPACO_ANGELICA_PLAN_ID = STUDIO_BR_PLAN_ID;
+export const ESPACO_ANGELICA_PLAN_ID = "studio-br";
 export const ESPACO_ANGELICA_PLAN_NAME = "Booking System + Landing Page";
-export const ESPACO_ANGELICA_PRICE_MINOR = STUDIO_BR_PRICE_MINOR;
+export const ESPACO_ANGELICA_PRICE_MINOR = 15000;
 export const ESPACO_ANGELICA_BILLING_DAY = 10;
 export const ESPACO_ANGELICA_NOTICE_START_DAY = 7;
 export const ESPACO_ANGELICA_GRACE_DAYS = 2;
 export const ESPACO_ANGELICA_BILLING_START_CYCLE = "2027-01";
+export const PIX_KEY_FORMATTED = "347.763.278-80";
 export const DEFAULT_ESPACO_ANGELICA_APPS_SCRIPT_URL =
   "https://script.google.com/macros/s/AKfycbysNBMLthA_GvAZJR1irBGcS-3Lspbfz0NIsvz0P2ax6jzE4M01RwVJ0za6zFsq8bGojw/exec";
 
-const PAID_ASAAS_STATUSES = new Set(["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"]);
-const OPEN_ASAAS_STATUSES = new Set(["PENDING", "OVERDUE"]);
 const OWNER_TOKEN_CACHE_TTL_MS = 2 * 60 * 1000;
 const verifiedOwnerTokenCache = new Map();
 
 const text = (v, max) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ").slice(0, max) : "");
-const digitsOnly = (v, max = 20) => String(v || "").replace(/\D+/g, "").slice(0, max);
 const fail = (code, message, status = 400) => Object.assign(new Error(message), { code, status });
+
+function formatBrlMinor(minor) {
+  const val = Number.isSafeInteger(minor) ? minor / 100 : 0;
+  return `R$ ${val.toFixed(2).replace(".", ",")}`;
+}
 
 export function resetOwnerTokenVerificationCache() {
   verifiedOwnerTokenCache.clear();
@@ -99,12 +100,12 @@ export function isCyclePaidInTenant(tenant = {}, cycleMonth = "") {
 }
 
 /**
- * Evaluates the monthly day-10 billing cycle for Espaço Angélica:
+ * Evaluates the monthly day-10 billing cycle for Espaço Angélica (direct Pix + manual review):
  * - Days 1..6: hidden ("upcoming"), unless previous cycle (>= billingStartCycle) is unpaid ("locked").
  * - Days 7..9: visible notice ("due_soon") informing month closing is approaching (due day 10).
  * - Day 10: visible notice ("due_today") informing due today.
  * - Days 11..12: visible warning ("grace_period") — 2 extra days with lock notice before blocking.
- * - Day 13+: locked ("locked") until Pix payment is confirmed.
+ * - Day 13+: locked ("locked") until manual Pix verification is approved.
  * - Paid at any moment: immediately hidden ("paid", showNotice: false, locked: false).
  */
 export function evaluateEspacoAngelicaCycle(tenant = {}, nowMs = Date.now()) {
@@ -120,7 +121,6 @@ export function evaluateEspacoAngelicaCycle(tenant = {}, nowMs = Date.now()) {
   const lockDay = graceEndDay + 1;
   const lockDayStr = String(lockDay).padStart(2, "0");
 
-  // If the previous month is within billing scope and was never paid, its grace window already ended.
   const previous = prevCycleMonth(parts.cycleMonth);
   if (previous >= billingStartCycle && !isCyclePaidInTenant(tenant, previous)) {
     const prevDue = `${previous}-${dueDayStr}`;
@@ -143,7 +143,7 @@ export function evaluateEspacoAngelicaCycle(tenant = {}, nowMs = Date.now()) {
       daysUntilDue: 0,
       graceDaysRemaining: 0,
       headline: `Painel bloqueado · Mensalidade de ${formatIsoDateBr(prevDue)} em aberto`,
-      message: `O prazo extra de ${ESPACO_ANGELICA_GRACE_DAYS} dias após o vencimento (${formatIsoDateBr(prevDue)}) encerrou. Efetue o pagamento via Pix automático (Asaas) abaixo para desbloquear o painel imediatamente em segundos. Nenhum dado da agenda foi perdido.`
+      message: `O prazo extra de ${ESPACO_ANGELICA_GRACE_DAYS} dias após o vencimento (${formatIsoDateBr(prevDue)}) encerrou. Efetue o pagamento via Pix direto abaixo e clique em "Já fiz o Pix" para conferência manual e desbloqueio. Nenhum dado da agenda foi perdido.`
     };
   }
 
@@ -237,7 +237,7 @@ export function evaluateEspacoAngelicaCycle(tenant = {}, nowMs = Date.now()) {
       daysUntilDue,
       graceDaysRemaining: ESPACO_ANGELICA_GRACE_DAYS,
       headline: `Fechamento do mês chegando · Mensalidade vence em ${formatIsoDateBr(dueDate)}`,
-      message: `Falta${daysUntilDue === 1 ? "" : "m"} ${daysUntilDue} dia${daysUntilDue === 1 ? "" : "s"} para o fechamento do mês (dia 10). Efetue o pagamento via Pix automático (Asaas) e este aviso some automaticamente assim que o banco confirmar.`
+      message: `Falta${daysUntilDue === 1 ? "" : "m"} ${daysUntilDue} dia${daysUntilDue === 1 ? "" : "s"} para o fechamento do mês (dia 10). Efetue o pagamento via Pix direto abaixo e clique em "Já fiz o Pix" para conferência manual.`
     };
   }
 
@@ -259,7 +259,7 @@ export function evaluateEspacoAngelicaCycle(tenant = {}, nowMs = Date.now()) {
       daysUntilDue: 0,
       graceDaysRemaining: ESPACO_ANGELICA_GRACE_DAYS,
       headline: `Fechamento do mês · Mensalidade vence hoje (${formatIsoDateBr(dueDate)})`,
-      message: "O pagamento mensal vence hoje (dia 10). Conclua via Pix automático (Asaas) abaixo — a confirmação é instantânea e o aviso some automaticamente."
+      message: "O pagamento mensal vence hoje (dia 10). Efetue o pagamento via Pix direto abaixo e clique em \"Já fiz o Pix\" para conferência manual."
     };
   }
 
@@ -285,7 +285,7 @@ export function evaluateEspacoAngelicaCycle(tenant = {}, nowMs = Date.now()) {
       headline: isLastDay
         ? `Último dia antes do bloqueio · Mensalidade vencida em ${formatIsoDateBr(dueDate)}`
         : `Mensalidade vencida (${formatIsoDateBr(dueDate)}) · Prazo extra de ${ESPACO_ANGELICA_GRACE_DAYS} dias antes do bloqueio`,
-      message: `O vencimento do dia ${formatIsoDateBr(dueDate)} passou. Você tem prazo extra até ${formatIsoDateBr(graceEndsDate)} (restam ${graceDaysRemaining} dia${graceDaysRemaining === 1 ? "" : "s"}) antes do bloqueio automático do painel em ${formatIsoDateBr(lockDate)}. Nenhum dado da agenda é perdido.`
+      message: `O vencimento do dia ${formatIsoDateBr(dueDate)} passou. Você tem prazo extra até ${formatIsoDateBr(graceEndsDate)} (restam ${graceDaysRemaining} dia${graceDaysRemaining === 1 ? "" : "s"}) antes do bloqueio do painel em ${formatIsoDateBr(lockDate)}. Faça o Pix direto abaixo e clique em "Já fiz o Pix" para conferência manual. Nenhum dado da agenda é perdido.`
     };
   }
 
@@ -306,7 +306,7 @@ export function evaluateEspacoAngelicaCycle(tenant = {}, nowMs = Date.now()) {
     daysUntilDue: 0,
     graceDaysRemaining: 0,
     headline: `Painel bloqueado · Mensalidade de ${formatIsoDateBr(dueDate)} em aberto`,
-    message: `O prazo extra de ${ESPACO_ANGELICA_GRACE_DAYS} dias após o vencimento (${formatIsoDateBr(dueDate)}) encerrou. Efetue o pagamento via Pix automático (Asaas) abaixo para desbloquear o painel imediatamente em segundos. Nenhum dado da agenda foi perdido.`
+    message: `O prazo extra de ${ESPACO_ANGELICA_GRACE_DAYS} dias após o vencimento (${formatIsoDateBr(dueDate)}) encerrou. Efetue o pagamento via Pix direto abaixo e clique em "Já fiz o Pix" para conferência manual e desbloqueio. Nenhum dado da agenda foi perdido.`
   };
 }
 
@@ -368,6 +368,28 @@ export async function verifyEspacoAngelicaOwnerToken(token, env) {
   return { ok: true, role: "owner" };
 }
 
+function buildDirectPixPayload(cycleMonth, env) {
+  const pixKey = text(env?.PIX_KEY, 80) || PIX_KEY;
+  const txid = `ANGELICA${String(cycleMonth || "2027-01").replace("-", "")}`;
+  return {
+    key: pixKey,
+    keyFormatted: pixKey === PIX_KEY ? PIX_KEY_FORMATTED : pixKey,
+    keyType: PIX_KEY_TYPE,
+    recipientName: PIX_RECIPIENT_NAME,
+    recipientCity: PIX_RECIPIENT_CITY,
+    amountMinor: ESPACO_ANGELICA_PRICE_MINOR,
+    amountFormatted: formatBrlMinor(ESPACO_ANGELICA_PRICE_MINOR),
+    txid,
+    brCode: buildPixBrCode({
+      key: pixKey,
+      name: PIX_RECIPIENT_NAME,
+      city: PIX_RECIPIENT_CITY,
+      amountMinor: ESPACO_ANGELICA_PRICE_MINOR,
+      txid
+    })
+  };
+}
+
 async function loadOrSeedEspacoAngelicaTenant(env) {
   const rest = createFirestoreRest({
     getAccessToken: env.getGoogleAccessToken,
@@ -397,7 +419,7 @@ async function loadOrSeedEspacoAngelicaTenant(env) {
     planId: ESPACO_ANGELICA_PLAN_ID,
     subscriptionStatus: "active",
     paymentStatus: "none",
-    paymentMethod: "asaas_pix",
+    paymentMethod: "direct_pix",
     billingDayOfMonth: ESPACO_ANGELICA_BILLING_DAY,
     billingStartCycle: ESPACO_ANGELICA_BILLING_START_CYCLE,
     asaasPlanId: ESPACO_ANGELICA_PLAN_ID,
@@ -428,162 +450,14 @@ async function loadOrSeedEspacoAngelicaTenant(env) {
   }
 }
 
-async function persistCyclePaid(tenant, cycleMonth, payment, env) {
-  const rest = createFirestoreRest({
-    getAccessToken: env.getGoogleAccessToken,
-    fetchImpl: typeof env?.fetchFn === "function" ? env.fetchFn : fetch
-  });
-  const nextMonth = nextCycleMonth(cycleMonth);
-  const nextEndIso = new Date(`${nextMonth}-${String(ESPACO_ANGELICA_BILLING_DAY).padStart(2, "0")}T23:59:59.999-03:00`).toISOString();
-  const prevCycles = Array.isArray(tenant.asaasPaidCycles)
-    ? tenant.asaasPaidCycles.filter((c) => typeof c === "string" && /^\d{4}-\d{2}$/.test(c))
-    : [];
-  const updatedCycles = Array.from(new Set([...prevCycles, cycleMonth])).sort().slice(-24);
-  const paidMinor = Number.isFinite(Number(payment?.value))
-    ? Math.round(Number(payment.value) * 100)
-    : ESPACO_ANGELICA_PRICE_MINOR;
-  const nowIso = new Date().toISOString();
-
-  const patch = {
-    planId: ESPACO_ANGELICA_PLAN_ID,
-    subscriptionStatus: "active",
-    subscriptionEndsAt: nextEndIso,
-    paymentStatus: "approved",
-    paymentMethod: "asaas_pix",
-    asaasLastConfirmedPaymentId: text(payment?.id, 80) || text(tenant.asaasLastConfirmedPaymentId, 80),
-    asaasLastPaidCycle: cycleMonth,
-    asaasPaidCycles: updatedCycles,
-    asaasPixPayload: "",
-    asaasPixExpirationDate: "",
-    lastPaymentApprovedAt: nowIso,
-    lastPaymentApprovedBy: "asaas-sync",
-    lastPaymentAdminNote: `Pix automático Asaas (${text(payment?.id, 40)}) · ${formatBrlMinor(paidMinor)} · Ref ${cycleMonth}`
-  };
-
-  const tx = await rest.begin();
-  try {
-    tx.transform(`tenants/${ESPACO_ANGELICA_TENANT_ID}`, patch, ["updatedAt"], { merge: true });
-    await tx.commit();
-  } catch (e) {
-    await tx.rollback().catch(() => {});
-    throw e;
-  }
-  return { ...tenant, ...patch };
-}
-
-function paymentMatchesCycle(payment, cycleMonth, tenant) {
-  if (!payment || !payment.id) return false;
-  const due = String(payment.dueDate || "").trim();
-  if (due.startsWith(cycleMonth)) return true;
-  if (text(tenant.asaasCurrentCycle, 7) === cycleMonth && text(tenant.asaasLastPaymentId, 80) === text(payment.id, 80)) {
-    return true;
-  }
-  return false;
-}
-
-async function fetchAsaasPaymentsForTenant(tenant, env) {
-  const payments = [];
-  const seen = new Set();
-  const subId = text(tenant.asaasSubscriptionId, 80);
-  if (subId) {
-    try {
-      const resp = await asaasRequest(env, `/subscriptions/${encodeURIComponent(subId)}/payments?limit=12`, { method: "GET" });
-      for (const p of Array.isArray(resp?.data) ? resp.data : []) {
-        if (p?.id && !seen.has(p.id)) {
-          seen.add(p.id);
-          payments.push(p);
-        }
-      }
-    } catch {
-      // Fall through to individual payment check if subscription lookup fails
-    }
-  }
-  const lastPayId = text(tenant.asaasLastPaymentId, 80);
-  if (lastPayId && !seen.has(lastPayId)) {
-    try {
-      const single = await asaasRequest(env, `/payments/${encodeURIComponent(lastPayId)}`, { method: "GET" });
-      if (single?.id) {
-        seen.add(single.id);
-        payments.push(single);
-      }
-    } catch {
-      // Ignore deleted/inaccessible legacy payment
-    }
-  }
-  return payments;
-}
-
-async function buildLivePendingPayment(payment, env) {
-  const pixQr = await asaasRequest(env, `/payments/${encodeURIComponent(payment.id)}/pixQrCode`, { method: "GET" });
-  const amountMinor = Number.isFinite(Number(payment.value))
-    ? Math.round(Number(payment.value) * 100)
-    : ESPACO_ANGELICA_PRICE_MINOR;
-  return {
-    paymentId: text(payment.id, 80),
-    status: text(payment.status, 32) || "PENDING",
-    planId: ESPACO_ANGELICA_PLAN_ID,
-    amountMinor,
-    amountFormatted: formatBrlMinor(amountMinor),
-    dueDate: text(payment.dueDate, 32),
-    dueDateBr: formatIsoDateBr(text(payment.dueDate, 32)),
-    invoiceUrl: text(payment.invoiceUrl || payment.bankSlipUrl, 400),
-    pixPayload: String(pixQr?.payload || "").trim(),
-    encodedImage: String(pixQr?.encodedImage || "").trim(),
-    expirationDate: text(pixQr?.expirationDate, 64)
-  };
-}
-
-function buildCachedPendingPayment(tenant, cycleMonth) {
-  const pixPayload = text(tenant.asaasPixPayload, 600);
-  const dueDate = text(tenant.asaasLastDueDate, 32);
-  if (!pixPayload) return null;
-  if (dueDate && !dueDate.startsWith(cycleMonth) && text(tenant.asaasCurrentCycle, 7) !== cycleMonth) {
-    return null;
-  }
-  const amountMinor = Number.isSafeInteger(tenant.asaasExpectedMinor) ? tenant.asaasExpectedMinor : ESPACO_ANGELICA_PRICE_MINOR;
-  return {
-    paymentId: text(tenant.asaasLastPaymentId, 80),
-    status: "PENDING",
-    planId: ESPACO_ANGELICA_PLAN_ID,
-    amountMinor,
-    amountFormatted: formatBrlMinor(amountMinor),
-    dueDate,
-    dueDateBr: formatIsoDateBr(dueDate),
-    invoiceUrl: text(tenant.asaasLastInvoiceUrl, 400),
-    pixPayload,
-    encodedImage: "",
-    expirationDate: text(tenant.asaasPixExpirationDate, 64)
-  };
-}
-
 export async function getEspacoAngelicaBillingStatus(token, env, { nowMs = Date.now() } = {}) {
   await verifyEspacoAngelicaOwnerToken(token, env);
-  let tenant = await loadOrSeedEspacoAngelicaTenant(env);
-  let cycle = evaluateEspacoAngelicaCycle(tenant, nowMs);
-  const asaasEnabled = isAsaasConfigured(env);
-
-  let pendingPayment = null;
-
-  if (cycle.showNotice && asaasEnabled && (text(tenant.asaasSubscriptionId, 80) || text(tenant.asaasLastPaymentId, 80))) {
-    try {
-      const payments = await fetchAsaasPaymentsForTenant(tenant, env);
-      const matching = payments.filter((p) => paymentMatchesCycle(p, cycle.cycleMonth, tenant));
-      const paidPayment = matching.find((p) => PAID_ASAAS_STATUSES.has(String(p.status || "").toUpperCase()));
-      if (paidPayment) {
-        tenant = await persistCyclePaid(tenant, cycle.cycleMonth, paidPayment, env);
-        cycle = evaluateEspacoAngelicaCycle(tenant, nowMs);
-      } else {
-        const openPayment = matching.find((p) => OPEN_ASAAS_STATUSES.has(String(p.status || "").toUpperCase()));
-        if (openPayment) {
-          pendingPayment = await buildLivePendingPayment(openPayment, env);
-        }
-      }
-    } catch {
-      pendingPayment = buildCachedPendingPayment(tenant, cycle.cycleMonth);
-    }
-  } else if (cycle.showNotice) {
-    pendingPayment = buildCachedPendingPayment(tenant, cycle.cycleMonth);
-  }
+  const tenant = await loadOrSeedEspacoAngelicaTenant(env);
+  const cycle = evaluateEspacoAngelicaCycle(tenant, nowMs);
+  const pix = buildDirectPixPayload(cycle.cycleMonth, env);
+  const reportedForCycle =
+    text(tenant.paymentStatus, 40) === "pending_review" &&
+    (!text(tenant.paymentReportedCycle, 7) || text(tenant.paymentReportedCycle, 7) === cycle.cycleMonth);
 
   return {
     ok: true,
@@ -596,256 +470,117 @@ export async function getEspacoAngelicaBillingStatus(token, env, { nowMs = Date.
     billingDay: ESPACO_ANGELICA_BILLING_DAY,
     noticeStartDay: ESPACO_ANGELICA_NOTICE_START_DAY,
     graceDays: ESPACO_ANGELICA_GRACE_DAYS,
+    paymentMode: "direct_pix",
+    paymentStatus: cycle.paid ? "approved" : reportedForCycle ? "pending_review" : "none",
+    paymentReportedAt: reportedForCycle ? tenant.paymentReportedAt || null : null,
     cycle,
-    asaas: {
-      enabled: asaasEnabled,
-      environment: getAsaasEnvironment(env),
-      subscriptionId: text(tenant.asaasSubscriptionId, 80),
-      hasCpfCnpj: Boolean(text(tenant.asaasCpfCnpj, 20)),
-      cpfCnpjMasked: maskCpfCnpj(tenant.asaasCpfCnpj),
-      payerName: text(tenant.paymentPayerName, 100) || ESPACO_ANGELICA_NAME,
-      pendingPayment
-    }
+    pix
   };
 }
 
-export async function createEspacoAngelicaAsaasCharge(token, input, env, { nowMs = Date.now() } = {}) {
+/**
+ * Registers a direct Pix payment report for manual verification by the platform admin
+ * (no Asaas dependency) and dispatches an admin email alert.
+ */
+export async function reportEspacoAngelicaDirectPix(token, input, env, { nowMs = Date.now(), ctx = null } = {}) {
   await verifyEspacoAngelicaOwnerToken(token, env);
-  if (!isAsaasConfigured(env)) {
-    throw fail("failed-precondition", "Pagamento automático via Asaas ainda não foi configurado.", 503);
-  }
+  const tenant = await loadOrSeedEspacoAngelicaTenant(env);
+  const cycle = evaluateEspacoAngelicaCycle(tenant, nowMs);
+  const pix = buildDirectPixPayload(cycle.cycleMonth, env);
 
-  let tenant = await loadOrSeedEspacoAngelicaTenant(env);
-  let cycle = evaluateEspacoAngelicaCycle(tenant, nowMs);
-
-  // If already paid for the current cycle, do not generate a duplicate charge.
   if (cycle.paid) {
     return {
       ok: true,
       alreadyPaid: true,
       tenantId: ESPACO_ANGELICA_TENANT_ID,
+      tenantName: text(tenant.name, 80) || ESPACO_ANGELICA_NAME,
+      amountMinor: ESPACO_ANGELICA_PRICE_MINOR,
+      amountFormatted: formatBrlMinor(ESPACO_ANGELICA_PRICE_MINOR),
+      paymentMode: "direct_pix",
+      paymentStatus: "approved",
       cycle,
-      asaas: {
-        enabled: true,
-        environment: getAsaasEnvironment(env),
-        subscriptionId: text(tenant.asaasSubscriptionId, 80),
-        hasCpfCnpj: Boolean(text(tenant.asaasCpfCnpj, 20)),
-        cpfCnpjMasked: maskCpfCnpj(tenant.asaasCpfCnpj),
-        payerName: text(tenant.paymentPayerName, 100) || ESPACO_ANGELICA_NAME,
-        pendingPayment: null
-      }
+      pix
     };
   }
 
-  const payerNameInput = text(input?.payerName, 100);
-  const cpfCnpjInput = digitsOnly(input?.cpfCnpj, 14);
-  const mobilePhoneInput = digitsOnly(input?.mobilePhone, 15);
+  const payerName = text(input?.payerName, 100) || text(tenant.paymentPayerName, 100) || ESPACO_ANGELICA_NAME;
+  const note = text(input?.note, 300) || `Pix direto mensalidade ${cycle.cycleLabel}`;
+  const nowIso = new Date(nowMs).toISOString();
 
-  const cpfCnpj = cpfCnpjInput || digitsOnly(tenant.asaasCpfCnpj, 14);
-  if (!isValidCpfCnpj(cpfCnpj)) {
-    throw fail("invalid-argument", "Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido para gerar o Pix.");
-  }
-
-  const customerName = payerNameInput || text(tenant.paymentPayerName, 100) || ESPACO_ANGELICA_NAME;
-  const externalReference = `bookei:${ESPACO_ANGELICA_TENANT_ID}:${ESPACO_ANGELICA_PLAN_ID}`;
-  const valueBrl = Number((ESPACO_ANGELICA_PRICE_MINOR / 100).toFixed(2));
-  const parts = getSaoPauloDateParts(nowMs);
-  const cycleDueDate = `${cycle.cycleMonth}-${String(ESPACO_ANGELICA_BILLING_DAY).padStart(2, "0")}`;
-
-  // 1. Check live Asaas payments first to avoid duplicates or confirm if just paid
-  if (text(tenant.asaasSubscriptionId, 80) || text(tenant.asaasLastPaymentId, 80)) {
-    const existingPayments = await fetchAsaasPaymentsForTenant(tenant, env);
-    const matching = existingPayments.filter((p) => paymentMatchesCycle(p, cycle.cycleMonth, tenant));
-    const paidPayment = matching.find((p) => PAID_ASAAS_STATUSES.has(String(p.status || "").toUpperCase()));
-    if (paidPayment) {
-      tenant = await persistCyclePaid(tenant, cycle.cycleMonth, paidPayment, env);
-      cycle = evaluateEspacoAngelicaCycle(tenant, nowMs);
-      return {
-        ok: true,
-        alreadyPaid: true,
-        tenantId: ESPACO_ANGELICA_TENANT_ID,
-        cycle,
-        asaas: {
-          enabled: true,
-          environment: getAsaasEnvironment(env),
-          subscriptionId: text(tenant.asaasSubscriptionId, 80),
-          hasCpfCnpj: true,
-          cpfCnpjMasked: maskCpfCnpj(cpfCnpj),
-          payerName: customerName,
-          pendingPayment: null
-        }
-      };
-    }
-    const openPayment = matching.find((p) => OPEN_ASAAS_STATUSES.has(String(p.status || "").toUpperCase()));
-    if (openPayment) {
-      const pendingPayment = await buildLivePendingPayment(openPayment, env);
-      return {
-        ok: true,
-        alreadyPaid: false,
-        tenantId: ESPACO_ANGELICA_TENANT_ID,
-        planId: ESPACO_ANGELICA_PLAN_ID,
-        planName: ESPACO_ANGELICA_PLAN_NAME,
-        amountMinor: ESPACO_ANGELICA_PRICE_MINOR,
-        amountFormatted: formatBrlMinor(ESPACO_ANGELICA_PRICE_MINOR),
-        cycle,
-        asaas: {
-          enabled: true,
-          environment: getAsaasEnvironment(env),
-          subscriptionId: text(tenant.asaasSubscriptionId, 80),
-          hasCpfCnpj: true,
-          cpfCnpjMasked: maskCpfCnpj(cpfCnpj),
-          payerName: customerName,
-          pendingPayment
-        }
-      };
-    }
-  }
-
-  // 2. Create or reuse Asaas customer
-  let asaasCustomerId = text(tenant.asaasCustomerId, 80);
-  if (!asaasCustomerId) {
-    const createdCustomer = await asaasRequest(env, "/customers", {
-      method: "POST",
-      body: JSON.stringify({
-        name: customerName,
-        email: ESPACO_ANGELICA_EMAIL,
-        cpfCnpj,
-        mobilePhone: mobilePhoneInput.length >= 10 ? mobilePhoneInput : undefined,
-        externalReference: ESPACO_ANGELICA_TENANT_ID,
-        notificationDisabled: false
-      })
-    });
-    asaasCustomerId = text(createdCustomer?.id, 80);
-    if (!asaasCustomerId) throw fail("internal", "Não foi possível criar o cliente no Asaas.", 502);
-  }
-
-  // 3. Ensure recurring monthly Pix subscription anchored to day 10
-  let asaasSubscriptionId = text(tenant.asaasSubscriptionId, 80);
-  const isCycleDueInPast = parts.isoDate > cycleDueDate;
-  const subNextDueDate = isCycleDueInPast
-    ? `${nextCycleMonth(cycle.cycleMonth)}-${String(ESPACO_ANGELICA_BILLING_DAY).padStart(2, "0")}`
-    : cycleDueDate;
-
-  if (!asaasSubscriptionId) {
-    const createdSub = await asaasRequest(env, "/subscriptions", {
-      method: "POST",
-      body: JSON.stringify({
-        customer: asaasCustomerId,
-        billingType: "PIX",
-        cycle: "MONTHLY",
-        value: valueBrl,
-        nextDueDate: subNextDueDate,
-        description: `${ESPACO_ANGELICA_NAME} — ${ESPACO_ANGELICA_PLAN_NAME} (venc. dia 10)`,
-        externalReference
-      })
-    });
-    asaasSubscriptionId = text(createdSub?.id, 80);
-    if (!asaasSubscriptionId) throw fail("internal", "Não foi possível criar a assinatura Pix no Asaas.", 502);
-  }
-
-  // 4. Resolve or create the payment for the active billing cycle
-  let targetPayment = null;
-  if (!isCycleDueInPast) {
-    const subPaymentsResp = await asaasRequest(
-      env,
-      `/subscriptions/${encodeURIComponent(asaasSubscriptionId)}/payments?limit=10`,
-      { method: "GET" }
-    );
-    const list = Array.isArray(subPaymentsResp?.data) ? subPaymentsResp.data : [];
-    targetPayment =
-      list.find((p) => p && String(p.dueDate || "").startsWith(cycle.cycleMonth) && OPEN_ASAAS_STATUSES.has(String(p.status || "").toUpperCase())) ||
-      list.find((p) => p && OPEN_ASAAS_STATUSES.has(String(p.status || "").toUpperCase())) ||
-      list[0] ||
-      null;
-  } else {
-    // Active cycle's day 10 already passed: issue a single immediate Pix charge for this overdue cycle
-    // while the recurring monthly subscription starts cleanly on next month's day 10.
-    targetPayment = await asaasRequest(env, "/payments", {
-      method: "POST",
-      body: JSON.stringify({
-        customer: asaasCustomerId,
-        billingType: "PIX",
-        value: valueBrl,
-        dueDate: parts.isoDate,
-        description: `${ESPACO_ANGELICA_NAME} — Mensalidade ${cycle.cycleLabel} (venc. ${formatIsoDateBr(cycleDueDate)})`,
-        externalReference
-      })
-    });
-  }
-
-  if (!targetPayment?.id) {
-    throw fail("internal", "A assinatura foi criada no Asaas, mas a cobrança Pix ainda está sendo gerada. Tente novamente em instantes.", 502);
-  }
-
-  const pendingPayment = await buildLivePendingPayment(targetPayment, env);
-
-  // 5. Persist metadata in Firestore
   const rest = createFirestoreRest({
     getAccessToken: env.getGoogleAccessToken,
     fetchImpl: typeof env?.fetchFn === "function" ? env.fetchFn : fetch
   });
-  const writeTx = await rest.begin();
+  const tx = await rest.begin();
   try {
-    writeTx.transform(
+    tx.transform(
       `tenants/${ESPACO_ANGELICA_TENANT_ID}`,
       {
-        asaasCustomerId,
-        asaasSubscriptionId,
-        asaasPlanId: ESPACO_ANGELICA_PLAN_ID,
-        asaasCpfCnpj: cpfCnpj,
-        asaasLastPaymentId: pendingPayment.paymentId,
-        asaasCurrentCycle: cycle.cycleMonth,
-        asaasLastInvoiceUrl: pendingPayment.invoiceUrl,
-        asaasLastDueDate: pendingPayment.dueDate,
-        asaasPixPayload: pendingPayment.pixPayload,
-        asaasPixExpirationDate: pendingPayment.expirationDate,
-        asaasExpectedMinor: ESPACO_ANGELICA_PRICE_MINOR,
-        paymentMethod: "asaas_pix",
-        paymentPayerName: customerName,
-        billingDayOfMonth: ESPACO_ANGELICA_BILLING_DAY
+        paymentMethod: "direct_pix",
+        paymentStatus: "pending_review",
+        paymentPayerName: payerName,
+        paymentNote: note,
+        paymentTxid: pix.txid,
+        paymentReportedAt: nowIso,
+        paymentReportedByEmail: ESPACO_ANGELICA_EMAIL,
+        paymentReportedCycle: cycle.cycleMonth
       },
       ["updatedAt"],
       { merge: true }
     );
-    writeTx.transform(
+    tx.transform(
       `tenants/${ESPACO_ANGELICA_TENANT_ID}/auditLog/${crypto.randomUUID().replace(/-/g, "")}`,
       {
         tenantId: ESPACO_ANGELICA_TENANT_ID,
         actorUid: "espaco-angelica-owner",
-        action: "billing.espaco_angelica_asaas_charge_created",
+        action: "billing.espaco_angelica_direct_pix_reported",
         resourceType: "tenant",
         resourceId: ESPACO_ANGELICA_TENANT_ID,
         planId: ESPACO_ANGELICA_PLAN_ID,
         cycleMonth: cycle.cycleMonth,
         amountMinor: ESPACO_ANGELICA_PRICE_MINOR,
-        asaasSubscriptionId,
-        asaasPaymentId: pendingPayment.paymentId
+        txid: pix.txid
       },
       ["createdAt"]
     );
-    await writeTx.commit();
+    await tx.commit();
   } catch (e) {
-    await writeTx.rollback().catch(() => {});
+    await tx.rollback().catch(() => {});
     throw e;
   }
+
+  dispatchAdminAlert(env, ctx, {
+    kind: "pix_reported",
+    market: "br",
+    paymentMethod: "direct_pix",
+    userName: payerName,
+    userEmail: ESPACO_ANGELICA_EMAIL,
+    businessName: ESPACO_ANGELICA_NAME,
+    slug: ESPACO_ANGELICA_SLUG,
+    txid: pix.txid,
+    amountFormatted: pix.amountFormatted,
+    note: `Ref ${cycle.cycleLabel} (venc. ${cycle.dueDateBr}) · ${note}`
+  });
 
   return {
     ok: true,
     alreadyPaid: false,
     tenantId: ESPACO_ANGELICA_TENANT_ID,
+    tenantName: text(tenant.name, 80) || ESPACO_ANGELICA_NAME,
     planId: ESPACO_ANGELICA_PLAN_ID,
     planName: ESPACO_ANGELICA_PLAN_NAME,
     amountMinor: ESPACO_ANGELICA_PRICE_MINOR,
     amountFormatted: formatBrlMinor(ESPACO_ANGELICA_PRICE_MINOR),
+    billingDay: ESPACO_ANGELICA_BILLING_DAY,
+    noticeStartDay: ESPACO_ANGELICA_NOTICE_START_DAY,
+    graceDays: ESPACO_ANGELICA_GRACE_DAYS,
+    paymentMode: "direct_pix",
+    paymentStatus: "pending_review",
+    paymentReportedAt: nowIso,
     cycle,
-    asaas: {
-      enabled: true,
-      environment: getAsaasEnvironment(env),
-      subscriptionId: asaasSubscriptionId,
-      hasCpfCnpj: true,
-      cpfCnpjMasked: maskCpfCnpj(cpfCnpj),
-      payerName: customerName,
-      pendingPayment
-    }
+    pix
   };
 }
+
+// Backwards-compatible export alias used by worker/src/index.js
+export const createEspacoAngelicaAsaasCharge = reportEspacoAngelicaDirectPix;

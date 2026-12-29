@@ -606,7 +606,7 @@ export async function adminListTenants(claims, env) {
   };
 }
 
-export async function adminUpdateSubscription(claims, input, env) {
+export async function adminUpdateSubscription(claims, input, env, { nowMs: overrideNowMs } = {}) {
   if (!isPlatformAdmin(claims, env)) {
     throw fail("permission-denied", "Acesso restrito ao administrador da plataforma.", 403);
   }
@@ -628,15 +628,31 @@ export async function adminUpdateSubscription(claims, input, env) {
   const founderSlotsUsedBr = countActiveFounderSlots(all, FOUNDER_PLAN_ID);
   const founderSlotsUsedPl = countActiveFounderSlots(all, FOUNDER_PLAN_ID_PL);
 
-  const rest = createFirestoreRest({ getAccessToken: env.getGoogleAccessToken });
+  const rest = createFirestoreRest({
+    getAccessToken: env.getGoogleAccessToken,
+    fetchImpl: typeof env?.fetchFn === "function" ? env.fetchFn : fetch
+  });
   const tx = await rest.begin();
   try {
     const tSnap = await tx.get(`tenants/${tenantId}`);
     if (!tSnap.exists) throw fail("not-found", "Empresa não encontrada.", 404);
     const tenant = tSnap.fields || {};
     const market = inferTenantMarket(tenant);
-    const requestedPlanId = explicitPlanId || (market === "pl" ? FOUNDER_PLAN_ID_PL : FOUNDER_PLAN_ID);
-    const nowMs = Date.now();
+    const rawBillingDay = Number(tenant.billingDayOfMonth);
+    const monthlyBillingDay =
+      Number.isInteger(rawBillingDay) && rawBillingDay >= 1 && rawBillingDay <= 28
+        ? rawBillingDay
+        : tenantId === "espaco-angelica"
+          ? 10
+          : tenantId === "jessica-franco"
+            ? 28
+            : 0;
+    const isStandaloneMonthly = monthlyBillingDay > 0 && (tenant.externalStandalone === true || tenantId === "espaco-angelica" || tenantId === "jessica-franco");
+    const existingPlanId = text(tenant.planId, 40);
+    const requestedPlanId = isStandaloneMonthly && existingPlanId
+      ? existingPlanId
+      : explicitPlanId || (market === "pl" ? FOUNDER_PLAN_ID_PL : FOUNDER_PLAN_ID);
+    const nowMs = Number.isFinite(overrideNowMs) ? overrideNowMs : Date.now();
     const nowIso = new Date(nowMs).toISOString();
 
     let patch = {};
@@ -654,9 +670,49 @@ export async function adminUpdateSubscription(claims, input, env) {
           throw fail("failed-precondition", `Limit ${FOUNDER_MAX_SLOTS_PL} firm w ofercie startowej 20 PLN został osiągnięty. Użyj planu standardowego.`, 412);
         }
       }
-      const existingEndMs = typeof tenant.subscriptionEndsAt === "string" ? Date.parse(tenant.subscriptionEndsAt) : NaN;
-      const baseMs = Number.isFinite(existingEndMs) && existingEndMs > nowMs ? existingEndMs : nowMs;
-      const nextEndIso = new Date(baseMs + days * 86400000).toISOString();
+      let nextEndIso;
+      let monthlyCyclePatch = {};
+      if (monthlyBillingDay > 0) {
+        const spParts = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "America/Sao_Paulo",
+          year: "numeric",
+          month: "2-digit"
+        }).formatToParts(new Date(nowMs));
+        const spY = Number(spParts.find((p) => p.type === "year")?.value || "2026");
+        const spM = Number(spParts.find((p) => p.type === "month")?.value || "12");
+        const currentCycle = `${String(spY).padStart(4, "0")}-${String(spM).padStart(2, "0")}`;
+        const prevY = spM <= 1 ? spY - 1 : spY;
+        const prevM = spM <= 1 ? 12 : spM - 1;
+        const prevCycle = `${String(prevY).padStart(4, "0")}-${String(prevM).padStart(2, "0")}`;
+        const prevCycles = Array.isArray(tenant.asaasPaidCycles)
+          ? tenant.asaasPaidCycles.filter((c) => typeof c === "string" && /^\d{4}-\d{2}$/.test(c))
+          : [];
+        const startCycle = text(tenant.billingStartCycle, 7) || (tenantId === "espaco-angelica" ? "2027-01" : "2026-12");
+        const reportedCycle = text(tenant.paymentReportedCycle, 7);
+        let paidCycle;
+        if (/^\d{4}-\d{2}$/.test(reportedCycle)) {
+          paidCycle = reportedCycle;
+        } else if (prevCycle >= startCycle && !prevCycles.includes(prevCycle) && text(tenant.asaasLastPaidCycle, 7) !== prevCycle) {
+          paidCycle = prevCycle;
+        } else {
+          paidCycle = currentCycle;
+        }
+        const [py, pm] = paidCycle.split("-").map(Number);
+        const nextY = pm === 12 ? py + 1 : py;
+        const nextM = pm === 12 ? 1 : pm + 1;
+        const nextMonthStr = `${String(nextY).padStart(4, "0")}-${String(nextM).padStart(2, "0")}`;
+        const dayStr = String(monthlyBillingDay).padStart(2, "0");
+        nextEndIso = new Date(`${nextMonthStr}-${dayStr}T23:59:59.999-03:00`).toISOString();
+        monthlyCyclePatch = {
+          asaasLastPaidCycle: paidCycle,
+          asaasPaidCycles: Array.from(new Set([...prevCycles, paidCycle])).sort().slice(-24),
+          paymentReportedCycle: ""
+        };
+      } else {
+        const existingEndMs = typeof tenant.subscriptionEndsAt === "string" ? Date.parse(tenant.subscriptionEndsAt) : NaN;
+        const baseMs = Number.isFinite(existingEndMs) && existingEndMs > nowMs ? existingEndMs : nowMs;
+        nextEndIso = new Date(baseMs + days * 86400000).toISOString();
+      }
       patch = {
         planId: requestedPlanId,
         subscriptionStatus: "active",
@@ -664,7 +720,8 @@ export async function adminUpdateSubscription(claims, input, env) {
         paymentStatus: "approved",
         lastPaymentApprovedAt: nowIso,
         lastPaymentApprovedBy: text(claims.email, 254),
-        lastPaymentAdminNote: note
+        lastPaymentAdminNote: note,
+        ...monthlyCyclePatch
       };
       auditAction = market === "pl" ? "billing.blik_approved_activated" : "billing.pix_approved_activated";
     } else if (action === "expire") {

@@ -53,11 +53,13 @@ export function buildAdminWebhookPayload(env, event = {}) {
       const note = text(event.note, 300);
       message = `Cliente polonês avisou que enviou o BLIK de 20,00 PLN! Empresa: ${businessName || "—"} (${publicUrl}) | Titular: ${userName} (${userEmail}) | Tytuł/TXID: ${txid || "—"}${note ? ` | Nota: ${note}` : ""} | Confira no telefone 786 847 620 e libere +30 dias em https://alansmsolutions.com/rezerwacje/ (Subskrypcje Admin) ou /bookei/.`;
     } else {
-      origem = "AlanSM Booking [BR · Pix] — AVISO DE PIX RECEBIDO (Liberar +30d)";
-      packageName = "Renovação Pix · Oferta Lançamento R$ 20";
+      const pixAmount = text(event.amountFormatted, 40) || "R$ 20,00";
+      origem = `AlanSM Booking [BR · Pix] — AVISO DE PIX RECEBIDO (${pixAmount})`;
+      packageName = `Renovação Pix · ${pixAmount}`;
+      estimatedPrice = pixAmount;
       const txid = text(event.txid, 40);
       const note = text(event.note, 300);
-      message = `Cliente avisou que realizou o Pix de R$ 20,00! Empresa: ${businessName || "—"} (${publicUrl}) | Titular do Pix: ${userName} (${userEmail}) | TXID: ${txid || "—"}${note ? ` | Observação: ${note}` : ""} | Acesse https://alansmsolutions.com/bookei/ → Assinaturas (Admin) para conferir na chave 34776327880 e liberar +30 dias.`;
+      message = `Cliente avisou que realizou o Pix de ${pixAmount}! Empresa: ${businessName || "—"} (${publicUrl}) | Titular do Pix: ${userName} (${userEmail}) | TXID: ${txid || "—"}${note ? ` | Observação: ${note}` : ""} | Acesse https://alansmsolutions.com/bookei/ → Assinaturas (Admin) para conferir na chave 34776327880 e liberar.`;
     }
   } else if (kind === "asaas_pix_confirmed") {
     origem = "Bookei [BR · Asaas Pix] — PAGAMENTO CONFIRMADO AUTOMATICAMENTE (+30d)";

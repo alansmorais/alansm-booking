@@ -1,13 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "../worker/src/index.js";
-import { handleAsaasWebhook } from "../worker/src/asaas.js";
+import { adminUpdateSubscription } from "../worker/src/billing.js";
 import {
+  JESSICA_FRANCO_PLAN_ID,
   JESSICA_FRANCO_PRICE_MINOR,
   JESSICA_FRANCO_TENANT_ID,
-  createJessicaFrancoAsaasCharge,
   evaluateJessicaFrancoCycle,
-  getJessicaFrancoBillingStatus
+  getJessicaFrancoBillingStatus,
+  reportJessicaFrancoDirectPix
 } from "../worker/src/jessica-franco-billing.js";
 
 function brMs(isoDate, time = "12:00:00") {
@@ -182,59 +183,44 @@ test("jessica-franco origin & key protection: blocks disallowed origins (403) an
   assert.equal(missingKeyRes.headers.get("access-control-allow-origin"), "https://jessicafranco.alansmsolutions.com");
 });
 
-test("jessica-franco Asaas charge on Dec 26 creates R$ 50 monthly day-28 subscription and returns Pix QR", async () => {
+test("jessica-franco direct Pix: returns R$ 50 direct Pix details, reports payment for manual verification without Asaas, and unlocks via Super Admin approval", async () => {
   const storedTenant = {
     name: { stringValue: "Jéssica Franco Nails" },
     slug: { stringValue: "jessica-franco" },
     status: { stringValue: "active" },
-    planId: { stringValue: "jessica-franco-monthly-br" },
+    market: { stringValue: "br" },
+    planId: { stringValue: JESSICA_FRANCO_PLAN_ID },
     billingDayOfMonth: { integerValue: "28" },
-    billingStartCycle: { stringValue: "2026-12" }
+    billingStartCycle: { stringValue: "2026-12" },
+    externalStandalone: { booleanValue: true }
   };
 
-  const asaasCalls = [];
+  let asaasCalled = false;
+  const alertPayloads = [];
   const mockFetch = async (url, init = {}) => {
     const u = String(url);
-    const method = (init.method || "GET").toUpperCase();
     const body = init.body ? JSON.parse(init.body) : null;
 
-    if (u.includes("api.asaas.com/v3")) {
-      const path = u.split("api.asaas.com/v3")[1];
-      asaasCalls.push({ method, path, body });
-      if (method === "POST" && path === "/customers") {
-        return new Response(JSON.stringify({ id: "cus_jessica_1" }), { status: 200 });
-      }
-      if (method === "POST" && path === "/subscriptions") {
-        return new Response(JSON.stringify({ id: "sub_jessica_1", nextDueDate: body.nextDueDate }), { status: 200 });
-      }
-      if (method === "GET" && path.startsWith("/subscriptions/sub_jessica_1/payments")) {
-        return new Response(
-          JSON.stringify({
-            data: [
-              {
-                id: "pay_dec_28_1",
-                subscription: "sub_jessica_1",
-                status: "PENDING",
-                value: 50.0,
-                dueDate: "2026-12-28",
-                invoiceUrl: "https://www.asaas.com/i/pay_dec_28_1"
-              }
-            ]
-          }),
-          { status: 200 }
-        );
-      }
-      if (method === "GET" && path === "/payments/pay_dec_28_1/pixQrCode") {
-        return new Response(
-          JSON.stringify({
-            encodedImage: "iVBORw0KGgoAAAANSUhEUg==",
-            payload: "00020101021226830014br.gov.bcb.pix2561pix.asaas.com/jessica50",
-            expirationDate: "2026-12-29 23:59:59"
-          }),
-          { status: 200 }
-        );
-      }
-      return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    if (u.includes("asaas.com")) {
+      asaasCalled = true;
+      return new Response("Asaas should never be called", { status: 500 });
+    }
+    if (u.includes("notify.example/webhook")) {
+      alertPayloads.push(body);
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }
+    if (u.endsWith("/documents/tenants?pageSize=200") || u.includes("/documents/tenants?")) {
+      return new Response(
+        JSON.stringify({
+          documents: [
+            {
+              name: `projects/gen-lang-client-0623364466/databases/(default)/documents/tenants/${JESSICA_FRANCO_TENANT_ID}`,
+              fields: storedTenant
+            }
+          ]
+        }),
+        { status: 200 }
+      );
     }
     if (u.endsWith(":beginTransaction")) return new Response(JSON.stringify({ transaction: "tx_jf_1" }), { status: 200 });
     if (u.endsWith(":rollback")) return new Response("{}", { status: 200 });
@@ -263,44 +249,99 @@ test("jessica-franco Asaas charge on Dec 26 creates R$ 50 monthly day-28 subscri
   };
 
   const env = {
-    ASAAS_API_KEY: "asaas_live_test_key",
-    ASAAS_WEBHOOK_TOKEN: "whsec_jessica_123",
+    ADMIN_NOTIFY_WEBHOOK_URL: "https://notify.example/webhook",
+    PLATFORM_ADMIN_EMAILS: "alanpkmorais@gmail.com",
     getGoogleAccessToken: async () => "fake-google-token",
     fetchFn: mockFetch
   };
 
-  const charge = await createJessicaFrancoAsaasCharge(
-    { payerName: "Jéssica Franco Nails", cpfCnpj: "52998224725" },
-    env,
-    { nowMs: brMs("2026-12-26") }
-  );
+  // 1. Check status on Dec 29, 2026 (grace period day 1)
+  const statusBefore = await getJessicaFrancoBillingStatus(env, { nowMs: brMs("2026-12-29") });
+  assert.equal(statusBefore.ok, true);
+  assert.equal(statusBefore.paymentMode, "direct_pix");
+  assert.equal(statusBefore.paymentStatus, "none");
+  assert.equal(statusBefore.amountMinor, JESSICA_FRANCO_PRICE_MINOR);
+  assert.equal(statusBefore.amountFormatted, "R$ 50,00");
+  assert.equal(statusBefore.cycle.phase, "grace_period");
+  assert.equal(statusBefore.cycle.showNotice, true);
+  assert.equal(statusBefore.cycle.locked, false);
+  assert.equal(statusBefore.pix.key, "34776327880");
+  assert.equal(statusBefore.pix.keyFormatted, "347.763.278-80");
+  assert.equal(statusBefore.pix.amountFormatted, "R$ 50,00");
+  assert.equal(statusBefore.pix.txid, "JESSICA202612");
+  assert.match(statusBefore.pix.brCode, /^000201/);
+  assert.match(statusBefore.pix.brCode, /34776327880/);
+  assert.match(statusBefore.pix.brCode, /540550\.00/);
 
-  assert.equal(charge.ok, true);
-  assert.equal(charge.alreadyPaid, false);
-  assert.equal(charge.amountMinor, JESSICA_FRANCO_PRICE_MINOR);
-  assert.equal(charge.amountFormatted, "R$ 50,00");
-  assert.equal(charge.asaas.pendingPayment.paymentId, "pay_dec_28_1");
-  assert.match(charge.asaas.pendingPayment.pixPayload, /jessica50/);
+  // 2. Report direct Pix payment -> pending_review + admin webhook alert with R$ 50,00, ZERO Asaas calls
+  const pendingPromises = [];
+  const ctx = { waitUntil: (p) => pendingPromises.push(p) };
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = mockFetch;
+  try {
+    const report = await reportJessicaFrancoDirectPix(
+      { payerName: "Jéssica Franco", note: "Pix enviado pelo Nubank" },
+      env,
+      { nowMs: brMs("2026-12-29"), ctx }
+    );
+    await Promise.all(pendingPromises);
 
-  const custCall = asaasCalls.find((c) => c.method === "POST" && c.path === "/customers");
-  assert.equal(custCall.body.email, "jefranco64@gmail.com");
+    assert.equal(asaasCalled, false);
+    assert.equal(report.ok, true);
+    assert.equal(report.alreadyPaid, false);
+    assert.equal(report.paymentMode, "direct_pix");
+    assert.equal(report.paymentStatus, "pending_review");
+    assert.equal(storedTenant.paymentReportedCycle.stringValue, "2026-12");
+    assert.equal(alertPayloads.length, 1);
+    assert.match(alertPayloads[0].origem, /R\$ 50,00/);
+    assert.match(alertPayloads[0].message, /JESSICA202612/);
 
-  const subCall = asaasCalls.find((c) => c.method === "POST" && c.path === "/subscriptions");
-  assert.equal(subCall.body.value, 50);
-  assert.equal(subCall.body.nextDueDate, "2026-12-28");
-  assert.equal(subCall.body.billingType, "PIX");
-  assert.equal(subCall.body.cycle, "MONTHLY");
-  assert.equal(subCall.body.externalReference, "bookei:jessica-franco:jessica-franco-monthly-br");
+    // 3. Status reflects pending_review until Alan approves
+    const statusPending = await getJessicaFrancoBillingStatus(env, { nowMs: brMs("2026-12-29") });
+    assert.equal(statusPending.paymentStatus, "pending_review");
+    assert.equal(statusPending.cycle.paid, false);
+
+    // 4. Alan approves in Bookei Super Admin (even if UI sends default planId: "founder-20")
+    const approval = await adminUpdateSubscription(
+      { sub: "admin_uid_1", email: "alanpkmorais@gmail.com", email_verified: true },
+      { tenantId: JESSICA_FRANCO_TENANT_ID, action: "activate", days: 30, planId: "founder-20" },
+      env,
+      { nowMs: brMs("2026-12-29") }
+    );
+    assert.equal(approval.ok, true);
+    assert.equal(approval.planId, JESSICA_FRANCO_PLAN_ID);
+    assert.equal(approval.asaasLastPaidCycle, "2026-12");
+    assert.deepEqual(approval.asaasPaidCycles, ["2026-12"]);
+    assert.equal(approval.paymentReportedCycle, "");
+
+    // 5. Status on Dec 29 is immediately paid & hidden
+    const statusPaid = await getJessicaFrancoBillingStatus(env, { nowMs: brMs("2026-12-29") });
+    assert.equal(statusPaid.paymentStatus, "approved");
+    assert.equal(statusPaid.cycle.phase, "paid");
+    assert.equal(statusPaid.cycle.showNotice, false);
+    assert.equal(statusPaid.cycle.locked, false);
+
+    // 6. Next month Jan 25, 2027 triggers due_soon normally (not prematurely marked paid!)
+    const jan25 = await getJessicaFrancoBillingStatus(env, { nowMs: brMs("2027-01-25") });
+    assert.equal(jan25.paymentStatus, "none");
+    assert.equal(jan25.cycle.phase, "due_soon");
+    assert.equal(jan25.cycle.showNotice, true);
+    assert.equal(jan25.cycle.dueDate, "2027-01-28");
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 });
 
-test("jessica-franco cross-month overdue charge on Mar 1 (for unpaid Feb 28) unlocks Feb 2027 via webhook without marking Mar 2027 paid", async () => {
+test("jessica-franco cross-month manual approval on Mar 1 (for unpaid Feb 28) unlocks Feb 2027 without marking Mar 2027 paid", async () => {
   const storedTenant = {
     name: { stringValue: "Jéssica Franco Nails" },
     slug: { stringValue: "jessica-franco" },
     status: { stringValue: "active" },
-    planId: { stringValue: "jessica-franco-monthly-br" },
+    market: { stringValue: "br" },
+    planId: { stringValue: JESSICA_FRANCO_PLAN_ID },
     billingDayOfMonth: { integerValue: "28" },
     billingStartCycle: { stringValue: "2026-12" },
+    externalStandalone: { booleanValue: true },
     asaasPaidCycles: {
       arrayValue: {
         values: [{ stringValue: "2026-12" }, { stringValue: "2027-01" }]
@@ -308,45 +349,21 @@ test("jessica-franco cross-month overdue charge on Mar 1 (for unpaid Feb 28) unl
     }
   };
 
-  const asaasCalls = [];
   const mockFetch = async (url, init = {}) => {
     const u = String(url);
-    const method = (init.method || "GET").toUpperCase();
     const body = init.body ? JSON.parse(init.body) : null;
-
-    if (u.includes("api.asaas.com/v3")) {
-      const path = u.split("api.asaas.com/v3")[1];
-      asaasCalls.push({ method, path, body });
-      if (method === "POST" && path === "/customers") {
-        return new Response(JSON.stringify({ id: "cus_jessica_2" }), { status: 200 });
-      }
-      if (method === "POST" && path === "/subscriptions") {
-        return new Response(JSON.stringify({ id: "sub_jessica_2", nextDueDate: body.nextDueDate }), { status: 200 });
-      }
-      if (method === "POST" && path === "/payments") {
-        return new Response(
-          JSON.stringify({
-            id: "pay_feb_overdue_mar1",
-            status: "PENDING",
-            value: 50.0,
-            dueDate: body.dueDate,
-            externalReference: body.externalReference,
-            invoiceUrl: "https://www.asaas.com/i/pay_feb_overdue_mar1"
-          }),
-          { status: 200 }
-        );
-      }
-      if (method === "GET" && path === "/payments/pay_feb_overdue_mar1/pixQrCode") {
-        return new Response(
-          JSON.stringify({
-            encodedImage: "iVBORw0KGgoAAAANSUhEUg==",
-            payload: "00020101021226830014br.gov.bcb.pix2561pix.asaas.com/feb-overdue",
-            expirationDate: "2027-03-02 23:59:59"
-          }),
-          { status: 200 }
-        );
-      }
-      return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    if (u.endsWith("/documents/tenants?pageSize=200") || u.includes("/documents/tenants?")) {
+      return new Response(
+        JSON.stringify({
+          documents: [
+            {
+              name: `projects/gen-lang-client-0623364466/databases/(default)/documents/tenants/${JESSICA_FRANCO_TENANT_ID}`,
+              fields: storedTenant
+            }
+          ]
+        }),
+        { status: 200 }
+      );
     }
     if (u.endsWith(":beginTransaction")) return new Response(JSON.stringify({ transaction: "tx_jf_2" }), { status: 200 });
     if (u.endsWith(":rollback")) return new Response("{}", { status: 200 });
@@ -375,71 +392,37 @@ test("jessica-franco cross-month overdue charge on Mar 1 (for unpaid Feb 28) unl
   };
 
   const env = {
-    ASAAS_API_KEY: "asaas_live_test_key",
-    ASAAS_WEBHOOK_TOKEN: "whsec_jessica_123",
+    PLATFORM_ADMIN_EMAILS: "alanpkmorais@gmail.com",
     getGoogleAccessToken: async () => "fake-google-token",
     fetchFn: mockFetch
   };
 
-  // 1. On Mar 1, 2027 (grace day 1 for unpaid Feb 28):
-  const charge = await createJessicaFrancoAsaasCharge(
-    { payerName: "Jéssica Franco Nails", cpfCnpj: "52998224725" },
-    env,
-    { nowMs: brMs("2027-03-01") }
-  );
-  assert.equal(charge.ok, true);
-  assert.equal(charge.cycle.cycleMonth, "2027-02");
-  assert.equal(charge.cycle.phase, "grace_period");
-  assert.equal(charge.cycle.graceDaysRemaining, 2);
-
-  const subCall = asaasCalls.find((c) => c.method === "POST" && c.path === "/subscriptions");
-  assert.equal(subCall.body.nextDueDate, "2027-03-28");
-  assert.equal(subCall.body.value, 50);
-
-  const oneTimeCall = asaasCalls.find((c) => c.method === "POST" && c.path === "/payments");
-  assert.equal(oneTimeCall.body.dueDate, "2027-03-01");
-  assert.equal(oneTimeCall.body.value, 50);
-  assert.equal(oneTimeCall.body.externalReference, "bookei:jessica-franco:jessica-franco-monthly-br:2027-02");
-
-  // 2. Simulate Asaas webhook PAYMENT_RECEIVED for pay_feb_overdue_mar1 (dueDate 2027-03-01, externalRef :2027-02)
   const origFetch = globalThis.fetch;
   globalThis.fetch = mockFetch;
   try {
-    const whRes = await handleAsaasWebhook(
-      new Request("https://api.example/webhooks/asaas", {
-        method: "POST",
-        headers: { "content-type": "application/json", "asaas-access-token": "whsec_jessica_123" },
-        body: JSON.stringify({
-          event: "PAYMENT_RECEIVED",
-          payment: {
-            id: "pay_feb_overdue_mar1",
-            customer: "cus_jessica_2",
-            value: 50.0,
-            dueDate: "2027-03-01",
-            externalReference: "bookei:jessica-franco:jessica-franco-monthly-br:2027-02"
-          }
-        })
-      }),
+    // 1. On Mar 1, 2027 (grace day 1 for unpaid Feb 28), Alan approves manually even without prior report
+    const approval = await adminUpdateSubscription(
+      { sub: "admin_uid_1", email: "alanpkmorais@gmail.com", email_verified: true },
+      { tenantId: JESSICA_FRANCO_TENANT_ID, action: "activate", days: 30 },
       env,
-      null
+      { nowMs: brMs("2027-03-01") }
     );
-    assert.equal(whRes.ok, true);
-    assert.equal(whRes.tenantId, JESSICA_FRANCO_TENANT_ID);
-    assert.equal(whRes.subscriptionStatus, "active");
+    assert.equal(approval.asaasLastPaidCycle, "2027-02");
+    assert.deepEqual(approval.asaasPaidCycles, ["2026-12", "2027-01", "2027-02"]);
+
+    // 2. On Mar 1, Feb 2027 is now paid -> notice disappears (upcoming for Mar 28)
+    const mar1After = await getJessicaFrancoBillingStatus(env, { nowMs: brMs("2027-03-01") });
+    assert.equal(mar1After.cycle.phase, "upcoming");
+    assert.equal(mar1After.cycle.showNotice, false);
+    assert.equal(mar1After.cycle.locked, false);
+    assert.equal(mar1After.cycle.dueDate, "2027-03-28");
+
+    // 3. On Mar 25, March 2027 is NOT mistakenly marked paid -> due_soon triggers normally!
+    const mar25 = await getJessicaFrancoBillingStatus(env, { nowMs: brMs("2027-03-25") });
+    assert.equal(mar25.cycle.phase, "due_soon");
+    assert.equal(mar25.cycle.showNotice, true);
+    assert.equal(mar25.cycle.dueDate, "2027-03-28");
   } finally {
     globalThis.fetch = origFetch;
   }
-
-  // 3. On Mar 1, Feb 2027 is now paid -> notice disappears (upcoming for Mar 28)
-  const mar1After = await getJessicaFrancoBillingStatus(env, { nowMs: brMs("2027-03-01") });
-  assert.equal(mar1After.cycle.phase, "upcoming");
-  assert.equal(mar1After.cycle.showNotice, false);
-  assert.equal(mar1After.cycle.locked, false);
-  assert.equal(mar1After.cycle.dueDate, "2027-03-28");
-
-  // 4. On Mar 25, March 2027 is NOT mistakenly marked paid -> due_soon triggers normally!
-  const mar25 = await getJessicaFrancoBillingStatus(env, { nowMs: brMs("2027-03-25") });
-  assert.equal(mar25.cycle.phase, "due_soon");
-  assert.equal(mar25.cycle.showNotice, true);
-  assert.equal(mar25.cycle.dueDate, "2027-03-28");
 });
