@@ -1014,7 +1014,18 @@ window.BookingApp=Object.freeze({
   // still connect the Firebase workspace, but must never render the admin dashboard
   // into the same #content element and overwrite the public landing page.
   if(publicSlugParam)return;
-  state.view=(tenant&&tenant.accessAllowed===false)?"billing":"overview";state.query="";render();
+  const requestedView=(new URLSearchParams(window.location.search).get("view")||"").trim().toLowerCase();
+  const allowedDeepViews=new Set(["overview","calendar","appointments","professionals","services","clients","team","public-page","settings","billing"]);
+  if((requestedView==="platform-admin"||requestedView==="admin")&&session?.isPlatformAdmin){
+   state.view="platform-admin";
+  }else if(tenant&&tenant.accessAllowed===false){
+   state.view="billing";
+  }else if(allowedDeepViews.has(requestedView)){
+   state.view=requestedView;
+  }else{
+   state.view="overview";
+  }
+  state.query="";render();
  },
  disconnectFirebaseWorkspace(){
   firebaseMode=false;firebaseWorkspaceAdapter=null;firebaseWorkspaceSession=null;firebaseCatalog=null;
@@ -1726,7 +1737,7 @@ async function initPublicCustomerBooking(slug){
 const urlParams=new URLSearchParams(window.location.search);
 const stripeReturnState=urlParams.get("stripe");
 if(stripeReturnState==="success"||stripeReturnState==="cancelled"){
- view="billing";
+ state.view="billing";
  setTimeout(()=>{
   if(stripeReturnState==="success"){
    toast(t("✓ Pagamento Stripe concluído! Sua assinatura foi ativada automaticamente.","✓ Płatność Stripe zakończona! Subskrypcja została aktywowana."));
