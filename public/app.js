@@ -497,7 +497,7 @@ function renderFirebaseView(){
   })();
   return;
  }
- content.innerHTML=heading(t("A carregar dados...","Ładowanie danych...","Loading workspace..."),t("A consultar o espaço de trabalho selecionado.","Pobieranie danych wybranej firmy.","Fetching live clinic data."))+'<div class="panel settings-card">'+t("A carregar informações do Firebase...","Ładowanie informacji z systemu...","Loading from server...")+'</div>';
+ content.innerHTML=heading(t("Carregando...","Ładowanie...","Loading..."),t("Aguarde um instante.","Proszę czekać.","Please wait a moment."))+'<div class="panel settings-card">'+t("Carregando as informações, aguarde...","Ładowanie informacji, proszę czekać...","Loading your information, please wait...")+'</div>';
  (async()=>{
   try{
    const [catalog,agendaResult,scheduleSettings,notifSettings,waitlistResult,intakeResult]=await Promise.all([
@@ -552,9 +552,10 @@ function renderFirebaseView(){
      ];
    });
    const tableHtml=(headers,rows)=>'<div class="panel table-wrap"><table class="data-table"><thead><tr>'+headers.map(h=>"<th>"+h+"</th>").join("")+'</tr></thead><tbody>'+(rows.length?rows.map(r=>"<tr>"+r.map(c=>"<td>"+c+"</td>").join("")+"</tr>").join(""):'<tr><td colspan="'+headers.length+'" class="empty-state">'+t("Nenhum registo encontrado.","Brak wyników.","No records found.")+'</td></tr>')+'</tbody></table></div>';
-   const firebaseModeLabel=window.BookingFirebaseRuntime?.mode==="firebase-emulator"?"Firebase Emulator":"Firebase";
-   const firebaseModeDescription=window.BookingFirebaseRuntime?.mode==="firebase-emulator"?t("Esta integração utiliza emuladores locais.","Połączenie z lokalnym emulatorem.","Connected to local emulators."):t("Esta integração utiliza o projeto Firebase configurado.","Dane firmy są bezpiecznie zapisywane w chmurze.","Clinic data is saved securely in the cloud.");
-   const demoNotice=I18N.isPl?'<div class="demo-banner">Dane pobrane z '+firebaseModeLabel+'. '+firebaseModeDescription+'</div>':I18N.isEn?'<div class="demo-banner">Connected. '+firebaseModeDescription+'</div>':'<div class="demo-banner">Dados carregados do '+firebaseModeLabel+'. Nenhum dado fictício será exibido aqui. '+firebaseModeDescription+'</div>';
+   const isEmulator=window.BookingFirebaseRuntime?.mode==="firebase-emulator";
+   const demoNotice=isEmulator
+    ?'<div class="demo-banner">'+t("Ambiente local de testes ativo.","Lokalny tryb testowy aktywny.","Local test environment active.")+'</div>'
+    :'<div class="demo-banner">'+t("Conectado · Seus dados estão salvos com segurança na nuvem.","Połączono · Dane firmy są bezpiecznie zapisywane w chmurze.","Connected · Your data is saved securely in the cloud.")+'</div>';
    let body="";
    if(state.view==="overview"){
     let trialBanner="";

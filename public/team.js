@@ -52,7 +52,7 @@
       "<button class=\"primary-btn\" type=\"submit\">Criar convite simulado</button></form>" +
       (invites ? "<div class=\"table-wrap\"><table class=\"data-table\"><thead><tr><th>E-MAIL</th><th>PERFIL</th><th>ESTADO</th></tr></thead><tbody>" +
       invites + "</tbody></table></div>" : "<p class=\"empty-state\">Nenhum convite criado.</p>") +
-      "</section><div class=\"team-note\"><strong>Importante:</strong> esta interface é apenas uma simulação local. Não cria contas, tokens ou permissões Firebase e não envia convites por e-mail. A gestão real continua desativada até a configuração e aprovação do Firebase.</div>";
+      "</section><div class=\"team-note\"><strong>Importante:</strong> esta interface é apenas uma simulação local. Crie sua conta para convidar e gerenciar membros reais da equipe.</div>";
   }
   function renderLive() {
     const rows = liveData.members.map(m => "<tr><td><strong>" + esc(m.displayName || m.email || "Membro") +
@@ -78,7 +78,7 @@
       "<button class=\"primary-btn\" type=\"submit\">" + t("Criar convite", "Utwórz zaproszenie", "Create invitation") + "</button></form>" +
       (invites ? "<div class=\"table-wrap\"><table class=\"data-table\"><thead><tr><th>E-MAIL</th><th>" + t("PERFIL", "ROLA", "ROLE") + "</th><th>" + t("ESTADO", "STATUS", "STATUS") + "</th><th>" + t("EXPIRA", "WYGASA", "EXPIRES") + "</th></tr></thead><tbody>" +
       invites + "</tbody></table></div>" : "<p class=\"empty-state\">" + t("Nenhum convite pendente.", "Brak oczekujących zaproszeń.", "No pending invitations.") + "</p>") +
-      "</section><div class=\"team-note\"><strong>" + t("Segurança:", "Bezpieczeństwo:", "Security:") + "</strong> " + t("as permissões são validadas pelas Firebase Functions. O proprietário não pode ser suspenso. Convites expiram em sete dias e só podem ser aceitos por uma conta com e-mail verificado correspondente.", "uprawnienia są weryfikowane po stronie serwera. Właściciela nie można zawiesić. Zaproszenia wygasają po 7 dniach.", "Permissions are enforced server-side. Owners cannot be suspended. Invitations expire in 7 days and require a matching verified email.") + "</div>";
+      "</section><div class=\"team-note\"><strong>" + t("Segurança:", "Bezpieczeństwo:", "Security:") + "</strong> " + t("as permissões são validadas no servidor. O proprietário não pode ser suspenso. Convites expiram em sete dias e só podem ser aceitos por uma conta com e-mail verificado correspondente.", "uprawnienia są weryfikowane po stronie serwera. Właściciela nie można zawiesić. Zaproszenia wygasają po 7 dniach.", "Permissions are enforced server-side. Owners cannot be suspended. Invitations expire in 7 days and require a matching verified email.") + "</div>";
   }
   function render() {
     if (!live) return renderDemo();
