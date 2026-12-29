@@ -252,6 +252,16 @@ body.public-booking-mode .content{width:100%;max-width:none;min-height:100vh;mar
 .billing-footnote{margin:14px 0 0;font-size:11px;line-height:1.55;color:#7d8798}
 .pix-review-badge{display:grid;gap:2px;padding:6px 8px;border-radius:8px;background:#fff8eb;border:1px solid #f7dfb0;color:#8a5600;font-size:10px}
 .admin-actions-cell{display:flex;flex-wrap:wrap;gap:6px}
+.admin-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 14px}
+.admin-filter-pills{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.admin-filter-pill{border:1px solid #e2e8f0;background:#fff;color:#475569;border-radius:999px;padding:7px 12px;font:600 11.5px 'DM Sans';cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all .15s}
+.admin-filter-pill:hover{border-color:#b8c7eb;color:#172033}
+.admin-filter-pill span{font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:#f1f5f9;color:#64748b}
+.admin-filter-pill.is-active{background:#4568e8;border-color:#4568e8;color:#fff}
+.admin-filter-pill.is-active span{background:rgba(255,255,255,.22);color:#fff}
+.admin-filter-pill.is-danger:not(.is-active){border-color:#f3c5c5;color:#b42318;background:#fff5f5}
+.admin-filter-pill.is-danger:not(.is-active) span{background:#fee2e2;color:#b42318}
+.admin-sort-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .blik-card-box{display:grid;gap:14px;padding:16px;border:1px solid #e4eaf5;border-radius:12px;background:linear-gradient(135deg,#fafcff,#f3f6ff)}
 .blik-header-badge{display:inline-flex;align-items:center;gap:8px;font:800 12px Manrope;color:#172033}
 .blik-chip{display:inline-flex;align-items:center;padding:3px 9px;border-radius:6px;background:#111827;color:#fff;font:800 11px Manrope;letter-spacing:.7px}

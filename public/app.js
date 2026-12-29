@@ -4,7 +4,7 @@ const t=(pt,pl,en)=>I18N.t(pt,pl,en);
 const today=new Date();
 const isoDate=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const addDays=(date,n)=>{const d=new Date(date+"T12:00:00");d.setDate(d.getDate()+n);return isoDate(d);};
-const state={view:"overview",settingsTab:"hours",query:"",weekOffset:0,calendarProfessional:"Todos",appointments:[
+const state={view:"overview",settingsTab:"hours",adminSort:"blocked_first",adminFilter:"all",adminSearch:"",query:"",weekOffset:0,calendarProfessional:"Todos",appointments:[
 {date:isoDate(today),time:"09:00",duration:30,name:"Lucas Ferreira",service:"Corte masculino",professional:"Rafael Costa",status:"Confirmado"},
 {date:isoDate(today),time:"10:30",duration:60,name:"Mariana Alves",service:"Corte + barba",professional:"Rafael Costa",status:"Confirmado"},
 {date:isoDate(today),time:"11:00",duration:40,name:"Pedro Santos",service:"Degradê",professional:"Bruno Lima",status:"Pendente"},
@@ -352,17 +352,57 @@ function renderBillingViewHtml(data){
   '</div>'+renderStripeSectionHtml(data,false);
 }
 function renderPlatformAdminHtml(data){
+ window.__bookeiAdminData=data;
  const s=data?.summary||{};
- const list=Array.isArray(data?.tenants)?data.tenants:[];
- const rows=list.map(item=>{
+ const rawList=Array.isArray(data?.tenants)?data.tenants:[];
+ const adminFilter=state.adminFilter||"all";
+ const adminSort=state.adminSort||"blocked_first";
+ const adminSearch=String(state.adminSearch||"").trim().toLowerCase();
+
+ const statusRank=(item,mode)=>{
+  const isBlocked=!item.accessAllowed;
+  const isReview=item.paymentStatus==="pending_review";
+  const isTrial=item.accessAllowed&&item.subscriptionStatus==="trialing";
+  const isActive=item.accessAllowed&&item.subscriptionStatus!=="trialing";
+  if(mode==="blocked_first")return isBlocked?0:isReview?1:isTrial?2:3;
+  if(mode==="review_first")return isReview?0:isBlocked?1:isTrial?2:3;
+  if(mode==="trial_first")return isTrial?0:isBlocked?1:isReview?2:3;
+  if(mode==="active_first")return isActive?0:isTrial?1:isReview?2:3;
+  return 0;
+ };
+
+ const filtered=rawList.filter(item=>{
+  if(adminFilter==="blocked"&&item.accessAllowed)return false;
+  if(adminFilter==="review"&&item.paymentStatus!=="pending_review")return false;
+  if(adminFilter==="trialing"&&(!item.accessAllowed||item.subscriptionStatus!=="trialing"))return false;
+  if(adminFilter==="active"&&(!item.accessAllowed||item.subscriptionStatus==="trialing"))return false;
+  if(adminSearch){
+   const hay=(String(item.name||"")+" "+String(item.slug||"")+" "+String(item.planId||"")).toLowerCase();
+   if(!hay.includes(adminSearch))return false;
+  }
+  return true;
+ }).slice().sort((a,b)=>{
+  if(adminSort!=="name_asc"){
+   const diff=statusRank(a,adminSort)-statusRank(b,adminSort);
+   if(diff!==0)return diff;
+  }
+  return String(a.name||"").localeCompare(String(b.name||""),"pt-BR",{sensitivity:"base"});
+ });
+
+ const blockedCount=rawList.filter(x=>!x.accessAllowed).length;
+ const reviewCount=rawList.filter(x=>x.paymentStatus==="pending_review").length;
+ const trialCount=rawList.filter(x=>x.accessAllowed&&x.subscriptionStatus==="trialing").length;
+ const activeCount=rawList.filter(x=>x.accessAllowed&&x.subscriptionStatus!=="trialing").length;
+
+ const rows=filtered.map(item=>{
   const isPlTenant=item.market==="pl"||item.paymentMethod==="blik";
   const marketPill=isPlTenant?'<span class="market-pill is-pl">🇵🇱 BLIK</span>':'<span class="market-pill">🇧🇷 Pix</span>';
-  const statusChip=!item.accessAllowed?'<span class="status cancelled">'+t("Bloqueado","Zablokowane")+'</span>':item.subscriptionStatus==="trialing"?'<span class="status pending">'+t("Teste","Próbny")+' ('+(item.daysRemaining??0)+'d)</span>':'<span class="status">'+t("Ativo","Aktywne")+' ('+(item.daysRemaining??"—")+'d)</span>';
+  const statusChip=!item.accessAllowed?'<span class="status cancelled">'+t("Bloqueado","Zablokowane","Blocked")+'</span>':item.subscriptionStatus==="trialing"?'<span class="status pending">'+t("Teste","Próbny","Trial")+' ('+(item.daysRemaining??0)+'d)</span>':'<span class="status">'+t("Ativo","Aktywne","Active")+' ('+(item.daysRemaining??"—")+'d)</span>';
   const validUntil=item.subscriptionStatus==="active"?formatDateBr(item.subscriptionEndsAt):formatDateBr(item.trialEndsAt);
   const payLabel=isPlTenant?"BLIK":"Pix";
   const pixInfo=item.paymentStatus==="pending_review"
-   ?'<div class="pix-review-badge"><strong>'+payLabel+' '+t("avisado!","zgłoszony!")+'</strong><small>'+escapeHTML(item.paymentPayerName||item.paymentReportedByEmail||"Cliente")+' · '+escapeHTML(formatDateBr(item.paymentReportedAt))+'</small>'+(item.paymentNote?'<small>'+escapeHTML(item.paymentNote)+'</small>':"")+'</div>'
-   :(item.paymentStatus==="approved"?'<small style="color:#159b72;">'+t("Aprovado em ","Zatwierdzone ")+escapeHTML(formatDateBr(item.lastPaymentApprovedAt))+'</small>':'<small style="color:#8a94a5;">'+t("Sem aviso","Brak zgłoszeń")+'</small>');
+   ?'<div class="pix-review-badge"><strong>'+payLabel+' '+t("avisado!","zgłoszony!","reported!")+'</strong><small>'+escapeHTML(item.paymentPayerName||item.paymentReportedByEmail||"Cliente")+' · '+escapeHTML(formatDateBr(item.paymentReportedAt))+'</small>'+(item.paymentNote?'<small>'+escapeHTML(item.paymentNote)+'</small>':"")+'</div>'
+   :(item.paymentStatus==="approved"?'<small style="color:#159b72;">'+t("Aprovado em ","Zatwierdzone ","Approved ")+escapeHTML(formatDateBr(item.lastPaymentApprovedAt))+'</small>':'<small style="color:#8a94a5;">'+t("Sem aviso","Brak zgłoszeń","No report")+'</small>');
   const founderId=isPlTenant?"founder-20-pl":"founder-20";
   const slotsLeft=isPlTenant?(s.founderSlotsRemainingPl??10):(s.founderSlotsRemaining??10);
   const canUseFounder=(slotsLeft>0)||(item.planId===founderId&&item.subscriptionStatus==="active");
@@ -370,12 +410,12 @@ function renderPlatformAdminHtml(data){
   const isAngelica=item.tenantId==="espaco-angelica"||item.planId==="studio-br";
   const activatePlan=isJessica?"jessica-franco-monthly-br":isAngelica?"studio-br":(canUseFounder?founderId:"standard");
   const activateLabel=isJessica
-   ?t("Liberar mês (R$ 50)","Aktywuj (R$ 50)")
+   ?t("Liberar mês (R$ 50)","Aktywuj (R$ 50)","Unlock month (R$ 50)")
    :isAngelica
-    ?t("Liberar mês (R$ 150)","Aktywuj (R$ 150)")
+    ?t("Liberar mês (R$ 150)","Aktywuj (R$ 150)","Unlock month (R$ 150)")
     :(canUseFounder
-     ?(isPlTenant?t("Liberar +30d (20 PLN)","Aktywuj +30d (20 PLN)"):t("Liberar +30d (R$ 20)","Aktywuj +30d (R$ 20)"))
-     :t("Liberar +30d (Padrão)","Aktywuj +30d (Standard)"));
+     ?(isPlTenant?t("Liberar +30d (20 PLN)","Aktywuj +30d (20 PLN)","Unlock +30d (20 PLN)"):t("Liberar +30d (R$ 20)","Aktywuj +30d (R$ 20)","Unlock +30d (R$ 20)"))
+     :t("Liberar +30d (Padrão)","Aktywuj +30d (Standard)","Unlock +30d (Standard)"));
   return [
    '<strong>'+escapeHTML(item.name)+'</strong> '+marketPill+'<br><small style="color:#7d8798;">?s='+escapeHTML(item.slug)+' · '+escapeHTML(item.planId)+'</small>',
    statusChip,
@@ -383,19 +423,45 @@ function renderPlatformAdminHtml(data){
    pixInfo,
    '<div class="admin-actions-cell">'+
     '<button type="button" class="primary-btn" style="padding:5px 9px;font-size:10px;" data-action="admin-sub" data-tenant-id="'+escapeHTML(item.tenantId)+'" data-sub-action="activate" data-days="30" data-plan="'+activatePlan+'">'+activateLabel+'</button>'+
-    '<button type="button" class="secondary-btn" style="padding:5px 8px;font-size:10px;" data-action="admin-sub" data-tenant-id="'+escapeHTML(item.tenantId)+'" data-sub-action="extend_trial" data-days="7">'+t("+7d teste","+7d próbny")+'</button>'+
-    '<button type="button" class="secondary-btn" style="padding:5px 8px;font-size:10px;color:#bd4545;border-color:#f1caca;" data-action="admin-sub" data-tenant-id="'+escapeHTML(item.tenantId)+'" data-sub-action="expire">'+t("Bloquear","Zablokuj")+'</button>'+
+    '<button type="button" class="secondary-btn" style="padding:5px 8px;font-size:10px;" data-action="admin-sub" data-tenant-id="'+escapeHTML(item.tenantId)+'" data-sub-action="extend_trial" data-days="7">'+t("+7d teste","+7d próbny","+7d trial")+'</button>'+
+    '<button type="button" class="secondary-btn" style="padding:5px 8px;font-size:10px;color:#bd4545;border-color:#f1caca;" data-action="admin-sub" data-tenant-id="'+escapeHTML(item.tenantId)+'" data-sub-action="expire">'+t("Bloquear","Zablokuj","Block")+'</button>'+
    '</div>'
   ];
  });
- return heading(t("Assinaturas e liberações (Pix & BLIK)","Subskrypcje i aktywacje (Pix & BLIK)"),t("Painel exclusivo do administrador · 🇧🇷 Pix 34776327880 · 🇵🇱 BLIK 786 847 620.","Panel administratora platformy · 🇧🇷 Pix 34776327880 · 🇵🇱 BLIK 786 847 620."))+
+
+ const filterBtn=(id,label,count,isDanger=false)=>
+  '<button type="button" class="admin-filter-pill'+(adminFilter===id?' is-active':'')+(isDanger&&count>0?' is-danger':'')+'" data-action="admin-filter" data-filter="'+id+'">'+label+' <span>'+count+'</span></button>';
+
+ const adminToolbar=
+  '<div class="admin-toolbar">'+
+   '<div class="admin-filter-pills">'+
+    filterBtn("all",t("Todos","Wszystkie","All"),rawList.length)+
+    filterBtn("blocked",t("Bloqueados","Zablokowane","Blocked"),blockedCount,true)+
+    filterBtn("review",t("Em revisão","Do sprawdzenia","Pending review"),reviewCount)+
+    filterBtn("trialing",t("Teste","Próbne","Trial"),trialCount)+
+    filterBtn("active",t("Ativos","Aktywne","Active"),activeCount)+
+   '</div>'+
+   '<div class="admin-sort-controls">'+
+    '<input type="search" id="adminSearchInput" class="search-input" placeholder="'+t("Buscar empresa ou slug...","Szukaj firmy...","Search clinic or slug...")+'" value="'+escapeHTML(state.adminSearch||"")+'">'+
+    '<label class="filter-label">'+t("Ordenar","Sortuj","Sort")+' <select id="adminSortSelect">'+
+     '<option value="blocked_first"'+(adminSort==="blocked_first"?' selected':'')+'>'+t("Bloqueados primeiro","Zablokowane najpierw","Blocked first")+'</option>'+
+     '<option value="review_first"'+(adminSort==="review_first"?' selected':'')+'>'+t("Em revisão primeiro","Zgłoszone najpierw","Pending review first")+'</option>'+
+     '<option value="trial_first"'+(adminSort==="trial_first"?' selected':'')+'>'+t("Teste primeiro","Próbne najpierw","Trial first")+'</option>'+
+     '<option value="active_first"'+(adminSort==="active_first"?' selected':'')+'>'+t("Ativos primeiro","Aktywne najpierw","Active first")+'</option>'+
+     '<option value="name_asc"'+(adminSort==="name_asc"?' selected':'')+'>'+t("Nome (A–Z)","Nazwa (A–Z)","Name (A–Z)")+'</option>'+
+    '</select></label>'+
+   '</div>'+
+  '</div>';
+
+ return heading(t("Assinaturas e liberações (Pix & BLIK)","Subskrypcje i aktywacje (Pix & BLIK)","Subscriptions & access (Admin)"),t("Painel exclusivo do administrador · 🇧🇷 Pix 34776327880 · 🇵🇱 BLIK 786 847 620.","Panel administratora platformy · 🇧🇷 Pix 34776327880 · 🇵🇱 BLIK 786 847 620.","Platform admin panel · Pix, BLIK & Stripe access control."))+
   '<div class="stats-grid">'+
-   '<div class="stat-card"><div class="stat-top">'+t("🇧🇷 Oferta R$ 20 (Pix)","🇧🇷 Oferta R$ 20 (Pix)")+'</div><div class="stat-value">'+escapeHTML((s.founderSlotsUsed||0)+" / "+(s.founderSlotsMax||10))+'</div><div class="stat-foot">'+escapeHTML((s.founderSlotsRemaining??10)+t(" vagas livres"," wolnych miejsc"))+'</div></div>'+
-   '<div class="stat-card"><div class="stat-top">'+t("🇵🇱 Oferta 20 PLN (BLIK)","🇵🇱 Oferta 20 PLN (BLIK)")+'</div><div class="stat-value">'+escapeHTML((s.founderSlotsUsedPl||0)+" / "+(s.founderSlotsMaxPl||10))+'</div><div class="stat-foot">'+escapeHTML((s.founderSlotsRemainingPl??10)+t(" vagas livres"," wolnych miejsc"))+'</div></div>'+
-   '<div class="stat-card"><div class="stat-top">'+t("Pagamentos em revisão","Zgłoszone płatności")+'</div><div class="stat-value">'+escapeHTML(s.pendingPixReview||0)+'</div><div class="stat-foot">'+t("Prioridade de liberação","Oczekuje na aktywację")+'</div></div>'+
-   '<div class="stat-card"><div class="stat-top">'+t("Total de empresas","Wszystkie firmy")+'</div><div class="stat-value">'+escapeHTML(s.totalTenants||0)+'</div><div class="stat-foot">'+escapeHTML((s.trialingCount||0)+t(" teste · "," próbnych · ")+(s.activePaidCount||0)+t(" pagas · "," płatnych · ")+(s.expiredCount||0)+t(" bloq."," zablok."))+'</div></div>'+
+   '<div class="stat-card"><div class="stat-top">'+t("🇧🇷 Oferta R$ 20 (Pix)","🇧🇷 Oferta R$ 20 (Pix)","🇧🇷 R$ 20 Offer (Pix)")+'</div><div class="stat-value">'+escapeHTML((s.founderSlotsUsed||0)+" / "+(s.founderSlotsMax||10))+'</div><div class="stat-foot">'+escapeHTML((s.founderSlotsRemaining??10)+t(" vagas livres"," wolnych miejsc"," slots left"))+'</div></div>'+
+   '<div class="stat-card"><div class="stat-top">'+t("🇵🇱 Oferta 20 PLN (BLIK)","🇵🇱 Oferta 20 PLN (BLIK)","🇵🇱 20 PLN Offer (BLIK)")+'</div><div class="stat-value">'+escapeHTML((s.founderSlotsUsedPl||0)+" / "+(s.founderSlotsMaxPl||10))+'</div><div class="stat-foot">'+escapeHTML((s.founderSlotsRemainingPl??10)+t(" vagas livres"," wolnych miejsc"," slots left"))+'</div></div>'+
+   '<div class="stat-card"><div class="stat-top">'+t("Pagamentos em revisão","Zgłoszone płatności","Pending review")+'</div><div class="stat-value">'+escapeHTML(s.pendingPixReview||0)+'</div><div class="stat-foot">'+t("Prioridade de liberação","Oczekuje na aktywację","Awaiting approval")+'</div></div>'+
+   '<div class="stat-card"><div class="stat-top">'+t("Total de empresas","Wszystkie firmy","Total workspaces")+'</div><div class="stat-value">'+escapeHTML(s.totalTenants||0)+'</div><div class="stat-foot">'+escapeHTML((s.trialingCount||0)+t(" teste · "," próbnych · "," trial · ")+(s.activePaidCount||0)+t(" pagas · "," płatnych · "," paid · ")+(s.expiredCount||0)+t(" bloq."," zablok."," blocked"))+'</div></div>'+
   '</div>'+
-  table([t("EMPRESA","FIRMA"),t("ESTADO","STATUS"),t("VALIDADE","WAŻNOŚĆ"),t("PAGAMENTO","PŁATNOŚĆ"),t("AÇÕES","AKCJE")],rows);
+  adminToolbar+
+  table([t("EMPRESA","FIRMA","WORKSPACE"),t("ESTADO","STATUS","STATUS"),t("VALIDADE","WAŻNOŚĆ","VALID UNTIL"),t("PAGAMENTO","PŁATNOŚĆ","PAYMENT"),t("AÇÕES","AKCJE","ACTIONS")],rows);
 }
 function heading(title,sub,action=""){return `<div class="page-heading"><div><div class="eyebrow">${escapeHTML(activeWorkspaceName)}</div><h1>${title}</h1><p>${sub}</p></div>${action}</div>`;}
 function table(headers,rows){return `<div class="panel table-wrap"><table class="data-table"><thead><tr>${headers.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.length?rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join(""):`<tr><td colspan="${headers.length}" class="empty-state">Nenhum registo encontrado.</td></tr>`}</tbody></table></div>`;}
@@ -1165,6 +1231,11 @@ document.addEventListener("click",async e=>{
   toast(t("Horário de segunda copiado para terça a sexta. Clique em Salvar para confirmar.","Godziny poniedziałku skopiowane na wtorek–piątek. Kliknij Zapisz.","Copied Monday hours to Tue–Fri. Click Save clinic hours to apply."));
   return;
  }
+ if(button.dataset.action==="admin-filter"){
+  state.adminFilter=button.dataset.filter||"all";
+  if(window.__bookeiAdminData)content.innerHTML=renderPlatformAdminHtml(window.__bookeiAdminData);
+  return;
+ }
  if(button.dataset.action==="admin-sub"){
   const targetTenantId=button.dataset.tenantId||"";
   const subAction=button.dataset.subAction||"";
@@ -1186,6 +1257,11 @@ document.addEventListener("click",async e=>{
  }
 });
 document.addEventListener("change",e=>{
+ if(e.target?.id==="adminSortSelect"){
+  state.adminSort=e.target.value||"blocked_first";
+  if(window.__bookeiAdminData)content.innerHTML=renderPlatformAdminHtml(window.__bookeiAdminData);
+  return;
+ }
  const input=e.target?.closest?.("input[data-toggle-day]");
  if(!input)return;
  const row=input.closest(".multi-period-row");
@@ -1198,6 +1274,17 @@ document.addEventListener("change",e=>{
   pill.textContent=isOpen
    ?(isPro?t("Trabalha","Pracuje","Working"):t("Aberto","Otwarte","Open"))
    :(isPro?t("Folga","Wolne","Off"):t("Fechado","Zamknięte","Closed"));
+ }
+});
+document.addEventListener("input",e=>{
+ if(e.target?.id==="adminSearchInput"){
+  state.adminSearch=e.target.value||"";
+  const pos=e.target.selectionStart||state.adminSearch.length;
+  if(window.__bookeiAdminData){
+   content.innerHTML=renderPlatformAdminHtml(window.__bookeiAdminData);
+   const next=document.getElementById("adminSearchInput");
+   if(next){next.focus();try{next.setSelectionRange(pos,pos);}catch{}}
+  }
  }
 });
 document.addEventListener("submit",async e=>{
