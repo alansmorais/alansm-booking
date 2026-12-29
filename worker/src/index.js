@@ -1,4 +1,4 @@
-import { createTenant, getSession, updateTenantSlug, updateTenantBranding } from "./onboarding.js";
+import { createTenant, getSession, updateTenantSlug, updateTenantBranding, updateTenantName } from "./onboarding.js";
 import { createAppointment } from "./appointments.js";
 import { cancelAppointment } from "./cancellations.js";
 import { saveScheduleSettings, saveScheduleException, saveScheduleBlock, getScheduleSettings } from "./schedules.js";
@@ -365,6 +365,7 @@ export default {
         else if (url.pathname === "/api/createTenant") result = await createTenant(authClaims, { ...body, country: body.country || String(request.cf?.country || request.headers.get("CF-IPCountry") || "") }, apiEnv, ctx);
         else if (url.pathname === "/api/updateTenantSlug") result = await updateTenantSlug(authClaims, body, apiEnv);
         else if (url.pathname === "/api/updateTenantBranding") result = await updateTenantBranding(authClaims, body, apiEnv);
+        else if (url.pathname === "/api/updateTenantName") result = await updateTenantName(authClaims, body, apiEnv);
         else if (url.pathname === "/api/getSession") result = await getSession(authClaims, apiEnv);
         else if (url.pathname === "/api/getBillingStatus") result = await getBillingStatus(authClaims, body, apiEnv);
         else if (url.pathname === "/api/reportPixPayment") result = await reportPixPayment(authClaims, body, apiEnv, ctx);

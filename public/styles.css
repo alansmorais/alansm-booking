@@ -424,4 +424,27 @@ body.public-booking-mode .content{width:100%;max-width:none;min-height:100vh;mar
 }
 .intake-req-pill input{accent-color:#4568e8;margin:0}
 
+/* Workspace Rename (Account Modal + Booking Page + Sidebar Cue) */
+.workspace-details.is-editable{cursor:pointer;border-radius:6px;transition:opacity .15s}
+.workspace-details.is-editable:hover{opacity:.88}
+.utility-account-workspace{display:flex;flex-direction:column;align-items:stretch;gap:10px}
+.utility-account-workspace-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.utility-account-workspace-val{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.utility-rename-btn{border:1px solid #d5e0ff;background:#eef2ff;color:#3952c4;border-radius:7px;padding:4px 9px;font:600 10px 'DM Sans';cursor:pointer;transition:background .15s,border-color .15s}
+.utility-rename-btn:hover{background:#e0e7ff;border-color:#b8c7ff}
+.utility-rename-box{display:grid;gap:7px;padding-top:10px;border-top:1px solid #eef2f7}
+.utility-rename-box[hidden]{display:none}
+.utility-rename-box label{font:600 11px 'DM Sans';color:#334155}
+.utility-rename-form{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.utility-rename-form input{flex:1 1 180px;min-width:0;padding:8px 11px;border:1px solid #d8e0ec;border-radius:8px;font:12px 'DM Sans';color:#172033;background:#fff}
+.utility-rename-form input:focus{outline:none;border-color:#4568e8;box-shadow:0 0 0 3px rgba(69,104,232,.14)}
+.utility-rename-form input:disabled{background:#f5f7fb;color:#8791a2;cursor:not-allowed}
+.utility-rename-hint{font-size:10.5px;color:#64748b;line-height:1.45}
+.utility-rename-hint.is-locked,.workspace-name-hint.is-locked{color:#9a5b13}
+.workspace-name-form{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.workspace-name-form .form-field{flex:1 1 280px;min-width:0}
+.workspace-name-form .primary-btn{height:38px;white-space:nowrap}
+.workspace-name-form .primary-btn:disabled{opacity:.55;cursor:not-allowed}
+.status.is-warn{background:#fff8e8;color:#916a1b;border:1px solid #f4dfa8}
+
 @media(max-width:960px){.billing-grid{grid-template-columns:1fr}.pix-payment-box{grid-template-columns:1fr}.billing-meta-grid{grid-template-columns:1fr}.settings-fields-grid{grid-template-columns:1fr}.multi-period-row{grid-template-columns:1fr;gap:10px}.day-head-col{flex-direction:row;align-items:center;justify-content:space-between}.break-divider{margin-left:0;padding-left:0;border-left:0}.intake-q-row{grid-template-columns:24px minmax(0,1fr)}.intake-req-pill{grid-column:2;justify-self:start}}

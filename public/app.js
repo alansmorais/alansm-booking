@@ -57,6 +57,62 @@ let firebaseMode=false;
 const workspaceSelect=document.getElementById("workspaceSelect");
 const workspaceName=document.getElementById("workspaceName");
 const workspaceRole=document.getElementById("workspaceRole");
+const workspaceAvatar=document.querySelector(".workspace-avatar");
+const workspaceDetails=document.querySelector(".workspace-details");
+function setWorkspaceInitial(name){
+ if(!workspaceAvatar)return;
+ const first=String(name||"").trim().charAt(0).toUpperCase();
+ workspaceAvatar.textContent=first||"B";
+}
+function formatWorkspaceRole(role,live=true){
+ if(!live)return (role==="owner"?"Proprietário":"Acesso")+" · Demonstração";
+ return (role==="owner"?t("Proprietário","Właściciel","Owner"):role==="admin"?t("Administrador","Administrator","Admin"):t("Equipa","Zespół","Practitioner"))+" · Bookei";
+}
+async function renameCurrentWorkspace(newName){
+ if(!firebaseMode||!firebaseWorkspaceAdapter)throw new Error(t("Entre na sua conta para alterar o nome.","Zaloguj się, aby zmienić nazwę firmy.","Sign in to rename your workspace."));
+ const tenantId=firebaseWorkspaceAdapter.getSelectedTenantId();
+ const result=await firebaseWorkspaceAdapter.updateTenantName({tenantId,name:newName});
+ firebaseWorkspaceSession=await firebaseWorkspaceAdapter.getSession();
+ const updatedTenant=(firebaseWorkspaceSession?.tenants||[]).find(item=>item.tenantId===tenantId);
+ if(updatedTenant)syncLiveWorkspaceHeader(updatedTenant);
+ render();
+ toast(result.unchanged
+  ?t("Este já é o nome atual da empresa.","To jest już aktualna nazwa firmy.","This is already your current workspace name.")
+  :t("Nome da empresa atualizado com sucesso.","Nazwa firmy została zaktualizowana.","Workspace name updated."));
+ return result;
+}
+function syncLiveWorkspaceHeader(tenant){
+ if(!tenant)return;
+ activeWorkspaceName=tenant.name;
+ workspaceName.textContent=tenant.name;
+ setWorkspaceInitial(tenant.name);
+ workspaceRole.textContent=formatWorkspaceRole(tenant.role,true);
+ const opt=Array.from(workspaceSelect?.options||[]).find(o=>o.value===tenant.tenantId);
+ if(opt)opt.textContent=tenant.name;
+ const canManage=["owner","admin"].includes(tenant.role);
+ if(workspaceDetails){
+  workspaceDetails.classList.toggle("is-editable",canManage);
+  workspaceDetails.title=canManage?t("Clique para alterar o nome da empresa","Kliknij, aby zmienić nazwę firmy","Click to rename workspace"):"";
+ }
+ syncAccountUI({
+  name:firebaseWorkspaceSession?.user?.displayName||"",
+  email:firebaseWorkspaceSession?.user?.email||"",
+  workspaceName:tenant.name,
+  workspaceRole:workspaceRole.textContent,
+  tenantId:tenant.tenantId,
+  canManageWorkspace:canManage,
+  canChangeName:tenant.canChangeName!==false,
+  nameChangeNextAllowedAt:tenant.nameChangeNextAllowedAt||null,
+  nameChangeDaysRemaining:tenant.nameChangeDaysRemaining||0,
+  isPlatformAdmin:Boolean(firebaseWorkspaceSession?.isPlatformAdmin),
+  onRenameWorkspace:canManage?renameCurrentWorkspace:null,
+  authenticated:true
+ });
+}
+workspaceDetails?.addEventListener("click",()=>{
+ if(!firebaseMode||!workspaceDetails.classList.contains("is-editable"))return;
+ window.BookingDashboardControls?.openAccount?.(workspaceDetails,{focusRename:true});
+});
 const initialWorkspaceSession=workspaceAdapter.getSession();
 (initialWorkspaceSession.tenants||[]).forEach(tenant=>{
  const option=document.createElement("option");
@@ -66,27 +122,19 @@ const initialWorkspaceSession=workspaceAdapter.getSession();
  workspaceSelect.appendChild(option);
 });
 const initialTenant=(initialWorkspaceSession.tenants||[]).find(tenant=>(tenant.id||tenant.tenantId)===workspaceSelect.value);
-if(initialTenant){activeWorkspaceName=initialTenant.name;workspaceName.textContent=initialTenant.name;workspaceRole.textContent=initialTenant.role==="owner"?"Proprietário · Demonstração":"Acesso · Demonstração";}
+if(initialTenant){activeWorkspaceName=initialTenant.name;workspaceName.textContent=initialTenant.name;setWorkspaceInitial(initialTenant.name);workspaceRole.textContent=formatWorkspaceRole(initialTenant.role,false);}
 workspaceSelect.addEventListener("change",async()=>{
  try{
   if(firebaseMode&&firebaseWorkspaceAdapter){
    const tenant=await firebaseWorkspaceAdapter.selectTenant(workspaceSelect.value);
-   activeWorkspaceName=tenant.name;workspaceName.textContent=tenant.name;
-   workspaceRole.textContent=(tenant.role==="owner"?"Proprietário":tenant.role==="admin"?"Administrador":"Equipa")+" · Firebase";
-   syncAccountUI({
-    name:firebaseWorkspaceSession?.user?.displayName||"",
-    email:firebaseWorkspaceSession?.user?.email||"",
-    workspaceName:tenant.name,
-    workspaceRole:workspaceRole.textContent,
-    authenticated:true
-   });
+   syncLiveWorkspaceHeader(tenant);
    firebaseCatalog=null;
    if(tenant.accessAllowed===false)state.view="billing";
    render();return;
   }
   const tenant=await workspaceAdapter.selectTenant(workspaceSelect.value);
-  activeWorkspaceName=tenant.name;workspaceName.textContent=tenant.name;
-  workspaceRole.textContent=(tenant.role==="owner"?"Proprietário":"Acesso")+" · Demonstração";
+  activeWorkspaceName=tenant.name;workspaceName.textContent=tenant.name;setWorkspaceInitial(tenant.name);
+  workspaceRole.textContent=formatWorkspaceRole(tenant.role,false);
   render();toast("Espaço de trabalho alterado.");
  }catch(error){toast(error.message);workspaceSelect.value=workspaceAdapter.getSession().selectedTenantId||"";}
 });
@@ -486,7 +534,7 @@ function initialsFrom(name,email){
  if(parts.length>=2)return (parts[0][0]+parts[1][0]).toUpperCase();
  return source.slice(0,2).toUpperCase();
 }
-function syncAccountUI({name,email,workspaceName:wsName,workspaceRole:wsRole,authenticated=false}={}){
+function syncAccountUI({name,email,workspaceName:wsName,workspaceRole:wsRole,tenantId="",canManageWorkspace=false,canChangeName=true,nameChangeNextAllowedAt=null,nameChangeDaysRemaining=0,isPlatformAdmin=false,onRenameWorkspace=null,authenticated=false}={}){
  const displayName=String(name||"").trim()||(authenticated?(email||"Utilizador"):"Administrador");
  const displayEmail=String(email||"").trim()||(authenticated?"Conta autenticada":"Conta de demonstração");
  const initials=initialsFrom(name,email);
@@ -507,6 +555,13 @@ function syncAccountUI({name,email,workspaceName:wsName,workspaceRole:wsRole,aut
   initials,
   workspaceName:wsName||activeWorkspaceName,
   workspaceRole:wsRole||workspaceRole?.textContent||"",
+  tenantId,
+  canManageWorkspace,
+  canChangeName,
+  nameChangeNextAllowedAt,
+  nameChangeDaysRemaining,
+  isPlatformAdmin,
+  onRenameWorkspace,
   authenticated
  });
 }
@@ -868,7 +923,21 @@ function renderFirebaseView(){
     const slug=currentTenant?.slug||"";
     const publicUrl=window.location.origin+window.location.pathname+"?s="+encodeURIComponent(slug);
     const branding=currentTenant?.branding||{};
+    const canRenameWs=currentTenant?.canChangeName!==false;
+    const isAdminUser=Boolean(firebaseWorkspaceSession?.isPlatformAdmin);
+    const renameDaysLeft=Math.max(1,Number(currentTenant?.nameChangeDaysRemaining||0));
+    const renameNextDate=currentTenant?.nameChangeNextAllowedAt?new Date(currentTenant.nameChangeNextAllowedAt).toLocaleDateString(I18N.locale):"";
+    const renameHint=!canRenameWs
+      ?t(`Alteração permitida a cada 15 dias. Próxima alteração liberada em ${renameNextDate} (faltam ${renameDaysLeft} ${renameDaysLeft===1?"dia":"dias"}).`,`Zmiana możliwa raz na 15 dni. Następna zmiana: ${renameNextDate} (za ${renameDaysLeft} ${renameDaysLeft===1?"dzień":"dni"}).`,`Workspace name can be changed once every 15 days. Next change available on ${renameNextDate} (${renameDaysLeft} ${renameDaysLeft===1?"day":"days"} left).`)
+      :isAdminUser
+        ?t("Nome exibido no painel lateral, cabeçalho e conta. Clientes podem alterar uma vez a cada 15 dias (como admin, você pode alterar quando quiser).","Nazwa wyświetlana w panelu bocznym i nagłówku. Klienci mogą ją zmieniać raz na 15 dni (jako admin możesz zmienić w dowolnym momencie).","Shown in your sidebar, header, and account. Customers can change it once every 15 days (platform admins can change anytime).")
+        :t("Nome exibido no painel lateral, cabeçalho e conta. Pode ser alterado uma vez a cada 15 dias.","Nazwa wyświetlana w panelu bocznym i nagłówku. Możesz ją zmienić raz na 15 dni.","Shown in your sidebar, header, and account. Can be changed once every 15 days.");
+    const workspaceNameCard=(currentTenant&&["owner","admin"].includes(currentTenant.role))
+      ?'<section class="panel settings-card workspace-name-card"><div class="panel-heading"><div><h2>'+t("Nome do espaço de trabalho","Nazwa firmy w panelu","Workspace name")+'</h2><p>'+t("Nome principal da sua conta exibido na barra lateral e no menu da conta.","Główna nazwa firmy widoczna w menu bocznym oraz ustawieniach konta.","Main business name displayed in your sidebar and account menu.")+'</p></div><span class="status'+(canRenameWs?'':' is-warn')+'">'+(canRenameWs?t("Disponível","Dostępne","Available"):t(`Aguarde ${renameDaysLeft}d`,`Za ${renameDaysLeft}d`,`Wait ${renameDaysLeft}d`))+'</span></div>'+
+       '<form id="workspaceNameForm" class="workspace-name-form"><div class="form-field"><label for="workspaceNameInput">'+t("Nome da empresa","Nazwa firmy","Business / workspace name")+'</label><input id="workspaceNameInput" name="name" minlength="2" maxlength="80" value="'+escapeHTML(currentTenant.name||"")+'" '+(canRenameWs?'':'disabled')+' required><small class="workspace-name-hint'+(canRenameWs?'':' is-locked')+'">'+escapeHTML(renameHint)+'</small></div><button class="primary-btn" type="submit" '+(canRenameWs?'':'disabled')+'>'+t("Salvar nome","Zapisz nazwę","Save name")+'</button></form></section>'
+      :'';
     body=heading(t("Página pública de agendamento","Publiczna strona rezerwacji","Public booking page"),t("Personalize a vitrine da sua empresa e compartilhe seu link de reservas.","Dostosuj wygląd strony swojej firmy i udostępnij link klientom.","Customize your clinic page and share your booking link."))+
+      workspaceNameCard+
       '<section class="panel settings-card public-link-card"><div class="panel-heading"><div><h2>'+t("Endereço público","Adres publiczny","Public link")+'</h2><p>'+t("Escolha o endereço que seus clientes vão compartilhar.","Wybierz krótki adres, który udostępnisz swoim klientom.","Choose the short link you share with clients.")+'</p></div><span class="status">'+t("Ativo","Aktywny","Active")+'</span></div>'+
       '<form id="publicSlugForm" class="public-slug-form"><div class="form-field"><label for="publicSlugInput">'+t("Seu endereço personalizado","Twój własny adres","Custom booking slug")+'</label><div class="slug-input-wrap"><span>'+escapeHTML(window.location.host+window.location.pathname+'?s=')+'</span><input id="publicSlugInput" name="slug" value="'+escapeHTML(slug)+'" minlength="3" maxlength="40" pattern="[a-z0-9]+(-[a-z0-9]+)*" required></div><small>'+t("Use letras minúsculas, números e hífens. Mínimo de 3 caracteres.","Używaj małych liter, cyfr i myślników. Minimum 3 znaki.","Use lowercase letters, numbers, and hyphens (min 3 characters).")+'</small></div><button class="primary-btn" type="submit">'+t("Salvar endereço","Zapisz adres","Save link")+'</button></form>'+
       '<div class="setting-row"><div><strong>'+t("Link para seus clientes","Link dla Twoich klientów","Shareable booking link")+'</strong><small id="publicBookingUrl">'+escapeHTML(publicUrl)+'</small></div><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="secondary-btn" data-action="copy-public-link" data-url="'+escapeHTML(publicUrl)+'">'+t("Copiar link","Kopiuj link","Copy link")+'</button><a class="primary-btn" style="text-decoration:none;" href="'+escapeHTML(publicUrl)+'" target="_blank" rel="noopener">'+t("Pré-visualizar página ↗","Podgląd strony ↗","Preview page ↗")+'</a></div></div></section>'+
@@ -920,18 +989,21 @@ window.BookingApp=Object.freeze({
   if(tenant&&(tenant.market==="intl"||tenant.lang==="en")&&window.BookingI18n?.setRuntimeLang){
    window.BookingI18n.setRuntimeLang("en");
   }
-  if(tenant){activeWorkspaceName=tenant.name;workspaceName.textContent=tenant.name;workspaceRole.textContent=(tenant.role==="owner"?t("Proprietário","Właściciel","Owner"):tenant.role==="admin"?t("Administrador","Administrator","Admin"):t("Equipa","Zespół","Practitioner"))+" · Bookei";}
+  if(tenant){syncLiveWorkspaceHeader(tenant);}
+  else{
+   syncAccountUI({
+    name:session.user?.displayName||"",
+    email:session.user?.email||"",
+    workspaceName:activeWorkspaceName,
+    workspaceRole:workspaceRole.textContent,
+    isPlatformAdmin:Boolean(session?.isPlatformAdmin),
+    authenticated:true
+   });
+  }
   if(selected&&window.BookingTeam?.configureLive){
    window.BookingTeam.configureLive({workspaceAdapter:adapter,tenantId:selected});
   }
   document.querySelector(".demo-pill").textContent=window.BookingFirebaseRuntime?.mode==="firebase-emulator"?"FIREBASE EMULATOR":t("CONECTADO","POŁĄCZONO","CONNECTED");
-  syncAccountUI({
-   name:session.user?.displayName||"",
-   email:session.user?.email||"",
-   workspaceName:tenant?.name||activeWorkspaceName,
-   workspaceRole:workspaceRole.textContent,
-   authenticated:true
-  });
   // Public booking URLs are a standalone customer experience. Auth restoration may
   // still connect the Firebase workspace, but must never render the admin dashboard
   // into the same #content element and overwrite the public landing page.
@@ -944,7 +1016,9 @@ window.BookingApp=Object.freeze({
   workspaceSelect.innerHTML="";
   activeWorkspaceName=t("Barbearia Modelo","Salon Przykładowy");
   workspaceName.textContent=activeWorkspaceName;
+  setWorkspaceInitial(activeWorkspaceName);
   workspaceRole.textContent=t("Plano demonstração","Plan demo");
+  if(workspaceDetails){workspaceDetails.classList.remove("is-editable");workspaceDetails.title="";}
   document.querySelector(".demo-pill").textContent=t("MODO DEMONSTRAÇÃO","TRYB DEMO");
   syncAccountUI({authenticated:false});
   window.BookingDashboardControls?.setNotifications?.([]);
@@ -1045,11 +1119,21 @@ document.addEventListener("submit",async e=>{
 });
 document.addEventListener("submit",async e=>{
  const form=e.target;
- if(!firebaseMode||!["publicSlugForm","publicBrandingForm"].includes(form.id))return;
+ if(!firebaseMode||!["workspaceNameForm","publicSlugForm","publicBrandingForm"].includes(form.id))return;
  e.preventDefault();
  const tenantId=firebaseWorkspaceAdapter?.getSelectedTenantId();
  const values=new FormData(form);
  try{
+  if(form.id==="workspaceNameForm"){
+   const btn=form.querySelector('[type="submit"]');
+   if(btn)btn.disabled=true;
+   try{
+    await renameCurrentWorkspace(String(values.get("name")||"").trim());
+   }finally{
+    if(btn&&document.contains(btn))btn.disabled=false;
+   }
+   return;
+  }
   if(form.id==="publicSlugForm"){
    const slug=String(values.get("slug")||"").trim().toLowerCase();
    const result=await firebaseWorkspaceAdapter.updateTenantSlug({tenantId,slug});
