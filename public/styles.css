@@ -316,7 +316,7 @@ body.public-booking-mode .content{width:100%;max-width:none;min-height:100vh;mar
 }
 .settings-card textarea{resize:vertical;min-height:92px}
 .settings-card form.form-grid{gap:16px}
-.settings-card form.form-grid>label{display:grid;gap:6px;font:600 12px 'DM Sans';color:#334155}
+.settings-card form.form-grid>label:not(.toggle-card){display:grid;gap:6px;font:600 12px 'DM Sans';color:#334155}
 .settings-fields-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 .settings-fields-grid label{display:grid;gap:6px;font:600 12px 'DM Sans';color:#334155}
 
