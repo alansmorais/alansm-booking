@@ -126,6 +126,7 @@ if(initialTenant){activeWorkspaceName=initialTenant.name;workspaceName.textConte
 workspaceSelect.addEventListener("change",async()=>{
  try{
   if(firebaseMode&&firebaseWorkspaceAdapter){
+   updateAppointmentsBadge(0);
    const tenant=await firebaseWorkspaceAdapter.selectTenant(workspaceSelect.value);
    syncLiveWorkspaceHeader(tenant);
    firebaseCatalog=null;
@@ -968,13 +969,18 @@ function render(){
  state.view=viewKey;
  document.getElementById("breadcrumbTitle").textContent=getViewTitles()[viewKey]||t("Visão geral","Przegląd","Overview");
  content.innerHTML=views[viewKey]();
- updateAppointmentsBadge(state.appointments.length);
+ updateAppointmentsBadge(document.body.classList.contains("demo-entered")?state.appointments.length:0);
  document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===viewKey));
  if(viewKey==="team"&&typeof window.BookingTeam.mount==="function")window.BookingTeam.mount();
 }
 window.BookingApp=Object.freeze({
+ enterDemoMode(){
+  if(firebaseMode)return;
+  render();
+ },
  async connectFirebaseWorkspace(adapter,session){
   firebaseWorkspaceAdapter=adapter;firebaseWorkspaceSession=session;firebaseMode=true;
+  updateAppointmentsBadge(0);
   const gate=document.getElementById("authGate");if(gate)gate.hidden=true;
   const adminNav=document.getElementById("platformAdminNav");if(adminNav)adminNav.hidden=!session?.isPlatformAdmin;
   workspaceSelect.innerHTML="";
