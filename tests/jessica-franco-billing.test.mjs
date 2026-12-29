@@ -392,7 +392,6 @@ test("jessica-franco cross-month manual approval on Mar 1 (for unpaid Feb 28) un
   };
 
   const env = {
-    PLATFORM_ADMIN_EMAILS: "alanpkmorais@gmail.com",
     getGoogleAccessToken: async () => "fake-google-token",
     fetchFn: mockFetch
   };
@@ -400,9 +399,9 @@ test("jessica-franco cross-month manual approval on Mar 1 (for unpaid Feb 28) un
   const origFetch = globalThis.fetch;
   globalThis.fetch = mockFetch;
   try {
-    // 1. On Mar 1, 2027 (grace day 1 for unpaid Feb 28), Alan approves manually even without prior report
+    // 1. On Mar 1, 2027 (grace day 1 for unpaid Feb 28), Alan approves manually via alanpkmoraispl@gmail.com
     const approval = await adminUpdateSubscription(
-      { sub: "admin_uid_1", email: "alanpkmorais@gmail.com", email_verified: true },
+      { sub: "admin_uid_pl", email: "alanpkmoraispl@gmail.com", email_verified: true },
       { tenantId: JESSICA_FRANCO_TENANT_ID, action: "activate", days: 30 },
       env,
       { nowMs: brMs("2027-03-01") }

@@ -34,7 +34,7 @@ export const FOUNDER_CURRENCY_PL = "PLN";
 export const FOUNDER_MAX_SLOTS = 10;
 export const FOUNDER_MAX_SLOTS_PL = 10;
 export const DEFAULT_BILLING_DAYS = 30;
-const DEFAULT_ADMIN_EMAILS = ["alanpkmorais@gmail.com"];
+const DEFAULT_ADMIN_EMAILS = ["alanpkmorais@gmail.com", "alanpkmoraispl@gmail.com"];
 const INTL_ACCESS_MESSAGES = {
   "subscription-expired": "Your Bookei subscription has expired. Renew it from the Billing page to restore access.",
   "trial-expired": "Your 7-day free trial has ended. Subscribe from the Billing page to keep using Bookei.",

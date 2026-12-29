@@ -10,7 +10,7 @@ crons = ["*/30 * * * *"]
 [vars]
 ALLOWED_ORIGINS = "https://preview.alansm-booking-preview.pages.dev,https://1b9158c1.alansm-booking-preview.pages.dev,https://espacoangelica.alansmsolutions.com,https://salaodamichelly.alansmsolutions.com,https://jessicafranco.alansmsolutions.com,https://www.litoralemmovimento.alansmsolutions.com,https://litoralemmovimento.alansmsolutions.com"
 FIREBASE_WEB_API_KEY = "AIzaSyB9fEcMN6Ve5r8GLqu5yilBYSAB7trmVYM"
-PLATFORM_ADMIN_EMAILS = "alanpkmorais@gmail.com"
+PLATFORM_ADMIN_EMAILS = "alanpkmorais@gmail.com,alanpkmoraispl@gmail.com"
 ADMIN_NOTIFY_EMAIL = "alanpkmorais@gmail.com"
 
 [env.production]
@@ -24,5 +24,5 @@ crons = ["*/30 * * * *"]
 [env.production.vars]
 ALLOWED_ORIGINS = "https://bookei.app.br,https://www.bookei.app.br,https://alansm-booking-preview.pages.dev,https://alansmsolutions.com,https://www.alansmsolutions.com,https://bookei.alansmsolutions.com,https://alansm-booking.pages.dev,https://espacoangelica.alansmsolutions.com,https://salaodamichelly.alansmsolutions.com,https://jessicafranco.alansmsolutions.com,https://www.litoralemmovimento.alansmsolutions.com,https://litoralemmovimento.alansmsolutions.com"
 FIREBASE_WEB_API_KEY = "AIzaSyB9fEcMN6Ve5r8GLqu5yilBYSAB7trmVYM"
-PLATFORM_ADMIN_EMAILS = "alanpkmorais@gmail.com"
+PLATFORM_ADMIN_EMAILS = "alanpkmorais@gmail.com,alanpkmoraispl@gmail.com"
 ADMIN_NOTIFY_EMAIL = "alanpkmorais@gmail.com"

@@ -366,10 +366,16 @@ function renderPlatformAdminHtml(data){
   const founderId=isPlTenant?"founder-20-pl":"founder-20";
   const slotsLeft=isPlTenant?(s.founderSlotsRemainingPl??10):(s.founderSlotsRemaining??10);
   const canUseFounder=(slotsLeft>0)||(item.planId===founderId&&item.subscriptionStatus==="active");
-  const activatePlan=canUseFounder?founderId:"standard";
-  const activateLabel=canUseFounder
-   ?(isPlTenant?t("Liberar +30d (20 PLN)","Aktywuj +30d (20 PLN)"):t("Liberar +30d (R$ 20)","Aktywuj +30d (R$ 20)"))
-   :t("Liberar +30d (Padrão)","Aktywuj +30d (Standard)");
+  const isJessica=item.tenantId==="jessica-franco"||item.planId==="jessica-franco-monthly-br";
+  const isAngelica=item.tenantId==="espaco-angelica"||item.planId==="studio-br";
+  const activatePlan=isJessica?"jessica-franco-monthly-br":isAngelica?"studio-br":(canUseFounder?founderId:"standard");
+  const activateLabel=isJessica
+   ?t("Liberar mês (R$ 50)","Aktywuj (R$ 50)")
+   :isAngelica
+    ?t("Liberar mês (R$ 150)","Aktywuj (R$ 150)")
+    :(canUseFounder
+     ?(isPlTenant?t("Liberar +30d (20 PLN)","Aktywuj +30d (20 PLN)"):t("Liberar +30d (R$ 20)","Aktywuj +30d (R$ 20)"))
+     :t("Liberar +30d (Padrão)","Aktywuj +30d (Standard)"));
   return [
    '<strong>'+escapeHTML(item.name)+'</strong> '+marketPill+'<br><small style="color:#7d8798;">?s='+escapeHTML(item.slug)+' · '+escapeHTML(item.planId)+'</small>',
    statusChip,
