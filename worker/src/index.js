@@ -10,6 +10,7 @@ import { createAsaasPixSubscription, handleAsaasWebhook } from "./asaas.js";
 import { createStripeCheckoutSession, createStripePortalSession, handleStripeWebhook } from "./stripe.js";
 import { getEspacoAngelicaBillingStatus, createEspacoAngelicaAsaasCharge } from "./espaco-angelica-billing.js";
 import { getSalaoMichellyPublicStatus, getSalaoMichellyBillingStatus, createSalaoMichellyAsaasCharge } from "./salao-michelly-billing.js";
+import { getJessicaFrancoBillingStatus, createJessicaFrancoAsaasCharge, verifyJessicaFrancoRequest } from "./jessica-franco-billing.js";
 import { notifyRegistration } from "./notifications.js";
 import { getPublicAppointment, cancelPublicAppointment, getNotificationSettings, saveNotificationSettings, getIntakeSettings, saveIntakeSettings, getTenantWaitlist } from "./manage-booking.js";
 import { joinWaitlist, runReminders } from "./customer-flow.js";
@@ -290,6 +291,24 @@ export default {
       } catch (error) {
         const code = error.code || "internal";
         const status = error.status || (code === "invalid-argument" ? 400 : code === "failed-precondition" ? 503 : 500);
+        return json({ error: { code, message: status >= 500 ? "Não foi possível consultar a cobrança no momento." : error.message } }, status, { ...cors, "cache-control": "no-store" });
+      }
+    }
+    if (url.pathname === "/api/jessica-franco/billing-status" || url.pathname === "/api/jessica-franco/billing-charge") {
+      if (request.method !== "POST") {
+        return json({ error: { code: "method-not-allowed", message: "Método não permitido." } }, 405, cors);
+      }
+      try {
+        verifyJessicaFrancoRequest(request, env, isAllowedOrigin);
+        const body = await request.json().catch(() => ({}));
+        const apiEnv = { ...env, getGoogleAccessToken: () => getGoogleAccessToken(env) };
+        const result = url.pathname === "/api/jessica-franco/billing-status"
+          ? await getJessicaFrancoBillingStatus(apiEnv)
+          : await createJessicaFrancoAsaasCharge(body, apiEnv);
+        return json(result, 200, { ...cors, "cache-control": "no-store" });
+      } catch (error) {
+        const code = error.code || (error.status === 401 ? "unauthenticated" : "internal");
+        const status = error.status || (code === "permission-denied" ? 403 : code === "invalid-argument" ? 400 : code === "failed-precondition" ? 503 : 500);
         return json({ error: { code, message: status >= 500 ? "Não foi possível consultar a cobrança no momento." : error.message } }, status, { ...cors, "cache-control": "no-store" });
       }
     }

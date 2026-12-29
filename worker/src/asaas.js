@@ -227,9 +227,9 @@ function timingSafeEqualStr(a, b) {
 
 export function parseExternalReference(ref) {
   const str = String(ref || "").trim();
-  const match = str.match(/^bookei:([A-Za-z0-9_-]{3,128})(?::([A-Za-z0-9_-]{2,40}))?$/);
+  const match = str.match(/^bookei:([A-Za-z0-9_-]{3,128})(?::([A-Za-z0-9_-]{2,40}))?(?::(\d{4}-\d{2}))?$/);
   if (!match) return null;
-  return { tenantId: match[1], planId: match[2] || "" };
+  return { tenantId: match[1], planId: match[2] || "", cycleMonth: match[3] || "" };
 }
 
 export async function createAsaasPixSubscription(claims, input, env) {
@@ -504,26 +504,26 @@ export async function handleAsaasWebhook(request, env, ctx) {
         return { ok: true, duplicate: true, tenantId, paymentId: payment.id };
       }
 
-      const billingDay = Number(tenant.billingDayOfMonth);
-      const isMonthlyDayTenant =
-        (Number.isInteger(billingDay) && billingDay >= 1 && billingDay <= 28) ||
-        tenantId === "espaco-angelica" ||
-        tenantId === "salao-michelly";
+      const rawBillingDay = Number(tenant.billingDayOfMonth);
+      const monthlyBillingDay =
+        Number.isInteger(rawBillingDay) && rawBillingDay >= 1 && rawBillingDay <= 28
+          ? rawBillingDay
+          : tenantId === "espaco-angelica"
+            ? 10
+            : (tenantId === "salao-michelly" || tenantId === "jessica-franco")
+              ? 28
+              : 0;
       let nextEndIso;
       let cyclePatch = {};
-      if (isMonthlyDayTenant) {
-        const dayStr = String(
-          Number.isInteger(billingDay) && billingDay >= 1 && billingDay <= 28
-            ? billingDay
-            : (tenantId === "salao-michelly" ? 28 : 10)
-        ).padStart(2, "0");
+      if (monthlyBillingDay > 0) {
+        const dayStr = String(monthlyBillingDay).padStart(2, "0");
         const rawDue = typeof payment.dueDate === "string" ? payment.dueDate.trim() : "";
-        const matchesCurrentCharge =
-          text(tenant.asaasLastPaymentId, 80) === text(payment.id, 80) &&
-          /^\d{4}-\d{2}$/.test(text(tenant.asaasCurrentCycle, 7));
-        const paidCycle = matchesCurrentCharge
-          ? text(tenant.asaasCurrentCycle, 7)
-          : (/^\d{4}-\d{2}/.test(rawDue) ? rawDue.slice(0, 7) : todaySaoPauloIso().slice(0, 7));
+        const refCycle = parsed?.cycleMonth && /^\d{4}-\d{2}$/.test(parsed.cycleMonth) ? parsed.cycleMonth : "";
+        const lastTrackedCycle =
+          text(tenant.asaasLastPaymentId, 80) === text(payment.id, 80) && /^\d{4}-\d{2}$/.test(text(tenant.asaasCurrentCycle, 7))
+            ? text(tenant.asaasCurrentCycle, 7)
+            : "";
+        const paidCycle = refCycle || lastTrackedCycle || (/^\d{4}-\d{2}/.test(rawDue) ? rawDue.slice(0, 7) : todaySaoPauloIso().slice(0, 7));
         const [py, pm] = paidCycle.split("-").map(Number);
         const nextY = pm === 12 ? py + 1 : py;
         const nextM = pm === 12 ? 1 : pm + 1;
@@ -621,17 +621,20 @@ export async function handleAsaasWebhook(request, env, ctx) {
 
     if (handledRefundEvents.has(event)) {
       if (text(tenant.asaasLastConfirmedPaymentId, 80) === text(payment.id, 80)) {
-        const billingDay = Number(tenant.billingDayOfMonth);
-        const isMonthlyDayTenant =
-          (Number.isInteger(billingDay) && billingDay >= 1 && billingDay <= 28) ||
-          tenantId === "espaco-angelica" ||
-          tenantId === "salao-michelly";
+        const rawBillingDay = Number(tenant.billingDayOfMonth);
+        const monthlyBillingDay =
+          Number.isInteger(rawBillingDay) && rawBillingDay >= 1 && rawBillingDay <= 28
+            ? rawBillingDay
+            : tenantId === "espaco-angelica"
+              ? 10
+              : (tenantId === "salao-michelly" || tenantId === "jessica-franco")
+                ? 28
+                : 0;
         const refundCyclePatch = {};
-        if (isMonthlyDayTenant) {
+        if (monthlyBillingDay > 0) {
           const rawDue = typeof payment.dueDate === "string" ? payment.dueDate.trim() : "";
-          const refundedCycle =
-            text(tenant.asaasLastPaidCycle, 7) ||
-            (/^\d{4}-\d{2}/.test(rawDue) ? rawDue.slice(0, 7) : "");
+          const refCycle = parsed?.cycleMonth && /^\d{4}-\d{2}$/.test(parsed.cycleMonth) ? parsed.cycleMonth : "";
+          const refundedCycle = refCycle || text(tenant.asaasLastPaidCycle, 7) || (/^\d{4}-\d{2}/.test(rawDue) ? rawDue.slice(0, 7) : "");
           const prevCycles = Array.isArray(tenant.asaasPaidCycles) ? tenant.asaasPaidCycles : [];
           const remaining = prevCycles.filter((c) => c !== refundedCycle);
           refundCyclePatch.asaasPaidCycles = remaining;
