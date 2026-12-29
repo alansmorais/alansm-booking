@@ -1,13 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "../worker/src/index.js";
-import { handleAsaasWebhook } from "../worker/src/asaas.js";
+import { adminUpdateSubscription } from "../worker/src/billing.js";
 import {
+  ESPACO_ANGELICA_PLAN_ID,
   ESPACO_ANGELICA_PRICE_MINOR,
   ESPACO_ANGELICA_TENANT_ID,
-  createEspacoAngelicaAsaasCharge,
   evaluateEspacoAngelicaCycle,
   getEspacoAngelicaBillingStatus,
+  reportEspacoAngelicaDirectPix,
   resetOwnerTokenVerificationCache
 } from "../worker/src/espaco-angelica-billing.js";
 
@@ -81,12 +82,12 @@ test("espaco-angelica cycle: Dec 2026 is paid/hidden; from Jan 2027 days 1..6 hi
   assert.equal(paidDay8.locked, false);
   assert.equal(paidDay8.paid, true);
 
-  // Manual Super Admin activation (+30d on Jan 12 -> ends Feb 11) marks Jan paid but still triggers Feb 7..10
+  // Manual Super Admin activation (ends Feb 10) marks Jan paid but still triggers Feb 7..10
   const manualApprovedTenant = {
     billingDayOfMonth: 10,
     billingStartCycle: "2027-01",
     subscriptionStatus: "active",
-    subscriptionEndsAt: "2027-02-11T15:00:00.000Z"
+    subscriptionEndsAt: "2027-02-11T02:59:59.999Z"
   };
   assert.equal(evaluateEspacoAngelicaCycle(manualApprovedTenant, brMs("2027-01-12")).paid, true);
   assert.equal(evaluateEspacoAngelicaCycle(manualApprovedTenant, brMs("2027-02-07")).phase, "due_soon");
@@ -99,7 +100,7 @@ test("espaco-angelica cycle: Dec 2026 is paid/hidden; from Jan 2027 days 1..6 hi
   assert.equal(feb2Locked.cycleMonth, "2027-01");
 });
 
-test("espaco-angelica auth: rejects missing token (401), professional token Angelina (403), and allows owner token", async () => {
+test("espaco-angelica auth: rejects missing token (401), professional token Angelina (403), and allows owner token with direct Pix payload", async () => {
   resetOwnerTokenVerificationCache();
 
   // 1. Missing Authorization header -> 401 via worker.fetch
@@ -153,7 +154,6 @@ test("espaco-angelica auth: rejects missing token (401), professional token Ange
   };
 
   const env = {
-    ASAAS_API_KEY: "asaas_test_key",
     getGoogleAccessToken: async () => "fake-token",
     fetchFn: mockFetch
   };
@@ -165,71 +165,73 @@ test("espaco-angelica auth: rejects missing token (401), professional token Ange
 
   const ownerDecResult = await getEspacoAngelicaBillingStatus("angelica-owner-token-99999", env, { nowMs: brMs("2026-12-12") });
   assert.equal(ownerDecResult.ok, true);
+  assert.equal(ownerDecResult.paymentMode, "direct_pix");
   assert.equal(ownerDecResult.cycle.showNotice, false);
   assert.equal(ownerDecResult.cycle.locked, false);
 
   const ownerResult = await getEspacoAngelicaBillingStatus("angelica-owner-token-99999", env, { nowMs: brMs("2027-01-12") });
   assert.equal(ownerResult.ok, true);
+  assert.equal(ownerResult.paymentMode, "direct_pix");
   assert.equal(ownerResult.amountMinor, ESPACO_ANGELICA_PRICE_MINOR);
   assert.equal(ownerResult.amountFormatted, "R$ 150,00");
+  assert.equal(ownerResult.pix.key, "34776327880");
+  assert.equal(ownerResult.pix.keyFormatted, "347.763.278-80");
+  assert.equal(ownerResult.pix.txid, "ANGELICA202701");
+  assert.match(ownerResult.pix.brCode, /^000201/);
+  assert.match(ownerResult.pix.brCode, /5406150\.00/);
   assert.equal(ownerResult.cycle.phase, "grace_period");
   assert.equal(ownerResult.cycle.showNotice, true);
   assert.equal(ownerResult.cycle.locked, false);
 });
 
-test("espaco-angelica Asaas charge on Jan 12 creates overdue one-time Pix + Feb 10 recurring subscription, and webhook unlocks immediately", async () => {
+test("espaco-angelica direct Pix report on Jan 12 sets pending_review + alerts admin without Asaas, and Super Admin approval unlocks immediately", async () => {
   resetOwnerTokenVerificationCache();
 
   const storedTenant = {
     name: { stringValue: "Espaço Angélica do Carmo" },
     slug: { stringValue: "espaco-angelica" },
     status: { stringValue: "active" },
-    planId: { stringValue: "studio-br" },
+    market: { stringValue: "br" },
+    planId: { stringValue: ESPACO_ANGELICA_PLAN_ID },
     billingDayOfMonth: { integerValue: "10" },
-    billingStartCycle: { stringValue: "2027-01" }
+    billingStartCycle: { stringValue: "2027-01" },
+    externalStandalone: { booleanValue: true },
+    asaasPaidCycles: {
+      arrayValue: {
+        values: [{ stringValue: "2026-12" }]
+      }
+    }
   };
 
-  const asaasCalls = [];
+  let asaasCalled = false;
+  const alertPayloads = [];
   const mockFetch = async (url, init = {}) => {
     const u = String(url);
-    const method = (init.method || "GET").toUpperCase();
     const body = init.body ? JSON.parse(init.body) : null;
 
+    if (u.includes("asaas.com")) {
+      asaasCalled = true;
+      return new Response("Asaas should never be called", { status: 500 });
+    }
     if (u.includes("script.google.com")) {
       return new Response(JSON.stringify({ status: "success", success: true }), { status: 200 });
     }
-    if (u.includes("api.asaas.com/v3")) {
-      const path = u.split("api.asaas.com/v3")[1];
-      asaasCalls.push({ method, path, body });
-      if (method === "POST" && path === "/customers") {
-        return new Response(JSON.stringify({ id: "cus_angelica_1" }), { status: 200 });
-      }
-      if (method === "POST" && path === "/subscriptions") {
-        return new Response(JSON.stringify({ id: "sub_angelica_1", nextDueDate: body.nextDueDate }), { status: 200 });
-      }
-      if (method === "POST" && path === "/payments") {
-        return new Response(
-          JSON.stringify({
-            id: "pay_jan_overdue_1",
-            status: "PENDING",
-            value: 150.0,
-            dueDate: body.dueDate,
-            invoiceUrl: "https://www.asaas.com/i/pay_jan_overdue_1"
-          }),
-          { status: 200 }
-        );
-      }
-      if (method === "GET" && path === "/payments/pay_jan_overdue_1/pixQrCode") {
-        return new Response(
-          JSON.stringify({
-            encodedImage: "iVBORw0KGgoAAAANSUhEUg==",
-            payload: "00020101021226830014br.gov.bcb.pix2561pix.asaas.com/jan12",
-            expirationDate: "2027-01-13 23:59:59"
-          }),
-          { status: 200 }
-        );
-      }
-      return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    if (u.includes("notify.example/webhook")) {
+      alertPayloads.push(body);
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }
+    if (u.endsWith("/documents/tenants?pageSize=200") || u.includes("/documents/tenants?")) {
+      return new Response(
+        JSON.stringify({
+          documents: [
+            {
+              name: `projects/gen-lang-client-0623364466/databases/(default)/documents/tenants/${ESPACO_ANGELICA_TENANT_ID}`,
+              fields: storedTenant
+            }
+          ]
+        }),
+        { status: 200 }
+      );
     }
     if (u.endsWith(":beginTransaction")) return new Response(JSON.stringify({ transaction: "tx_2" }), { status: 200 });
     if (u.endsWith(":rollback")) return new Response("{}", { status: 200 });
@@ -258,75 +260,63 @@ test("espaco-angelica Asaas charge on Jan 12 creates overdue one-time Pix + Feb 
   };
 
   const env = {
-    ASAAS_API_KEY: "asaas_live_test_key",
-    ASAAS_WEBHOOK_TOKEN: "whsec_angelica_123",
+    ADMIN_NOTIFY_WEBHOOK_URL: "https://notify.example/webhook",
+    PLATFORM_ADMIN_EMAILS: "alanpkmorais@gmail.com",
     getGoogleAccessToken: async () => "fake-google-token",
     fetchFn: mockFetch
   };
 
-  // 1. Generate charge on Jan 12 (past Jan 10):
-  // Must create recurring subscription starting 2027-02-10 + immediate one-time Pix for 2027-01-12
-  const charge = await createEspacoAngelicaAsaasCharge(
-    "angelica-owner-token-valid",
-    { payerName: "Espaço Angélica do Carmo", cpfCnpj: "52998224725" },
-    env,
-    { nowMs: brMs("2027-01-12") }
-  );
-  assert.equal(charge.ok, true);
-  assert.equal(charge.alreadyPaid, false);
-  assert.equal(charge.asaas.pendingPayment.paymentId, "pay_jan_overdue_1");
-  assert.equal(charge.asaas.pendingPayment.encodedImage, "iVBORw0KGgoAAAANSUhEUg==");
-  assert.match(charge.asaas.pendingPayment.pixPayload, /pix\.asaas\.com/);
-
-  const subCall = asaasCalls.find((c) => c.method === "POST" && c.path === "/subscriptions");
-  assert.equal(subCall.body.nextDueDate, "2027-02-10");
-  assert.equal(subCall.body.value, 150);
-  assert.equal(subCall.body.billingType, "PIX");
-  assert.equal(subCall.body.cycle, "MONTHLY");
-
-  const oneTimeCall = asaasCalls.find((c) => c.method === "POST" && c.path === "/payments");
-  assert.equal(oneTimeCall.body.dueDate, "2027-01-12");
-  assert.equal(oneTimeCall.body.value, 150);
-  assert.equal(oneTimeCall.body.externalReference, "bookei:espaco-angelica:studio-br");
-
-  // 2. Simulate Asaas webhook PAYMENT_RECEIVED for pay_jan_overdue_1
+  const pendingPromises = [];
+  const ctx = { waitUntil: (p) => pendingPromises.push(p) };
   const origFetch = globalThis.fetch;
   globalThis.fetch = mockFetch;
   try {
-    const whRes = await handleAsaasWebhook(
-      new Request("https://api.example/webhooks/asaas", {
-        method: "POST",
-        headers: { "content-type": "application/json", "asaas-access-token": "whsec_angelica_123" },
-        body: JSON.stringify({
-          event: "PAYMENT_RECEIVED",
-          payment: {
-            id: "pay_jan_overdue_1",
-            customer: "cus_angelica_1",
-            value: 150.0,
-            dueDate: "2027-01-12",
-            externalReference: "bookei:espaco-angelica:studio-br"
-          }
-        })
-      }),
+    // 1. Report direct Pix on Jan 12 (grace period)
+    const report = await reportEspacoAngelicaDirectPix(
+      "angelica-owner-token-valid",
+      { payerName: "Angélica do Carmo", note: "Pix mensalidade Jan/2027" },
       env,
-      null
+      { nowMs: brMs("2027-01-12"), ctx }
     );
-    assert.equal(whRes.ok, true);
-    assert.equal(whRes.tenantId, ESPACO_ANGELICA_TENANT_ID);
-    assert.equal(whRes.subscriptionStatus, "active");
+    await Promise.all(pendingPromises);
+
+    assert.equal(asaasCalled, false);
+    assert.equal(report.ok, true);
+    assert.equal(report.alreadyPaid, false);
+    assert.equal(report.paymentMode, "direct_pix");
+    assert.equal(report.paymentStatus, "pending_review");
+    assert.equal(report.pix.amountFormatted, "R$ 150,00");
+    assert.equal(storedTenant.paymentReportedCycle.stringValue, "2027-01");
+    assert.equal(alertPayloads.length, 1);
+    assert.match(alertPayloads[0].origem, /R\$ 150,00/);
+    assert.match(alertPayloads[0].message, /ANGELICA202701/);
+
+    // 2. Super Admin manually approves payment
+    const approval = await adminUpdateSubscription(
+      { sub: "admin_uid_1", email: "alanpkmorais@gmail.com", email_verified: true },
+      { tenantId: ESPACO_ANGELICA_TENANT_ID, action: "activate", days: 30, planId: "founder-20" },
+      env,
+      { nowMs: brMs("2027-01-12") }
+    );
+    assert.equal(approval.ok, true);
+    assert.equal(approval.planId, ESPACO_ANGELICA_PLAN_ID);
+    assert.equal(approval.asaasLastPaidCycle, "2027-01");
+    assert.deepEqual(approval.asaasPaidCycles, ["2026-12", "2027-01"]);
+
+    // 3. Re-checking status on Jan 12 now shows PAID & hidden!
+    const afterPaid = await getEspacoAngelicaBillingStatus("angelica-owner-token-valid", env, { nowMs: brMs("2027-01-12") });
+    assert.equal(afterPaid.paymentStatus, "approved");
+    assert.equal(afterPaid.cycle.phase, "paid");
+    assert.equal(afterPaid.cycle.showNotice, false);
+    assert.equal(afterPaid.cycle.locked, false);
+
+    // 4. Next month Feb 7 triggers due_soon again!
+    const nextMonthDay7 = await getEspacoAngelicaBillingStatus("angelica-owner-token-valid", env, { nowMs: brMs("2027-02-07") });
+    assert.equal(nextMonthDay7.paymentStatus, "none");
+    assert.equal(nextMonthDay7.cycle.phase, "due_soon");
+    assert.equal(nextMonthDay7.cycle.showNotice, true);
+    assert.equal(nextMonthDay7.cycle.dueDate, "2027-02-10");
   } finally {
     globalThis.fetch = origFetch;
   }
-
-  // 3. Re-checking status on Jan 12 now shows PAID & hidden!
-  const afterPaid = await getEspacoAngelicaBillingStatus("angelica-owner-token-valid", env, { nowMs: brMs("2027-01-12") });
-  assert.equal(afterPaid.cycle.phase, "paid");
-  assert.equal(afterPaid.cycle.showNotice, false);
-  assert.equal(afterPaid.cycle.locked, false);
-
-  // 4. Next month Feb 7 triggers due_soon again!
-  const nextMonthDay7 = await getEspacoAngelicaBillingStatus("angelica-owner-token-valid", env, { nowMs: brMs("2027-02-07") });
-  assert.equal(nextMonthDay7.cycle.phase, "due_soon");
-  assert.equal(nextMonthDay7.cycle.showNotice, true);
-  assert.equal(nextMonthDay7.cycle.dueDate, "2027-02-10");
 });

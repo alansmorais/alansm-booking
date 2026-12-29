@@ -263,7 +263,7 @@ export default {
         const apiEnv = { ...env, getGoogleAccessToken: () => getGoogleAccessToken(env) };
         const result = url.pathname === "/api/espaco-angelica/billing-status"
           ? await getEspacoAngelicaBillingStatus(match[1], apiEnv)
-          : await createEspacoAngelicaAsaasCharge(match[1], body, apiEnv);
+          : await createEspacoAngelicaAsaasCharge(match[1], body, apiEnv, { ctx });
         return json(result, 200, { ...cors, "cache-control": "no-store" });
       } catch (error) {
         const code = error.code || (error.status === 401 ? "unauthenticated" : "internal");
@@ -304,7 +304,7 @@ export default {
         const apiEnv = { ...env, getGoogleAccessToken: () => getGoogleAccessToken(env) };
         const result = url.pathname === "/api/jessica-franco/billing-status"
           ? await getJessicaFrancoBillingStatus(apiEnv)
-          : await createJessicaFrancoAsaasCharge(body, apiEnv);
+          : await createJessicaFrancoAsaasCharge(body, apiEnv, { ctx });
         return json(result, 200, { ...cors, "cache-control": "no-store" });
       } catch (error) {
         const code = error.code || (error.status === 401 ? "unauthenticated" : "internal");
