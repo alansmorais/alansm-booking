@@ -188,9 +188,12 @@ export async function getSession(claims, env) {
 export async function updateTenantSlug(claims, input, env) {
   const tenantId = text(input?.tenantId, 128);
   const slug = slugify(text(input?.slug, 80));
-  if (!tenantId || tenantId.includes("/") || slug.length < 3 || RESERVED.has(slug) ||
+  if (!tenantId || tenantId.includes("/") || slug.length < 3 ||
       !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
     throw fail("invalid-argument", "Escolha um endereço válido com pelo menos 3 caracteres.");
+  }
+  if (RESERVED.has(slug)) {
+    throw fail("invalid-argument", `O endereço "${slug}" é reservado pelo sistema. Escolha outro nome (ex.: ${slug}-studio ou seu-negocio).`);
   }
   const user = await lookupFirebaseUser(claims, env);
   if (user.emailVerified !== true) throw fail("failed-precondition", "Confirme o seu e-mail antes de alterar o endereço.", 412);
