@@ -200,8 +200,8 @@ export async function updateTenantSlug(claims, input, env) {
       tx.get("tenants/" + tenantId),
       tx.get("tenants/" + tenantId + "/members/" + claims.sub)
     ]);
-    const tenant = decodeDoc({ fields: tenantSnap.fields || {} });
-    const member = decodeDoc({ fields: memberSnap.fields || {} });
+    const tenant = tenantSnap.fields || {};
+    const member = memberSnap.fields || {};
     if (!tenantSnap.exists || tenant.status !== "active" || !memberSnap.exists ||
         member.status !== "active" || !["owner", "admin"].includes(member.role)) {
       throw fail("permission-denied", "Apenas o proprietário ou administrador pode alterar o endereço.", 403);
@@ -209,7 +209,7 @@ export async function updateTenantSlug(claims, input, env) {
     const oldSlug = text(tenant.slug, 40);
     if (oldSlug === slug) { await tx.rollback(); return { ok: true, tenantId, slug, unchanged: true }; }
     const newSlugSnap = await tx.get("tenantSlugs/" + slug);
-    if (newSlugSnap.exists && text(decodeDoc({ fields: newSlugSnap.fields || {} }).tenantId, 128) !== tenantId) {
+    if (newSlugSnap.exists && text(newSlugSnap.fields?.tenantId, 128) !== tenantId) {
       throw fail("already-exists", "Este endereço já está em utilização. Escolha outro.", 409);
     }
     if (!newSlugSnap.exists) tx.create("tenantSlugs/" + slug, { tenantId, createdBy: claims.sub });
@@ -255,8 +255,8 @@ export async function updateTenantBranding(claims, input, env) {
       tx.get("tenants/" + tenantId),
       tx.get("tenants/" + tenantId + "/members/" + claims.sub)
     ]);
-    const tenant = decodeDoc({ fields: tenantSnap.fields || {} });
-    const member = decodeDoc({ fields: memberSnap.fields || {} });
+    const tenant = tenantSnap.fields || {};
+    const member = memberSnap.fields || {};
     if (!tenantSnap.exists || tenant.status !== "active" || !memberSnap.exists ||
         member.status !== "active" || !["owner", "admin"].includes(member.role)) {
       throw fail("permission-denied", "Apenas o proprietário ou administrador pode personalizar a página.", 403);
