@@ -623,6 +623,7 @@ completeButton?.addEventListener("click", async () => {
 gate.querySelector("#enterDemo")?.addEventListener("click", () => {
   gate.hidden = true;
   document.body.classList.add("demo-entered");
+  window.BookingApp?.enterDemoMode?.();
 });
 
 login.addEventListener("submit", async (event) => {

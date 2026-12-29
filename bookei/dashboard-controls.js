@@ -20,6 +20,13 @@
     initials: "",
     workspaceName: "",
     workspaceRole: "",
+    tenantId: "",
+    canManageWorkspace: false,
+    canChangeName: true,
+    nameChangeNextAllowedAt: null,
+    nameChangeDaysRemaining: 0,
+    isPlatformAdmin: false,
+    onRenameWorkspace: null,
     authenticated: false
   };
   let notifications = [];
@@ -75,6 +82,13 @@
       initials,
       workspaceName,
       workspaceRole,
+      tenantId: accountContext.tenantId || "",
+      canManageWorkspace: Boolean(accountContext.canManageWorkspace),
+      canChangeName: accountContext.canChangeName !== false,
+      nameChangeNextAllowedAt: accountContext.nameChangeNextAllowedAt || null,
+      nameChangeDaysRemaining: Number(accountContext.nameChangeDaysRemaining || 0),
+      isPlatformAdmin: Boolean(accountContext.isPlatformAdmin),
+      onRenameWorkspace: typeof accountContext.onRenameWorkspace === "function" ? accountContext.onRenameWorkspace : null,
       authenticated: Boolean(accountContext.authenticated || authUser)
     };
   }
@@ -287,10 +301,59 @@
     });
   }
 
-  function openAccount(trigger = $("#topAccountButton")) {
+  function formatCooldownDate(iso) {
+    if (!iso) return "";
+    try {
+      const locale = window.BookingI18n?.locale || "pt-BR";
+      return new Date(iso).toLocaleDateString(locale);
+    } catch {
+      return String(iso).slice(0, 10);
+    }
+  }
+
+  function openAccount(trigger = $("#topAccountButton"), options = {}) {
     const info = getAccountInfo();
+    const canRenameUi = Boolean(info.authenticated && info.canManageWorkspace && info.onRenameWorkspace);
+    const nextDateLabel = formatCooldownDate(info.nameChangeNextAllowedAt);
+    const daysLeft = Math.max(1, Number(info.nameChangeDaysRemaining || 0));
+    const cooldownText = !info.canChangeName
+      ? t(
+          `Alteração permitida a cada 15 dias. Próxima alteração em ${nextDateLabel} (faltam ${daysLeft} ${daysLeft === 1 ? "dia" : "dias"}).`,
+          `Zmiana możliwa raz na 15 dni. Następna zmiana: ${nextDateLabel} (za ${daysLeft} ${daysLeft === 1 ? "dzień" : "dni"}).`,
+          `Workspace name can be changed once every 15 days. Next change on ${nextDateLabel} (${daysLeft} ${daysLeft === 1 ? "day" : "days"} left).`
+        )
+      : info.isPlatformAdmin
+        ? t(
+            "Clientes podem alterar o nome uma vez a cada 15 dias (como admin, você pode alterar quando quiser).",
+            "Klienci mogą zmieniać nazwę raz na 15 dni (jako admin możesz zmienić w dowolnym momencie).",
+            "Customers can rename once every 15 days (as platform admin, you can change anytime)."
+          )
+        : t(
+            "Após salvar, você poderá alterar o nome da empresa novamente depois de 15 dias.",
+            "Po zapisaniu kolejna zmiana nazwy firmy będzie możliwa po 15 dniach.",
+            "After saving, you can change your workspace name again after 15 days."
+          );
     const workspaceMeta = info.workspaceName
-      ? `<div class="utility-account-workspace"><span>${t("Espaço atual", "Aktywna firma")}</span><strong>${esc(info.workspaceName)}${info.workspaceRole ? ` · ${esc(info.workspaceRole)}` : ""}</strong></div>`
+      ? `<div class="utility-account-workspace">
+           <div class="utility-account-workspace-row">
+             <span>${t("Espaço atual", "Aktywna firma", "Current workspace")}</span>
+             <div class="utility-account-workspace-val">
+               <strong data-account-workspace>${esc(info.workspaceName)}${info.workspaceRole ? ` · ${esc(info.workspaceRole)}` : ""}</strong>
+               ${canRenameUi ? `<button type="button" class="utility-rename-btn" id="toggleWorkspaceRenameBtn">${t("Alterar nome", "Zmień nazwę", "Rename")}</button>` : ""}
+             </div>
+           </div>
+           ${canRenameUi ? `
+             <form class="utility-rename-box" id="accountRenameWorkspaceForm" ${options?.focusRename ? "" : "hidden"}>
+               <label for="accountWorkspaceNameInput">${t("Nome do espaço de trabalho", "Nazwa firmy w panelu", "Workspace name")}</label>
+               <div class="utility-rename-form">
+                 <input id="accountWorkspaceNameInput" name="name" type="text" minlength="2" maxlength="80" value="${esc(info.workspaceName)}" ${info.canChangeName ? "" : "disabled"} required>
+                 <button type="submit" class="primary-btn" ${info.canChangeName ? "" : "disabled"}>${t("Salvar", "Zapisz", "Save")}</button>
+                 <button type="button" class="utility-secondary" id="cancelWorkspaceRenameBtn">${t("Cancelar", "Anuluj", "Cancel")}</button>
+               </div>
+               <small class="utility-rename-hint${info.canChangeName ? "" : " is-locked"}">${esc(cooldownText)}</small>
+               <p class="utility-error" id="utilityRenameError" role="alert" hidden></p>
+             </form>` : ""}
+         </div>`
       : "";
     return openDialog({
       title: t("A sua conta", "Twoje konto", "Your account"),
@@ -313,6 +376,72 @@
       actions: `<button type="button" class="utility-secondary" data-close>${t("Fechar", "Zamknij", "Close")}</button><button type="button" class="utility-danger" data-logout>${t("Terminar sessão", "Wyloguj się", "Sign out")}</button>`,
       trigger,
       onMount: (backdrop) => {
+        const toggleRenameBtn = backdrop.querySelector("#toggleWorkspaceRenameBtn");
+        const renameForm = backdrop.querySelector("#accountRenameWorkspaceForm");
+        const cancelRenameBtn = backdrop.querySelector("#cancelWorkspaceRenameBtn");
+        const renameInput = backdrop.querySelector("#accountWorkspaceNameInput");
+        const renameError = backdrop.querySelector("#utilityRenameError");
+        const workspaceLabelEl = backdrop.querySelector("[data-account-workspace]");
+        if (options?.focusRename && renameInput && !renameInput.disabled) {
+          setTimeout(() => { renameInput.focus(); renameInput.select(); }, 20);
+        }
+        toggleRenameBtn?.addEventListener("click", () => {
+          if (!renameForm) return;
+          renameForm.hidden = !renameForm.hidden;
+          if (!renameForm.hidden && renameInput && !renameInput.disabled) {
+            renameInput.focus();
+            renameInput.select();
+          }
+        });
+        cancelRenameBtn?.addEventListener("click", () => {
+          if (!renameForm) return;
+          renameForm.hidden = true;
+          if (renameInput) renameInput.value = getAccountInfo().workspaceName;
+          if (renameError) { renameError.hidden = true; renameError.textContent = ""; }
+        });
+        renameForm?.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          const newName = String(renameInput?.value || "").trim().replace(/\s+/g, " ");
+          const submitBtn = renameForm.querySelector('[type="submit"]');
+          if (renameError) { renameError.hidden = true; renameError.textContent = ""; }
+          if (newName.length < 2) {
+            if (renameError) {
+              renameError.textContent = t("Informe um nome válido com pelo menos 2 caracteres.", "Podaj nazwę firmy (minimum 2 znaki).", "Enter a valid name (at least 2 characters).");
+              renameError.hidden = false;
+            }
+            return;
+          }
+          if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = t("Salvando...", "Zapisywanie...", "Saving...");
+          }
+          try {
+            const current = getAccountInfo();
+            if (!current.onRenameWorkspace) throw new Error(t("Ação indisponível.", "Akcja niedostępna.", "Action unavailable."));
+            const res = await current.onRenameWorkspace(newName);
+            const updated = getAccountInfo();
+            if (workspaceLabelEl) {
+              workspaceLabelEl.textContent = `${updated.workspaceName}${updated.workspaceRole ? ` · ${updated.workspaceRole}` : ""}`;
+            }
+            if (renameInput) renameInput.value = updated.workspaceName;
+            if (res && res.canChangeName === false) {
+              closeActiveDialog();
+              openAccount(trigger, { focusRename: false });
+              return;
+            }
+            renameForm.hidden = true;
+          } catch (error) {
+            if (renameError) {
+              renameError.textContent = error?.message || t("Não foi possível alterar o nome.", "Nie udało się zmienić nazwy.", "Could not rename workspace.");
+              renameError.hidden = false;
+            }
+          } finally {
+            if (submitBtn && document.contains(submitBtn)) {
+              submitBtn.disabled = !getAccountInfo().canChangeName;
+              submitBtn.textContent = t("Salvar", "Zapisz", "Save");
+            }
+          }
+        });
         const logoutBtn = backdrop.querySelector("[data-logout]");
         const errorBox = backdrop.querySelector("#utilityLogoutError");
         logoutBtn?.addEventListener("click", async () => {
@@ -389,6 +518,13 @@
         initials: "",
         workspaceName: "",
         workspaceRole: "",
+        tenantId: "",
+        canManageWorkspace: false,
+        canChangeName: true,
+        nameChangeNextAllowedAt: null,
+        nameChangeDaysRemaining: 0,
+        isPlatformAdmin: false,
+        onRenameWorkspace: null,
         authenticated: false
       };
       notifications = [];

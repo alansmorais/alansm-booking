@@ -27,10 +27,14 @@
         window.location.replace('/krakow/' + search + hash);
       } else if (path === '/oslo' || path.indexOf('/oslo/') === 0) {
         window.location.replace('/oslo/' + search + hash);
+      } else if (path === '/admin' || path.indexOf('/admin/') === 0) {
+        window.location.replace('/bookei/?view=platform-admin' + (search ? '&' + search.replace(/^\?/, '') : '') + hash);
+      } else if (path === '/painel' || path.indexOf('/painel/') === 0 || path === '/app' || path.indexOf('/app/') === 0) {
+        window.location.replace('/bookei/' + search + hash);
       } else if (path.indexOf('/rezerwacje') !== -1) {
-        window.location.replace('https://alansmsolutions.com/rezerwacje/' + search + hash);
+        window.location.replace('/rezerwacje/' + search + hash);
       } else if (path.indexOf('/bookei') !== -1) {
-        window.location.replace('https://alansmsolutions.com/bookei/' + search + hash);
+        window.location.replace('/bookei/' + search + hash);
       } else {
         window.location.replace('/' + search + hash);
       }
