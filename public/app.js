@@ -930,6 +930,10 @@ function renderFirebaseView(){
     const slug=currentTenant?.slug||"";
     const publicUrl=window.location.origin+window.location.pathname+"?s="+encodeURIComponent(slug);
     const branding=currentTenant?.branding||{};
+    window.__bookeiBgImageDraft=typeof branding.bgImageDataUrl==="string"?branding.bgImageDataUrl:"";
+    window.__bookeiGalleryDraft=Array.isArray(branding.galleryImages)?branding.galleryImages.filter(x=>typeof x==="string"&&x).slice(0,6):[];
+    const bgModeVal=["default","color","image"].includes(branding.bgMode)?branding.bgMode:"default";
+    const bgColorVal=/^#[0-9a-fA-F]{6}$/.test(branding.bgColor||"")?branding.bgColor:"#0d2230";
     const canRenameWs=currentTenant?.canChangeName!==false;
     const isAdminUser=Boolean(firebaseWorkspaceSession?.isPlatformAdmin);
     const renameDaysLeft=Math.max(1,Number(currentTenant?.nameChangeDaysRemaining||0));
@@ -954,9 +958,25 @@ function renderFirebaseView(){
       '<div class="form-field"><label>'+t("Bio curta (frase abaixo do nome)","Krótkie bio (pod nazwą)","Short bio (1-line tagline)")+'</label><input name="bio" maxlength="120" value="'+escapeHTML(branding.bio||"")+'" placeholder="'+t("Ex.: Estética facial e sobrancelhas · Sem fila","Np. Salon urody i stylizacja · Bez kolejek","e.g. Sports physio & recovery · Instant booking")+'"></div>'+
       '<div class="form-field"><label>'+t("Localização","Lokalizacja","Location / address")+'</label><input name="location" maxlength="160" value="'+escapeHTML(branding.location||"")+'" placeholder="'+t("Cidade, bairro ou endereço","Miasto, dzielnica lub adres","City, area, or street address")+'"></div>'+
       '<div class="form-field"><label>'+t("WhatsApp / telefone (usado para confirmação)","WhatsApp / telefon (do potwierdzeń)","WhatsApp / phone (for confirmations)")+'</label><input name="phone" maxlength="40" value="'+escapeHTML(branding.phone||"")+'" placeholder="'+t("+55 12 98208-4602","+48 600 000 000","+47 400 00 000")+'"></div>'+
+      '<div class="form-field"><label>Instagram</label><input name="instagram" maxlength="160" value="'+escapeHTML(branding.instagram||"")+'" placeholder="@suaempresa ou https://instagram.com/..."></div>'+
+      '<div class="form-field"><label>Facebook</label><input name="facebook" maxlength="160" value="'+escapeHTML(branding.facebook||"")+'" placeholder="suaempresa ou https://facebook.com/..."></div>'+
       '<div class="form-field" style="grid-column:1/-1;"><label>'+t("Descrição completa (Sobre a empresa)","Pełny opis (O firmie)","Full description (About us)")+'</label><textarea name="description" maxlength="400" rows="3" placeholder="'+t("Conte aos clientes sobre sua empresa, diferenciais e atendimento","Opowiedz klientom o swojej firmie i usługach","Tell clients about your business and what to expect")+'">'+escapeHTML(branding.description||"")+'</textarea></div></div>'+
-      '<div class="branding-logo-field"><div><strong>'+t("Logotipo","Logo","Logo")+'</strong><small>PNG, JPG / WebP · max 180 KB</small></div><input type="file" name="logo" accept="image/png,image/jpeg,image/webp"><div class="logo-preview">'+(branding.logoDataUrl?'<img src="'+escapeHTML(branding.logoDataUrl)+'" alt="Logo">':'<span>'+t("Prévia do logotipo","Podgląd logo","Logo preview")+'</span>')+'</div></div>'+
+      '<div class="branding-logo-field"><div><strong>'+t("Logotipo","Logo","Logo")+'</strong><small>PNG, JPG / WebP · '+t("otimizado automaticamente","automatycznie optymalizowane","auto-optimized")+'</small></div><input type="file" name="logo" accept="image/png,image/jpeg,image/webp"><div class="logo-preview">'+(branding.logoDataUrl?'<img src="'+escapeHTML(branding.logoDataUrl)+'" alt="Logo">':'<span>'+t("Prévia do logotipo","Podgląd logo","Logo preview")+'</span>')+'</div></div>'+
       '<div class="branding-controls"><label>'+t("Cor principal","Kolor główny","Primary color")+' <input type="color" name="primaryColor" value="'+escapeHTML(branding.primaryColor||"#6366f1")+'"></label><label>'+t("Cor de destaque","Kolor akcentu","Accent color")+' <input type="color" name="accentColor" value="'+escapeHTML(branding.accentColor||"#14b8a6")+'"></label><label>'+t("Fluxo padrão no celular","Domyślna kolejność rezerwacji","Default mobile flow")+' <select name="defaultBookingFlow"><option value="pro" '+((branding.defaultBookingFlow||"pro")==="pro"?"selected":"")+'>'+t("1 · Por profissional primeiro","1 · Najpierw specjalista","1 · Professional first")+'</option><option value="date" '+(branding.defaultBookingFlow==="date"?"selected":"")+'>'+t("2 · Por data e hora primeiro","2 · Najpierw data i godzina","2 · Date & time first")+'</option></select></label><button type="button" class="secondary-btn" data-action="reset-brand-colors" style="align-self:end;">'+t("↺ Cores originais Bookei","↺ Domyślne kolory Bookei","↺ Reset original colors")+'</button></div>'+
+      '<div class="branding-media-section">'+
+       '<div class="branding-subcard"><div class="branding-subcard-head"><div><strong>'+t("Fundo da página pública","Tło strony rezerwacji","Booking page background")+'</strong><small>'+t("Escolha o padrão Bookei, uma cor sólida ou uma imagem de fundo.","Wybierz styl Bookei, własny kolor lub zdjęcie w tle.","Choose the Bookei gradient, a custom color, or a background image.")+'</small></div></div>'+
+        '<div class="branding-bg-controls"><label>'+t("Estilo do fundo","Styl tła","Background style")+' <select name="bgMode" id="brandingBgModeSelect"><option value="default"'+(bgModeVal==="default"?" selected":"")+'>'+t("Padrão Bookei (gradiente escuro)","Domyślny Bookei (ciemny gradient)","Default Bookei (dark gradient)")+'</option><option value="color"'+(bgModeVal==="color"?" selected":"")+'>'+t("Cor personalizada","Własny kolor tła","Custom color")+'</option><option value="image"'+(bgModeVal==="image"?" selected":"")+'>'+t("Imagem de fundo","Zdjęcie w tle","Background image")+'</option></select></label>'+
+        '<label id="brandingBgColorWrap"'+(bgModeVal==="color"?'':' hidden')+'>'+t("Cor do fundo","Kolor tła","Background color")+' <input type="color" name="bgColor" value="'+escapeHTML(bgColorVal)+'"></label></div>'+
+        '<div id="brandingBgImageWrap" class="branding-bg-image-wrap"'+(bgModeVal==="image"?'':' hidden')+'>'+
+         '<input type="file" id="brandingBgImageInput" accept="image/png,image/jpeg,image/webp">'+
+         '<div class="branding-bg-preview" id="brandingBgPreview">'+(window.__bookeiBgImageDraft?'<img src="'+escapeHTML(window.__bookeiBgImageDraft)+'" alt="Fundo"><button type="button" class="secondary-btn" data-action="remove-bg-image">'+t("Remover","Usuń","Remove")+'</button>':'<span>'+t("Nenhuma imagem selecionada (redimensionada automaticamente)","Brak zdjęcia w tle (optymalizowane automatycznie)","No image selected (auto-resized)")+'</span>')+'</div>'+
+        '</div>'+
+       '</div>'+
+       '<div class="branding-subcard"><div class="branding-subcard-head"><div><strong>'+t("Galeria de fotos","Galeria zdjęć","Photo gallery")+'</strong><small>'+t("Mostre seu espaço e trabalhos na página pública (até 6 fotos).","Pokaż swój lokal i realizacje na stronie rezerwacji (maks. 6 zdjęć).","Showcase your space & work on your booking page (up to 6 photos).")+'</small></div><span class="status" id="brandingGalleryCount">'+window.__bookeiGalleryDraft.length+'/6</span></div>'+
+        '<input type="file" id="brandingGalleryInput" accept="image/png,image/jpeg,image/webp" multiple>'+
+        '<div class="branding-gallery-grid" id="brandingGalleryGrid">'+window.__bookeiGalleryDraft.map((src,idx)=>'<div class="branding-gallery-thumb"><img src="'+escapeHTML(src)+'" alt="Foto '+(idx+1)+'"><button type="button" data-action="remove-gallery-img" data-idx="'+idx+'" aria-label="Remover foto">×</button></div>').join("")+'</div>'+
+       '</div>'+
+      '</div>'+
       '<div class="branding-booking-options">'+
        '<label class="toggle-card"><span class="toggle-card-copy"><strong>'+t("Confirmar reserva enviando mensagem no WhatsApp","Potwierdzenie rezerwacji wiadomością WhatsApp","Confirm booking via WhatsApp message")+'</strong><small>'+t("Exibe o botão com mensagem pronta para o cliente confirmar direto no seu WhatsApp cadastrado acima.","Pokazuje przycisk z gotową wiadomością potwierdzającą wizytę na Twój WhatsApp.","Shows a pre-filled WhatsApp confirmation button using your phone number above.")+'</small></span><span class="ui-switch"><input type="checkbox" name="whatsappConfirmEnabled" '+(branding.whatsappConfirmEnabled!==false?'checked':'')+'></span></label>'+
        '<label class="toggle-card"><span class="toggle-card-copy"><strong>'+t("Exigir sinal (%) para confirmação de reserva","Wymagaj zadatku (%) do potwierdzenia rezerwacji","Require deposit (%) to confirm booking")+'</strong><small>'+t("Calcula automaticamente o valor do sinal sobre o serviço e registra o agendamento como pendente até você confirmar.","Automatycznie wylicza kwotę zadatku od ceny usługi i oznacza wizytę jako oczekującą na potwierdzenie.","Automatically calculates the deposit amount from the service price and marks the booking pending until confirmed.")+'</small></span><span class="ui-switch"><input type="checkbox" name="depositEnabled" id="brandingDepositToggle" '+(branding.depositEnabled?'checked':'')+'></span></label>'+
@@ -1186,20 +1206,30 @@ document.addEventListener("submit",async e=>{
   let logoDataUrl=form.dataset.currentLogo||"";
   const file=form.elements.logo.files?.[0];
   if(file){
-   if(!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size>180*1024)throw new Error("Escolha um logotipo PNG, JPG ou WebP de até 180 KB.");
-   logoDataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(new Error("Não foi possível ler o logotipo."));reader.readAsDataURL(file);});
+   if(!["image/png","image/jpeg","image/webp"].includes(file.type))throw new Error("Escolha um logotipo PNG, JPG ou WebP.");
+   logoDataUrl=await compressImageToDataUrl(file,{maxDim:480,maxBytes:220000,keepPngIfSmall:true});
   }
   const depositEnabled=Boolean(form.elements.depositEnabled?.checked);
   const depositPercent=depositEnabled?Math.min(100,Math.max(5,Math.round(Number(values.get("depositPercent")||30)))):0;
+  const bgMode=["default","color","image"].includes(String(values.get("bgMode")||"default"))?String(values.get("bgMode")||"default"):"default";
+  const bgColor=String(values.get("bgColor")||"#0d2230");
+  const bgImageDataUrl=typeof window.__bookeiBgImageDraft==="string"?window.__bookeiBgImageDraft:"";
+  const galleryImages=Array.isArray(window.__bookeiGalleryDraft)?window.__bookeiGalleryDraft.slice(0,6):[];
   const branding={
    name:String(values.get("name")||"").trim(),
    bio:String(values.get("bio")||"").trim(),
    location:String(values.get("location")||"").trim(),
    phone:String(values.get("phone")||"").trim(),
+   instagram:String(values.get("instagram")||"").trim(),
+   facebook:String(values.get("facebook")||"").trim(),
    description:String(values.get("description")||"").trim(),
    logoDataUrl,
    primaryColor:String(values.get("primaryColor")||"#6366f1"),
    accentColor:String(values.get("accentColor")||"#14b8a6"),
+   bgMode,
+   bgColor,
+   bgImageDataUrl,
+   galleryImages,
    layout:String(values.get("layout")||"classic"),
    defaultBookingFlow:String(values.get("defaultBookingFlow")||"pro")==="date"?"date":"pro",
    whatsappConfirmEnabled:Boolean(form.elements.whatsappConfirmEnabled?.checked),
@@ -1222,7 +1252,26 @@ document.addEventListener("click",async e=>{
   if(form){
    if(form.elements.primaryColor)form.elements.primaryColor.value="#6366f1";
    if(form.elements.accentColor)form.elements.accentColor.value="#14b8a6";
+   if(form.elements.bgMode)form.elements.bgMode.value="default";
+   if(form.elements.bgColor)form.elements.bgColor.value="#0d2230";
+   const colorWrap=document.getElementById("brandingBgColorWrap");if(colorWrap)colorWrap.hidden=true;
+   const imgWrap=document.getElementById("brandingBgImageWrap");if(imgWrap)imgWrap.hidden=true;
    toast(t("Cores originais Bookei restauradas. Clique em Salvar para aplicar.","Przywrócono domyślne kolory Bookei. Kliknij Zapisz.","Original Bookei colors restored. Click Save to apply."));
+  }
+  return;
+ }
+ if(button.dataset.action==="remove-bg-image"){
+  window.__bookeiBgImageDraft="";
+  const prev=document.getElementById("brandingBgPreview");
+  if(prev)prev.innerHTML='<span>'+t("Nenhuma imagem selecionada (redimensionada automaticamente)","Brak zdjęcia w tle (optymalizowane automatycznie)","No image selected (auto-resized)")+'</span>';
+  const inp=document.getElementById("brandingBgImageInput");if(inp)inp.value="";
+  return;
+ }
+ if(button.dataset.action==="remove-gallery-img"){
+  const idx=Number(button.dataset.idx);
+  if(Array.isArray(window.__bookeiGalleryDraft)&&idx>=0&&idx<window.__bookeiGalleryDraft.length){
+   window.__bookeiGalleryDraft.splice(idx,1);
+   renderBrandingGalleryDraft();
   }
   return;
  }
@@ -1646,7 +1695,114 @@ document.addEventListener("change",e=>{if(e.target.matches('#professionalSchedul
 document.addEventListener("submit",e=>{if(e.target.id==="companyScheduleForm"){e.preventDefault();const f=e.target,next={};for(let d=0;d<7;d++){if(!f.elements["open-"+d].checked){next[d]=[];continue;}const s=f.elements["start-"+d].value,en=f.elements["end-"+d].value,bs=f.elements["break-start-"+d].value,be=f.elements["break-end-"+d].value;if(!s||!en||s>=en){toast("Verifique abertura e encerramento.");return;}if((bs&&!be)||(!bs&&be)||(bs&&!(s<bs&&bs<be&&be<en))){toast("O intervalo deve estar dentro do funcionamento.");return;}const s2=f.elements["start2-"+d].value,e2=f.elements["end2-"+d].value,periods=[{start:s,end:en,breaks:bs?[{start:bs,end:be}]:[]}];if((s2&&!e2)||(!s2&&e2)|| (s2&&s2>=e2)){toast("Verifique o segundo período.");return;}if(s2){if(s2<en){toast("O segundo período deve começar após o primeiro.");return;}periods.push({start:s2,end:e2,breaks:[]});}next[d]=periods;}state.companySchedule=next;persistDemoState();render();toast("Horário da empresa atualizado nesta demonstração.");}else if(e.target.id==="exceptionForm"){e.preventDefault();state.exceptions.push({date:e.target.elements.date.value,label:e.target.elements.label.value.trim()});persistDemoState();render();toast("Exceção adicionada.");}});
 document.addEventListener("change",e=>{if(e.target.matches('input[type="checkbox"][name^="open-"]'))e.target.closest(".schedule-edit-row").querySelectorAll('input[type="time"]').forEach(x=>x.disabled=!e.target.checked);});
 document.addEventListener("click",e=>{const remove=e.target.closest('[data-action="remove-exception"]');if(remove){state.exceptions.splice(Number(remove.dataset.index),1);persistDemoState();render();return;}const nav=e.target.closest("[data-view]");if(nav){state.view=nav.dataset.view;state.query="";render();document.getElementById("sidebar").classList.remove("open");return;}const action=e.target.closest("[data-action]")?.dataset.action;if(!action)return;if(action==="new-appointment"){if(firebaseMode)openFirebaseAppointmentModal();else modal();}else if(action==="week-prev"){state.weekOffset--;render();}else if(action==="week-next"){state.weekOffset++;render();}else if(action==="week-current"){state.weekOffset=0;render();}else if(action==="today"){state.weekOffset=0;state.view="calendar";render();}else if(action==="preview")toast("A página pública será disponibilizada após a implementação do backend.");});
-document.addEventListener("change",e=>{if(e.target.id==="brandingDepositToggle"){const box=document.getElementById("brandingDepositConfig");if(box)box.hidden=!e.target.checked;}if(e.target.id==="calendarProfessional"){state.calendarProfessional=e.target.value;render();}});
+function compressImageToDataUrl(file,{maxDim=1000,maxBytes=150000,keepPngIfSmall=false}={}){
+ return new Promise((resolve,reject)=>{
+  const reader=new FileReader();
+  reader.onerror=()=>reject(new Error("Não foi possível ler a imagem."));
+  reader.onload=()=>{
+   const raw=String(reader.result||"");
+   if(keepPngIfSmall&&file.type==="image/png"&&raw.length<=maxBytes){resolve(raw);return;}
+   const img=new Image();
+   img.onerror=()=>reject(new Error("Formato de imagem inválido."));
+   img.onload=()=>{
+    let w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;
+    if(w>maxDim||h>maxDim){
+     const scale=maxDim/Math.max(w,h);
+     w=Math.max(1,Math.round(w*scale));
+     h=Math.max(1,Math.round(h*scale));
+    }
+    const canvas=document.createElement("canvas");
+    canvas.width=w;canvas.height=h;
+    const ctx=canvas.getContext("2d");
+    ctx.drawImage(img,0,0,w,h);
+    let out="";
+    for(const q of [0.82,0.72,0.62,0.50,0.40]){
+     out=canvas.toDataURL("image/jpeg",q);
+     if(out.length<=maxBytes)break;
+    }
+    if(out.length>maxBytes){
+     const shrink=Math.sqrt(maxBytes/out.length)*0.9;
+     canvas.width=Math.max(120,Math.round(w*shrink));
+     canvas.height=Math.max(120,Math.round(h*shrink));
+     ctx.drawImage(img,0,0,canvas.width,canvas.height);
+     out=canvas.toDataURL("image/jpeg",0.68);
+    }
+    resolve(out);
+   };
+   img.src=raw;
+  };
+  reader.readAsDataURL(file);
+ });
+}
+function renderBrandingGalleryDraft(){
+ const grid=document.getElementById("brandingGalleryGrid");
+ const badge=document.getElementById("brandingGalleryCount");
+ const list=Array.isArray(window.__bookeiGalleryDraft)?window.__bookeiGalleryDraft:[];
+ if(badge)badge.textContent=list.length+"/6";
+ if(grid){
+  grid.innerHTML=list.map((src,idx)=>'<div class="branding-gallery-thumb"><img src="'+escapeHTML(src)+'" alt="Foto '+(idx+1)+'"><button type="button" data-action="remove-gallery-img" data-idx="'+idx+'" aria-label="Remover foto">×</button></div>').join("");
+ }
+}
+function normalizeSocialUrl(value,network){
+ const raw=String(value||"").trim();
+ if(!raw)return "";
+ if(/^https?:\/\//i.test(raw)){
+  try{
+   const u=new URL(raw);
+   const host=u.hostname.toLowerCase();
+   if(network==="instagram"&&(host.includes("instagram.com")||host.includes("instagr.am")))return u.toString();
+   if(network==="facebook"&&(host.includes("facebook.com")||host.includes("fb.com")||host.includes("fb.me")))return u.toString();
+  }catch{return "";}
+  return "";
+ }
+ const handle=raw.replace(/^@+/,"").replace(/^\/+|\/+$/g,"").replace(/\s+/g,"");
+ if(!handle)return "";
+ return network==="instagram"?("https://instagram.com/"+encodeURIComponent(handle)):("https://facebook.com/"+encodeURIComponent(handle));
+}
+function isLightHexColor(hex){
+ if(!/^#[0-9a-fA-F]{6}$/.test(hex||""))return false;
+ const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);
+ return (0.299*r+0.587*g+0.114*b)/255>0.62;
+}
+document.addEventListener("change",async e=>{
+ if(e.target.id==="brandingBgModeSelect"){
+  const mode=e.target.value;
+  const cw=document.getElementById("brandingBgColorWrap");if(cw)cw.hidden=mode!=="color";
+  const iw=document.getElementById("brandingBgImageWrap");if(iw)iw.hidden=mode!=="image";
+ }
+ if(e.target.id==="brandingBgImageInput"){
+  const file=e.target.files?.[0];
+  if(!file)return;
+  if(!["image/png","image/jpeg","image/webp"].includes(file.type)){toast(t("Escolha uma imagem PNG, JPG ou WebP.","Wybierz obraz PNG, JPG lub WebP.","Choose a PNG, JPG, or WebP image."));return;}
+  try{
+   const dataUrl=await compressImageToDataUrl(file,{maxDim:1200,maxBytes:210000});
+   window.__bookeiBgImageDraft=dataUrl;
+   const prev=document.getElementById("brandingBgPreview");
+   if(prev)prev.innerHTML='<img src="'+escapeHTML(dataUrl)+'" alt="Fundo"><button type="button" class="secondary-btn" data-action="remove-bg-image">'+t("Remover","Usuń","Remove")+'</button>';
+   toast(t("Imagem de fundo otimizada! Clique em Salvar para aplicar.","Zdjęcie tła gotowe! Kliknij Zapisz.","Background image ready! Click Save to apply."));
+  }catch(err){toast(err.message||"Erro ao processar imagem.");}
+ }
+ if(e.target.id==="brandingGalleryInput"){
+  const files=Array.from(e.target.files||[]);
+  if(!files.length)return;
+  if(!Array.isArray(window.__bookeiGalleryDraft))window.__bookeiGalleryDraft=[];
+  const slotsLeft=Math.max(0,6-window.__bookeiGalleryDraft.length);
+  if(slotsLeft===0){toast(t("Limite de 6 fotos atingido. Remova uma foto para adicionar outra.","Limit 6 zdjęć osiągnięty. Usuń jedno, aby dodać nowe.","Maximum 6 photos reached. Remove one to add another."));e.target.value="";return;}
+  const batch=files.slice(0,slotsLeft);
+  try{
+   for(const f of batch){
+    if(!["image/png","image/jpeg","image/webp"].includes(f.type))continue;
+    const dataUrl=await compressImageToDataUrl(f,{maxDim:900,maxBytes:105000});
+    window.__bookeiGalleryDraft.push(dataUrl);
+   }
+   renderBrandingGalleryDraft();
+   toast(t("Fotos adicionadas à galeria! Clique em Salvar personalização.","Zdjęcia dodane do galerii! Kliknij Zapisz zmiany.","Photos added to gallery! Click Save branding."));
+  }catch(err){toast(err.message||"Erro ao processar foto.");}
+  e.target.value="";
+ }
+ if(e.target.id==="brandingDepositToggle"){const box=document.getElementById("brandingDepositConfig");if(box)box.hidden=!e.target.checked;}
+ if(e.target.id==="calendarProfessional"){state.calendarProfessional=e.target.value;render();}
+});
 document.addEventListener("input",e=>{if(e.target.id==="search"){state.query=e.target.value;const pos=e.target.selectionStart;render();const input=document.getElementById("search");input?.focus();input?.setSelectionRange(pos,pos);}});
 document.addEventListener("submit",e=>{if(e.target.id!=="professionalExceptionForm")return;e.preventDefault();const f=e.target,date=f.elements.date.value,endDate=f.elements.endDate.value||date,professional=f.elements.professional.value,label=f.elements.label.value.trim();if(endDate<date){toast("A data final deve ser igual ou posterior à inicial.");return;}if(state.professionalExceptions.some(x=>x.professional===professional&&date<=(x.endDate||x.date)&&endDate>=x.date)){toast("Já existe uma ausência sobreposta para este profissional.");return;}state.professionalExceptions.push({professional,date,endDate,label});persistDemoState();render();toast("Ausência adicionada à agenda.");});
 document.addEventListener("click",e=>{const b=e.target.closest('[data-action="remove-prof-exception"]');if(!b)return;state.professionalExceptions.splice(Number(b.dataset.index),1);persistDemoState();render();});
@@ -1689,6 +1845,12 @@ async function initPublicCustomerBooking(slug){
   const branding=tenant.branding||{};
   const primary=/^#[0-9a-fA-F]{6}$/.test(branding.primaryColor||"")?branding.primaryColor:"#6366f1";
   const accent=/^#[0-9a-fA-F]{6}$/.test(branding.accentColor||"")?branding.accentColor:"#14b8a6";
+  const bgMode=["default","color","image"].includes(branding.bgMode)?branding.bgMode:"default";
+  const bgColor=/^#[0-9a-fA-F]{6}$/.test(branding.bgColor||"")?branding.bgColor:"#0d2230";
+  const bgImage=typeof branding.bgImageDataUrl==="string"&&/^data:image\/(png|jpeg|webp);base64,/.test(branding.bgImageDataUrl)?branding.bgImageDataUrl:"";
+  const galleryImages=Array.isArray(branding.galleryImages)?branding.galleryImages.filter(x=>typeof x==="string"&&/^data:image\/(png|jpeg|webp);base64,/.test(x)).slice(0,6):[];
+  const instagramUrl=normalizeSocialUrl(branding.instagram,"instagram");
+  const facebookUrl=normalizeSocialUrl(branding.facebook,"facebook");
   const publicName=branding.name||tenant.name;
   const publicBio=String(branding.bio||"").trim();
   const publicDesc=String(branding.description||"").trim();
@@ -1735,6 +1897,7 @@ async function initPublicCustomerBooking(slug){
    mode:branding.defaultBookingFlow==="date"?"date":"pro",
    step:1, // 1..4, 5=confirmed
    aboutOpen:false,
+   lightboxIdx:-1,
    proId:pros[0]?.id||"",
    serviceId:services[0]?.id||"",
    date:initialDate,
@@ -2018,16 +2181,39 @@ async function initPublicCustomerBooking(slug){
     ?`<div class="mb-dots">${[1,2,3,4].map(n=>`<span class="mb-dot${n===mb.step?" is-active":n<mb.step?" is-done":""}"></span>`).join("")}</div>`
     :"";
 
-   content.innerHTML=`<main class="mb-stage" style="--mb-primary:${primary};--mb-accent:${accent};">
+   const isLightBg=bgMode==="color"&&isLightHexColor(bgColor);
+   const stageClasses="mb-stage"+(bgMode==="color"?" is-custom-color":"")+(bgMode==="image"&&bgImage?" is-custom-image":"")+(isLightBg?" is-light-bg":"");
+   const stageStyle=`--mb-primary:${primary};--mb-accent:${accent};--mb-bg:${bgColor};`+(bgMode==="image"&&bgImage?`background-image:linear-gradient(180deg,rgba(8,14,28,.66),rgba(8,14,28,.82)),url(${bgImage});`:"");
+   const igIcon='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>';
+   const fbIcon='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>';
+   const socialPillsHtml=(instagramUrl||facebookUrl)
+    ?`<div class="mb-socials">${instagramUrl?`<a class="mb-social-pill" href="${escapeHTML(instagramUrl)}" target="_blank" rel="noopener noreferrer">${igIcon}<span>Instagram</span></a>`:""}${facebookUrl?`<a class="mb-social-pill" href="${escapeHTML(facebookUrl)}" target="_blank" rel="noopener noreferrer">${fbIcon}<span>Facebook</span></a>`:""}</div>`
+    :"";
+   const galleryStripHtml=galleryImages.length
+    ?`<section class="mb-gallery-card"><div class="mb-gallery-head"><strong>${pubT("Galeria de fotos","Galeria zdjęć","Photo gallery")}</strong><small>${galleryImages.length} ${galleryImages.length===1?pubT("foto","zdjęcie","photo"):pubT("fotos","zdjęć","photos")}</small></div><div class="mb-gallery-strip">${galleryImages.map((src,i)=>`<button type="button" class="mb-gallery-item" data-mb-lightbox="${i}" aria-label="${pubT("Abrir foto","Otwórz zdjęcie","Open photo")} ${i+1}"><img src="${escapeHTML(src)}" alt="${escapeHTML(publicName)} ${i+1}"></button>`).join("")}</div></section>`
+    :"";
+   const lightboxHtml=(mb.lightboxIdx>=0&&mb.lightboxIdx<galleryImages.length)
+    ?`<div class="mb-lightbox" data-mb-lightbox-close role="dialog" aria-modal="true">
+       <button type="button" class="mb-lb-close" data-mb-lightbox-close aria-label="${pubT("Fechar","Zamknij","Close")}">×</button>
+       ${galleryImages.length>1?`<button type="button" class="mb-lb-nav is-prev" data-mb-lightbox-step="-1" aria-label="${pubT("Anterior","Poprzednie","Previous")}">‹</button>`:""}
+       <img src="${escapeHTML(galleryImages[mb.lightboxIdx])}" alt="${escapeHTML(publicName)} ${mb.lightboxIdx+1}">
+       ${galleryImages.length>1?`<button type="button" class="mb-lb-nav is-next" data-mb-lightbox-step="1" aria-label="${pubT("Próxima","Następne","Next")}">›</button>`:""}
+       <span class="mb-lb-counter">${mb.lightboxIdx+1} / ${galleryImages.length}</span>
+      </div>`
+    :"";
+
+   content.innerHTML=`<main class="${stageClasses}" style="${stageStyle}">
     <div class="mb-shell">
      <header class="mb-profile">
       ${logo?`<div class="mb-logo-wrap"><img src="${escapeHTML(logo)}" alt="Logo ${escapeHTML(publicName)}"></div>`:`<div class="mb-logo-fallback">${escapeHTML(nameInitials)}</div>`}
       <h1>${escapeHTML(publicName)}</h1>
       ${publicBio?`<p class="mb-bio">${escapeHTML(publicBio)}</p>`:""}
-      ${hasAbout?`<div class="mb-about-wrap">
-       <button type="button" class="mb-about-toggle" data-mb-toggle-about>ⓘ ${mb.aboutOpen?pubT("Ocultar informações","Ukryj informacje","Hide details"):pubT("Sobre a empresa","O firmie","About us")} <span>${mb.aboutOpen?"▲":"▼"}</span></button>
-       ${mb.aboutOpen?`<div class="mb-about-panel">${publicDesc?`<p>${escapeHTML(publicDesc)}</p>`:""}<div class="mb-about-meta">${publicLoc?`<span>📍 ${escapeHTML(publicLoc)}</span>`:""}${publicPhone?`<span>💬 ${escapeHTML(publicPhone)}</span>`:""}</div></div>`:""}
-      </div>`:""}
+      <div class="mb-profile-pills">
+       ${hasAbout?`<button type="button" class="mb-about-toggle" data-mb-toggle-about>ⓘ ${mb.aboutOpen?pubT("Ocultar","Ukryj","Hide"):pubT("Sobre a empresa","O firmie","About us")} <span>${mb.aboutOpen?"▲":"▼"}</span></button>`:""}
+       ${galleryImages.length?`<button type="button" class="mb-about-toggle" data-mb-lightbox="0">📷 ${pubT("Fotos","Zdjęcia","Photos")} (${galleryImages.length})</button>`:""}
+      </div>
+      ${socialPillsHtml}
+      ${hasAbout&&mb.aboutOpen?`<div class="mb-about-panel">${publicDesc?`<p>${escapeHTML(publicDesc)}</p>`:""}<div class="mb-about-meta">${publicLoc?`<span>📍 ${escapeHTML(publicLoc)}</span>`:""}${publicPhone?`<span>💬 ${escapeHTML(publicPhone)}</span>`:""}</div></div>`:""}
      </header>
      ${mb.step<=4?`<div class="mb-flow-switch">
       <button type="button" class="mb-flow-btn${mb.mode==="pro"?" is-active-pro":""}" data-mb-mode="pro"><span>1</span> ${pubT("Por profissional","Według specjalisty","Professional first")}</button>
@@ -2039,12 +2225,22 @@ async function initPublicCustomerBooking(slug){
       <p>${escapeHTML(stepSub)}</p>
      </div>`:""}
      <section class="mb-sheet">${sheetHtml}</section>
+     ${galleryStripHtml}
      <footer class="mb-foot">${dotsHtml}<div class="mb-brand-foot"><i></i> bookei.app.br</div></footer>
     </div>
+    ${lightboxHtml}
    </main>`;
 
    // Bind interactive listeners
    content.querySelector("[data-mb-toggle-about]")?.addEventListener("click",()=>{mb.aboutOpen=!mb.aboutOpen;renderMobileBooking();});
+   content.querySelectorAll("[data-mb-lightbox]").forEach(btn=>btn.addEventListener("click",()=>{mb.lightboxIdx=Number(btn.dataset.mbLightbox||0);renderMobileBooking();}));
+   content.querySelectorAll("[data-mb-lightbox-close]").forEach(el=>el.addEventListener("click",ev=>{if(ev.target===el||el.classList.contains("mb-lb-close")){mb.lightboxIdx=-1;renderMobileBooking();}}));
+   content.querySelectorAll("[data-mb-lightbox-step]").forEach(btn=>btn.addEventListener("click",ev=>{
+    ev.stopPropagation();
+    const delta=Number(btn.dataset.mbLightboxStep||0);
+    mb.lightboxIdx=(mb.lightboxIdx+delta+galleryImages.length)%galleryImages.length;
+    renderMobileBooking();
+   }));
    content.querySelectorAll("[data-mb-mode]").forEach(btn=>btn.addEventListener("click",()=>{
     const nextMode=btn.dataset.mbMode;
     if(nextMode===mb.mode&&mb.step===1)return;

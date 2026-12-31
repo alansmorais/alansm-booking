@@ -102,6 +102,12 @@ test("onboarding: updateTenantBranding saves branding without double-decoding Fi
           phone: "+5512982084602",
           primaryColor: "#6366f1",
           accentColor: "#14b8a6",
+          bgMode: "color",
+          bgColor: "#101d3b",
+          bgImageDataUrl: "data:image/png;base64,iVBORw0KGgo=",
+          galleryImages: ["data:image/png;base64,iVBORw0KGgo=", "data:image/jpeg;base64,/9j/4AAQSkZJRg=="],
+          instagram: "@bookeioficial",
+          facebook: "https://facebook.com/bookeioficial",
           layout: "classic",
           defaultBookingFlow: "date",
           whatsappConfirmEnabled: true,
@@ -116,6 +122,11 @@ test("onboarding: updateTenantBranding saves branding without double-decoding Fi
     assert.equal(res.ok, true);
     assert.equal(res.branding.name, "Admin Bookei");
     assert.equal(res.branding.bio, "Estética e bem-estar");
+    assert.equal(res.branding.bgMode, "color");
+    assert.equal(res.branding.bgColor, "#101d3b");
+    assert.equal(res.branding.galleryImages.length, 2);
+    assert.equal(res.branding.instagram, "@bookeioficial");
+    assert.equal(res.branding.facebook, "https://facebook.com/bookeioficial");
     assert.equal(res.branding.defaultBookingFlow, "date");
     assert.equal(res.branding.depositEnabled, true);
     assert.equal(res.branding.depositPercent, 30);

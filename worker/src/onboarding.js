@@ -269,6 +269,13 @@ export async function updateTenantBranding(claims, input, env) {
   const logoDataUrl = typeof source.logoDataUrl === "string" && source.logoDataUrl.length <= 240000 ? source.logoDataUrl : "";
   const primaryColor = text(source.primaryColor, 7) || "#6366f1";
   const accentColor = text(source.accentColor, 7) || "#14b8a6";
+  const bgMode = ["default", "color", "image"].includes(source.bgMode) ? source.bgMode : "default";
+  const bgColor = text(source.bgColor, 7) || "#0d2230";
+  const bgImageDataUrl = typeof source.bgImageDataUrl === "string" ? source.bgImageDataUrl : "";
+  const rawGallery = Array.isArray(source.galleryImages) ? source.galleryImages : [];
+  const galleryImages = rawGallery.filter((item) => typeof item === "string" && item.length > 0).slice(0, 6);
+  const instagram = text(source.instagram, 160);
+  const facebook = text(source.facebook, 160);
   const layout = ["classic", "editorial", "minimal"].includes(source.layout) ? source.layout : "classic";
   const defaultBookingFlow = source.defaultBookingFlow === "date" ? "date" : "pro";
   const whatsappConfirmEnabled = source.whatsappConfirmEnabled !== false;
@@ -279,9 +286,23 @@ export async function updateTenantBranding(claims, input, env) {
     : 0;
   const depositPixKey = text(source.depositPixKey, 120);
   const depositNote = text(source.depositNote, 240);
-  if (!tenantId || tenantId.includes("/") || (source.logoDataUrl && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(logoDataUrl)) ||
-      !/^#[0-9a-fA-F]{6}$/.test(primaryColor) || !/^#[0-9a-fA-F]{6}$/.test(accentColor)) {
+  const imgDataRe = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+  if (!tenantId || tenantId.includes("/") || (source.logoDataUrl && !imgDataRe.test(logoDataUrl)) ||
+      !/^#[0-9a-fA-F]{6}$/.test(primaryColor) || !/^#[0-9a-fA-F]{6}$/.test(accentColor) || !/^#[0-9a-fA-F]{6}$/.test(bgColor)) {
     throw fail("invalid-argument", "Confira o logotipo e as cores escolhidas.");
+  }
+  if (bgImageDataUrl && (!imgDataRe.test(bgImageDataUrl) || bgImageDataUrl.length > 240000)) {
+    throw fail("invalid-argument", "A imagem de fundo deve ser PNG, JPG ou WebP (máx. 180 KB após otimização).");
+  }
+  let galleryTotalBytes = 0;
+  for (const img of galleryImages) {
+    if (!imgDataRe.test(img) || img.length > 180000) {
+      throw fail("invalid-argument", "Cada foto da galeria deve ser PNG, JPG ou WebP (máx. 135 KB após otimização).");
+    }
+    galleryTotalBytes += img.length;
+  }
+  if (galleryTotalBytes > 680000) {
+    throw fail("invalid-argument", "A galeria ultrapassou o limite total de tamanho. Remova uma foto ou use imagens menores.");
   }
   if (depositEnabled && (!Number.isInteger(depositPercent) || depositPercent < 5 || depositPercent > 100)) {
     throw fail("invalid-argument", "O percentual do sinal para confirmação deve ser entre 5% e 100%.");
@@ -303,14 +324,15 @@ export async function updateTenantBranding(claims, input, env) {
     }
     const branding = {
       name, bio, description, location, phone, logoDataUrl,
-      primaryColor, accentColor, layout,
+      primaryColor, accentColor, bgMode, bgColor, bgImageDataUrl,
+      galleryImages, instagram, facebook, layout,
       defaultBookingFlow, whatsappConfirmEnabled,
       depositEnabled, depositPercent, depositPixKey, depositNote
     };
     tx.transform("tenants/" + tenantId, { publicBranding: branding, updatedBy: claims.sub }, ["updatedAt"], { merge: true });
     tx.transform("tenants/" + tenantId + "/auditLog/" + crypto.randomUUID().replace(/-/g, ""), {
       tenantId, actorUid: claims.sub, action: "tenant.public_branding_updated",
-      resourceType: "tenant", resourceId: tenantId, layout, hasLogo: Boolean(logoDataUrl), depositEnabled, depositPercent
+      resourceType: "tenant", resourceId: tenantId, layout, bgMode, galleryCount: galleryImages.length, hasLogo: Boolean(logoDataUrl), depositEnabled, depositPercent
     }, ["createdAt"]);
     await tx.commit();
     return { ok: true, branding };
