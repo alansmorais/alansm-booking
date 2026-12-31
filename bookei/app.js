@@ -2226,7 +2226,7 @@ async function initPublicCustomerBooking(slug){
      </div>`:""}
      <section class="mb-sheet">${sheetHtml}</section>
      ${galleryStripHtml}
-     <footer class="mb-foot">${dotsHtml}<div class="mb-brand-foot"><i></i> bookei.app.br</div></footer>
+     <footer class="mb-foot">${dotsHtml}<a class="mb-brand-foot" href="https://bookei.app.br/" target="_blank" rel="noopener"><i></i> bookei.app.br by Alan SM Solutions</a></footer>
     </div>
     ${lightboxHtml}
    </main>`;
