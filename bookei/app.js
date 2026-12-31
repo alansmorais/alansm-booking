@@ -661,13 +661,19 @@ function renderFirebaseView(){
      const cName = a.clientName || (a.clientId?t("Cliente","Klient","Client")+" · "+a.clientId.slice(0,7):t("Cliente não identificado","Klient anonimowy","Guest client"));
      const hasIntake=(Array.isArray(a.intakeAnswers)&&a.intakeAnswers.length>0)||Boolean(a.consentAcceptedAt);
      const notesBtn='<button class="secondary-btn" style="padding:4px 8px;font-size:10px;" data-action="open-appointment-notes" data-id="'+escapeHTML(a.id)+'">'+(hasIntake?t("Ficha ✓","Ankieta ✓","Intake ✓"):t("Notas","Notatki","Notes"))+'</button>';
+     const depositTag=a.depositRequired
+       ?'<div style="margin-top:4px;font-size:10px;color:#916a1b;font-weight:700;">'+t("Sinal","Zadatek","Deposit")+' '+escapeHTML(a.depositPercent)+'% · '+escapeHTML(money(a.depositAmountMinor,a.currency))+'</div>'
+       :'';
+     const confirmBtn=a.status==="pending"
+       ?'<button class="primary-btn" style="padding:4px 8px;font-size:10px;" data-action="update-appointment-status" data-id="'+escapeHTML(a.id)+'" data-status="confirmed">✓ '+t("Confirmar","Potwierdź","Confirm")+'</button> '
+       :'';
      return [
        "<strong>"+escapeHTML(dateTime(a))+"</strong>",
        escapeHTML(cName),
        escapeHTML(serviceName(a.serviceId)),escapeHTML(proName(a.professionalId)),
-       '<span class="status '+(a.status==="cancelled"?"cancelled":a.status==="pending"?"pending":"")+'">'+escapeHTML(statusLabel[a.status]||a.status)+'</span>',
+       '<span class="status '+(a.status==="cancelled"?"cancelled":a.status==="pending"?"pending":"")+'">'+escapeHTML(statusLabel[a.status]||a.status)+'</span>'+depositTag,
        isTerminal ? notesBtn+' <small style="color:#8a94a5;">'+t("Finalizado","Zakończona","Closed")+'</small>' :
-         (notesBtn+' '+
+         (confirmBtn+notesBtn+' '+
           '<button class="secondary-btn" style="padding:4px 8px;font-size:10px;" data-action="update-appointment-status" data-id="'+escapeHTML(a.id)+'" data-status="completed">'+t("Concluir","Zakończ","Complete")+'</button> '+
           '<button class="secondary-btn" style="padding:4px 8px;font-size:10px;" data-action="update-appointment-status" data-id="'+escapeHTML(a.id)+'" data-status="no_show">'+t("Não compareceu","Nieobecność","No-show")+'</button> '+
           '<button class="secondary-btn" style="padding:4px 8px;font-size:10px;" data-action="cancel-firebase-appointment" data-id="'+escapeHTML(a.id)+'">'+t("Cancelar","Anuluj","Cancel")+'</button>')
@@ -766,8 +772,8 @@ function renderFirebaseView(){
      tableHtml([t("DATA / HORÁRIO","DATA / GODZINA","DATE / TIME"),t("CLIENTE","KLIENT","CLIENT"),t("SERVIÇO","USŁUGA","SERVICE"),t("PROFISSIONAL","SPECJALISTA","PRACTITIONER"),t("ESTADO","STATUS","STATUS"),t("AÇÕES","AKCJE","ACTIONS")],rowItems.filter(r=>r.join(" ").toLowerCase().includes(state.query.toLowerCase())));
    }else if(state.view==="professionals"){
     body=heading(t("Profissionais","Specjaliści","Practitioners"),t("Cadastre, edite ou desative membros da equipa.","Dodawaj, edytuj lub dezaktywuj członków zespołu.","Add, edit, or deactivate practitioners in your clinic."))+
-     '<div class="panel settings-card"><form id="firebaseProfessionalForm" class="form-grid"><input type="hidden" name="itemId"><label>'+t("Nome","Imię i nazwisko","Name")+'<input name="name" required minlength="2" maxlength="100"></label><label>'+t("Cor","Kolor","Calendar color")+'<input name="color" type="color" value="#336699"></label><button class="primary-btn" type="submit">'+t("Guardar profissional","Zapisz specjalistę","Save practitioner")+'</button><button class="secondary-btn" type="button" data-action="clear-catalog-form">'+t("Limpar","Wyczyść","Clear")+'</button></form></div>'+
-     tableHtml([t("PROFISSIONAL","SPECJALISTA","PRACTITIONER"),t("ESTADO","STATUS","STATUS"),t("AÇÕES","AKCJE","ACTIONS")],pros.map(p=>["<strong>"+escapeHTML(p.name)+"</strong>",'<span class="status">'+escapeHTML(p.status==="active"?t("Ativo","Aktywny","Active"):(p.status||t("Ativo","Aktywny","Active")))+'</span>','<button class="secondary-btn" data-action="edit-catalog" data-kind="professional" data-id="'+escapeHTML(p.id)+'" data-name="'+escapeHTML(p.name)+'" data-color="'+escapeHTML(p.color||"#336699")+'">'+t("Editar","Edytuj","Edit")+'</button> <button class="secondary-btn" data-action="deactivate-catalog" data-kind="professional" data-id="'+escapeHTML(p.id)+'">'+t("Desativar","Dezaktywuj","Deactivate")+'</button>']));
+     '<div class="panel settings-card"><form id="firebaseProfessionalForm" class="form-grid"><input type="hidden" name="itemId"><label>'+t("Nome","Imię i nazwisko","Name")+'<input name="name" required minlength="2" maxlength="100"></label><label>'+t("Bio / especialidade (opcional)","Bio / specjalizacja (opcjonalnie)","Bio / specialty (optional)")+'<input name="bio" maxlength="120" placeholder="'+t("Ex.: Especialista em cortes clássicos e barba","Np. Specjalista od strzyżeń i brody","e.g. Sports physiotherapist · 8 yrs exp.")+'"></label><label>'+t("Cor","Kolor","Calendar color")+'<input name="color" type="color" value="#6366f1"></label><button class="primary-btn" type="submit">'+t("Guardar profissional","Zapisz specjalistę","Save practitioner")+'</button><button class="secondary-btn" type="button" data-action="clear-catalog-form">'+t("Limpar","Wyczyść","Clear")+'</button></form></div>'+
+     tableHtml([t("PROFISSIONAL","SPECJALISTA","PRACTITIONER"),t("BIO / ESPECIALIDADE","BIO / SPECJALIZACJA","BIO / SPECIALTY"),t("ESTADO","STATUS","STATUS"),t("AÇÕES","AKCJE","ACTIONS")],pros.map(p=>["<strong>"+escapeHTML(p.name)+"</strong>",escapeHTML(p.bio||"—"),'<span class="status">'+escapeHTML(p.status==="active"?t("Ativo","Aktywny","Active"):(p.status||t("Ativo","Aktywny","Active")))+'</span>','<button class="secondary-btn" data-action="edit-catalog" data-kind="professional" data-id="'+escapeHTML(p.id)+'" data-name="'+escapeHTML(p.name)+'" data-bio="'+escapeHTML(p.bio||"")+'" data-color="'+escapeHTML(p.color||"#6366f1")+'">'+t("Editar","Edytuj","Edit")+'</button> <button class="secondary-btn" data-action="deactivate-catalog" data-kind="professional" data-id="'+escapeHTML(p.id)+'">'+t("Desativar","Dezaktywuj","Deactivate")+'</button>']));
    }else if(state.view==="services"){
     const defCur=activeTenant?.currency||I18N.defaultCurrency||"PLN";
     body=heading(t("Serviços","Usługi","Services"),t("Cadastre preços e duração, edite ou desative serviços.","Dodawaj ceny i czas trwania usług, edytuj lub dezaktywuj.","Manage treatment types, durations, and fees."))+
@@ -942,11 +948,29 @@ function renderFirebaseView(){
       '<section class="panel settings-card public-link-card"><div class="panel-heading"><div><h2>'+t("Endereço público","Adres publiczny","Public link")+'</h2><p>'+t("Escolha o endereço que seus clientes vão compartilhar.","Wybierz krótki adres, który udostępnisz swoim klientom.","Choose the short link you share with clients.")+'</p></div><span class="status">'+t("Ativo","Aktywny","Active")+'</span></div>'+
       '<form id="publicSlugForm" class="public-slug-form"><div class="form-field"><label for="publicSlugInput">'+t("Seu endereço personalizado","Twój własny adres","Custom booking slug")+'</label><div class="slug-input-wrap"><span>'+escapeHTML(window.location.host+window.location.pathname+'?s=')+'</span><input id="publicSlugInput" name="slug" value="'+escapeHTML(slug)+'" minlength="3" maxlength="40" pattern="[a-z0-9]+(-[a-z0-9]+)*" required></div><small>'+t("Use letras minúsculas, números e hífens. Mínimo de 3 caracteres.","Używaj małych liter, cyfr i myślników. Minimum 3 znaki.","Use lowercase letters, numbers, and hyphens (min 3 characters).")+'</small></div><button class="primary-btn" type="submit">'+t("Salvar endereço","Zapisz adres","Save link")+'</button></form>'+
       '<div class="setting-row"><div><strong>'+t("Link para seus clientes","Link dla Twoich klientów","Shareable booking link")+'</strong><small id="publicBookingUrl">'+escapeHTML(publicUrl)+'</small></div><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="secondary-btn" data-action="copy-public-link" data-url="'+escapeHTML(publicUrl)+'">'+t("Copiar link","Kopiuj link","Copy link")+'</button><a class="primary-btn" style="text-decoration:none;" href="'+escapeHTML(publicUrl)+'" target="_blank" rel="noopener">'+t("Pré-visualizar página ↗","Podgląd strony ↗","Preview page ↗")+'</a></div></div></section>'+
-      '<section class="panel settings-card public-branding-card"><div class="panel-heading"><div><h2>'+t("Identidade da página","Wygląd strony","Branding & layout")+'</h2><p>'+t("Logo, apresentação, cores e estilo da página de agendamento.","Logo, opis firmy, kolory i styl strony rezerwacji.","Logo, clinic intro, colors, and style.")+'</p></div></div>'+
-      '<form id="publicBrandingForm" class="public-branding-form" data-current-logo="'+escapeHTML(branding.logoDataUrl||'')+'"><div class="form-grid"><div class="form-field"><label>'+t("Nome público da empresa","Publiczna nazwa firmy","Public clinic name")+'</label><input name="name" maxlength="80" value="'+escapeHTML(branding.name||currentTenant?.name||"")+'" required></div><div class="form-field"><label>'+t("Localização","Lokalizacja","Location / address")+'</label><input name="location" maxlength="160" value="'+escapeHTML(branding.location||"")+'" placeholder="'+t("Cidade, bairro ou endereço","Miasto, dzielnica lub adres","City, area, or street address")+'"></div><div class="form-field"><label>'+t("WhatsApp / telefone","Telefon / WhatsApp","Phone / WhatsApp")+'</label><input name="phone" maxlength="40" value="'+escapeHTML(branding.phone||"")+'" placeholder="'+t("+55 ...","+48 ...","+44 ...")+'"></div><div class="form-field"><label>'+t("Apresentação","Opis firmy","About your clinic")+'</label><textarea name="description" maxlength="400" rows="3" placeholder="'+t("Conte aos clientes sobre sua empresa","Opowiedz klientom o swojej firmie","Tell clients what to expect")+'">'+escapeHTML(branding.description||"")+'</textarea></div></div>'+
+      '<section class="panel settings-card public-branding-card"><div class="panel-heading"><div><h2>'+t("Identidade, WhatsApp e Sinal (%)","Wygląd, WhatsApp i Zadatek (%)","Branding, WhatsApp & Deposit (%)")+'</h2><p>'+t("Logo, bio curta, descrição, cores personalizadas, confirmação no WhatsApp e sinal percentual.","Logo, krótkie bio, opis, kolory marki, potwierdzenie WhatsApp oraz zadatek procentowy.","Logo, short bio, description, brand colors, WhatsApp confirmation, and booking deposit.")+'</p></div></div>'+
+      '<form id="publicBrandingForm" class="public-branding-form" data-current-logo="'+escapeHTML(branding.logoDataUrl||'')+'"><div class="form-grid">'+
+      '<div class="form-field"><label>'+t("Nome público da empresa","Publiczna nazwa firmy","Public business name")+'</label><input name="name" maxlength="80" value="'+escapeHTML(branding.name||currentTenant?.name||"")+'" required></div>'+
+      '<div class="form-field"><label>'+t("Bio curta (frase abaixo do nome)","Krótkie bio (pod nazwą)","Short bio (1-line tagline)")+'</label><input name="bio" maxlength="120" value="'+escapeHTML(branding.bio||"")+'" placeholder="'+t("Ex.: Estética facial e sobrancelhas · Sem fila","Np. Salon urody i stylizacja · Bez kolejek","e.g. Sports physio & recovery · Instant booking")+'"></div>'+
+      '<div class="form-field"><label>'+t("Localização","Lokalizacja","Location / address")+'</label><input name="location" maxlength="160" value="'+escapeHTML(branding.location||"")+'" placeholder="'+t("Cidade, bairro ou endereço","Miasto, dzielnica lub adres","City, area, or street address")+'"></div>'+
+      '<div class="form-field"><label>'+t("WhatsApp / telefone (usado para confirmação)","WhatsApp / telefon (do potwierdzeń)","WhatsApp / phone (for confirmations)")+'</label><input name="phone" maxlength="40" value="'+escapeHTML(branding.phone||"")+'" placeholder="'+t("+55 12 98208-4602","+48 600 000 000","+47 400 00 000")+'"></div>'+
+      '<div class="form-field" style="grid-column:1/-1;"><label>'+t("Descrição completa (Sobre a empresa)","Pełny opis (O firmie)","Full description (About us)")+'</label><textarea name="description" maxlength="400" rows="3" placeholder="'+t("Conte aos clientes sobre sua empresa, diferenciais e atendimento","Opowiedz klientom o swojej firmie i usługach","Tell clients about your business and what to expect")+'">'+escapeHTML(branding.description||"")+'</textarea></div></div>'+
       '<div class="branding-logo-field"><div><strong>'+t("Logotipo","Logo","Logo")+'</strong><small>PNG, JPG / WebP · max 180 KB</small></div><input type="file" name="logo" accept="image/png,image/jpeg,image/webp"><div class="logo-preview">'+(branding.logoDataUrl?'<img src="'+escapeHTML(branding.logoDataUrl)+'" alt="Logo">':'<span>'+t("Prévia do logotipo","Podgląd logo","Logo preview")+'</span>')+'</div></div>'+
-      '<div class="branding-controls"><label>'+t("Cor principal","Kolor główny","Primary color")+' <input type="color" name="primaryColor" value="'+escapeHTML(branding.primaryColor||"#4568e8")+'"></label><label>'+t("Cor de destaque","Kolor akcentu","Accent color")+' <input type="color" name="accentColor" value="'+escapeHTML(branding.accentColor||"#159b72")+'"></label><label>'+t("Layout","Układ","Layout")+' <select name="layout"><option value="classic" '+((branding.layout||"classic")==="classic"?"selected":"")+'>'+t("Clássico","Klasyczny","Classic")+'</option><option value="editorial" '+(branding.layout==="editorial"?"selected":"")+'>Editorial</option><option value="minimal" '+(branding.layout==="minimal"?"selected":"")+'>'+t("Minimalista","Minimalistyczny","Minimal")+'</option></select></label></div>'+
-      '<div class="schedule-form-footer"><small>'+t("As alterações são salvas na conta da empresa e aparecem na página pública.","Zmiany są zapisywane od razu na Twojej publicznej stronie rezerwacji.","Changes save immediately to your live booking page.")+'</small><button class="primary-btn" type="submit">'+t("Salvar personalização","Zapisz zmiany","Save branding")+'</button></div></form></section>';
+      '<div class="branding-controls"><label>'+t("Cor principal","Kolor główny","Primary color")+' <input type="color" name="primaryColor" value="'+escapeHTML(branding.primaryColor||"#6366f1")+'"></label><label>'+t("Cor de destaque","Kolor akcentu","Accent color")+' <input type="color" name="accentColor" value="'+escapeHTML(branding.accentColor||"#14b8a6")+'"></label><label>'+t("Fluxo padrão no celular","Domyślna kolejność rezerwacji","Default mobile flow")+' <select name="defaultBookingFlow"><option value="pro" '+((branding.defaultBookingFlow||"pro")==="pro"?"selected":"")+'>'+t("1 · Por profissional primeiro","1 · Najpierw specjalista","1 · Professional first")+'</option><option value="date" '+(branding.defaultBookingFlow==="date"?"selected":"")+'>'+t("2 · Por data e hora primeiro","2 · Najpierw data i godzina","2 · Date & time first")+'</option></select></label><button type="button" class="secondary-btn" data-action="reset-brand-colors" style="align-self:end;">'+t("↺ Cores originais Bookei","↺ Domyślne kolory Bookei","↺ Reset original colors")+'</button></div>'+
+      '<div class="branding-booking-options">'+
+       '<label class="toggle-card"><span class="toggle-card-copy"><strong>'+t("Confirmar reserva enviando mensagem no WhatsApp","Potwierdzenie rezerwacji wiadomością WhatsApp","Confirm booking via WhatsApp message")+'</strong><small>'+t("Exibe o botão com mensagem pronta para o cliente confirmar direto no seu WhatsApp cadastrado acima.","Pokazuje przycisk z gotową wiadomością potwierdzającą wizytę na Twój WhatsApp.","Shows a pre-filled WhatsApp confirmation button using your phone number above.")+'</small></span><span class="ui-switch"><input type="checkbox" name="whatsappConfirmEnabled" '+(branding.whatsappConfirmEnabled!==false?'checked':'')+'></span></label>'+
+       '<label class="toggle-card"><span class="toggle-card-copy"><strong>'+t("Exigir sinal (%) para confirmação de reserva","Wymagaj zadatku (%) do potwierdzenia rezerwacji","Require deposit (%) to confirm booking")+'</strong><small>'+t("Calcula automaticamente o valor do sinal sobre o serviço e registra o agendamento como pendente até você confirmar.","Automatycznie wylicza kwotę zadatku od ceny usługi i oznacza wizytę jako oczekującą na potwierdzenie.","Automatically calculates the deposit amount from the service price and marks the booking pending until confirmed.")+'</small></span><span class="ui-switch"><input type="checkbox" name="depositEnabled" id="brandingDepositToggle" '+(branding.depositEnabled?'checked':'')+'></span></label>'+
+       '<div class="deposit-config-box" id="brandingDepositConfig"'+(branding.depositEnabled?'':' hidden')+'>'+
+        '<div class="deposit-preset-row"><span style="font-size:11px;font-weight:700;color:#334155;">'+t("Percentual do sinal:","Procent zadatku:","Deposit percentage:")+'</span>'+
+         [20,30,50,100].map(pct=>'<button type="button" class="secondary-btn deposit-pct-pill'+((Number(branding.depositPercent||30)===pct)?' is-active':'')+'" data-action="set-deposit-pct" data-pct="'+pct+'">'+pct+'%</button>').join("")+
+         '<input type="number" name="depositPercent" id="brandingDepositPercent" min="5" max="100" step="1" value="'+escapeHTML(branding.depositPercent||30)+'" style="width:76px;padding:6px 8px;border:1px solid #d5dce8;border-radius:8px;font-size:12px;"><span>%</span>'+
+        '</div>'+
+        '<div class="form-grid" style="margin-top:10px;"><div class="form-field"><label>'+t("Chave Pix / BLIK / Link para o sinal (opcional)","Klucz BLIK / konto / link do zadatku (opcjonalnie)","Payment key / Pix / link (optional)")+'</label><input name="depositPixKey" maxlength="120" value="'+escapeHTML(branding.depositPixKey||"")+'" placeholder="'+t("Ex.: sua chave Pix (CPF, e-mail, celular ou aleatória)","Np. numer telefonu BLIK lub link płatności","e.g. Pix key, BLIK number, or payment link")+'"></div>'+
+        '<div class="form-field"><label>'+t("Instruções para o cliente (opcional)","Instrukcja dla klienta (opcjonalnie)","Instructions for client (optional)")+'</label><input name="depositNote" maxlength="240" value="'+escapeHTML(branding.depositNote||"")+'" placeholder="'+t("Ex.: Envie o comprovante no WhatsApp em até 2h para confirmar.","Np. Wyślij potwierdzenie na WhatsApp, aby zatwierdzić termin.","e.g. Send the receipt on WhatsApp to confirm your slot.")+'"></div></div>'+
+       '</div>'+
+      '</div>'+
+      '<input type="hidden" name="layout" value="'+escapeHTML(branding.layout||"classic")+'">'+
+      '<div class="schedule-form-footer"><small>'+t("As alterações são salvas na conta da empresa e aparecem imediatamente na página pública mobile-first.","Zmiany są zapisywane od razu na Twojej publicznej stronie rezerwacji.","Changes save immediately to your live mobile-first booking page.")+'</small><button class="primary-btn" type="submit">'+t("Salvar personalização","Zapisz zmiany","Save branding")+'</button></div></form></section>';
    }
    content.innerHTML=body+demoNotice;
   }catch(error){
@@ -1129,7 +1153,7 @@ document.addEventListener("submit",async e=>{
  try{
   const payload={kind:isService?"service":"professional",itemId:String(values.get("itemId")||""),name:String(values.get("name")||"").trim()};
   if(isService){payload.durationMinutes=Number(values.get("durationMinutes"));payload.priceMinor=Number(values.get("priceMinor"));payload.currency=String(values.get("currency")||"").trim().toUpperCase();}
-  else payload.color=String(values.get("color")||"#336699");
+  else{payload.color=String(values.get("color")||"#6366f1");payload.bio=String(values.get("bio")||"").trim();}
   await firebaseWorkspaceAdapter.saveCatalogItem(payload);
   firebaseCatalog=null;render();toast(isService?"Serviço guardado.":"Profissional guardado.");
  }catch(error){toast(error.message||"Não foi possível guardar o cadastro.");}
@@ -1165,7 +1189,25 @@ document.addEventListener("submit",async e=>{
    if(!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size>180*1024)throw new Error("Escolha um logotipo PNG, JPG ou WebP de até 180 KB.");
    logoDataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(new Error("Não foi possível ler o logotipo."));reader.readAsDataURL(file);});
   }
-  const branding={name:String(values.get("name")||"").trim(),location:String(values.get("location")||"").trim(),phone:String(values.get("phone")||"").trim(),description:String(values.get("description")||"").trim(),logoDataUrl,primaryColor:String(values.get("primaryColor")||"#4568e8"),accentColor:String(values.get("accentColor")||"#159b72"),layout:String(values.get("layout")||"classic")};
+  const depositEnabled=Boolean(form.elements.depositEnabled?.checked);
+  const depositPercent=depositEnabled?Math.min(100,Math.max(5,Math.round(Number(values.get("depositPercent")||30)))):0;
+  const branding={
+   name:String(values.get("name")||"").trim(),
+   bio:String(values.get("bio")||"").trim(),
+   location:String(values.get("location")||"").trim(),
+   phone:String(values.get("phone")||"").trim(),
+   description:String(values.get("description")||"").trim(),
+   logoDataUrl,
+   primaryColor:String(values.get("primaryColor")||"#6366f1"),
+   accentColor:String(values.get("accentColor")||"#14b8a6"),
+   layout:String(values.get("layout")||"classic"),
+   defaultBookingFlow:String(values.get("defaultBookingFlow")||"pro")==="date"?"date":"pro",
+   whatsappConfirmEnabled:Boolean(form.elements.whatsappConfirmEnabled?.checked),
+   depositEnabled,
+   depositPercent,
+   depositPixKey:String(values.get("depositPixKey")||"").trim(),
+   depositNote:String(values.get("depositNote")||"").trim()
+  };
   await firebaseWorkspaceAdapter.updateTenantBranding({tenantId,branding});
   firebaseWorkspaceSession=await firebaseWorkspaceAdapter.getSession();
   render();toast("Página pública personalizada e salva.");
@@ -1175,13 +1217,32 @@ document.addEventListener("click",async e=>{
  const button=e.target.closest('[data-action]');
  if(!button||!firebaseMode)return;
  if(button.dataset.action==="clear-catalog-form"){const form=button.closest(".panel")?.querySelector("form");form?.reset();if(form?.elements.itemId)form.elements.itemId.value="";return;}
+ if(button.dataset.action==="reset-brand-colors"){
+  const form=document.getElementById("publicBrandingForm");
+  if(form){
+   if(form.elements.primaryColor)form.elements.primaryColor.value="#6366f1";
+   if(form.elements.accentColor)form.elements.accentColor.value="#14b8a6";
+   toast(t("Cores originais Bookei restauradas. Clique em Salvar para aplicar.","Przywrócono domyślne kolory Bookei. Kliknij Zapisz.","Original Bookei colors restored. Click Save to apply."));
+  }
+  return;
+ }
+ if(button.dataset.action==="set-deposit-pct"){
+  const pct=Number(button.dataset.pct||30);
+  const input=document.getElementById("brandingDepositPercent");
+  if(input)input.value=String(pct);
+  document.querySelectorAll(".deposit-pct-pill").forEach(el=>el.classList.toggle("is-active",Number(el.dataset.pct)===pct));
+  return;
+ }
  if(button.dataset.action==="edit-catalog"){
   const form=document.getElementById(button.dataset.kind==="service"?"firebaseServiceForm":"firebaseProfessionalForm");
   if(!form)return;
   form.elements.itemId.value=button.dataset.id||"";
   form.elements.name.value=button.dataset.name||"";
   if(button.dataset.kind==="service"){form.elements.durationMinutes.value=button.dataset.duration||30;form.elements.priceMinor.value=button.dataset.price||0;form.elements.currency.value=button.dataset.currency||"PLN";}
-  else form.elements.color.value=button.dataset.color||"#336699";
+  else{
+   form.elements.color.value=button.dataset.color||"#6366f1";
+   if(form.elements.bio)form.elements.bio.value=button.dataset.bio||"";
+  }
   form.scrollIntoView({behavior:"smooth",block:"center"});form.elements.name.focus();return;
  }
  if(button.dataset.action==="deactivate-catalog"){
@@ -1585,11 +1646,21 @@ document.addEventListener("change",e=>{if(e.target.matches('#professionalSchedul
 document.addEventListener("submit",e=>{if(e.target.id==="companyScheduleForm"){e.preventDefault();const f=e.target,next={};for(let d=0;d<7;d++){if(!f.elements["open-"+d].checked){next[d]=[];continue;}const s=f.elements["start-"+d].value,en=f.elements["end-"+d].value,bs=f.elements["break-start-"+d].value,be=f.elements["break-end-"+d].value;if(!s||!en||s>=en){toast("Verifique abertura e encerramento.");return;}if((bs&&!be)||(!bs&&be)||(bs&&!(s<bs&&bs<be&&be<en))){toast("O intervalo deve estar dentro do funcionamento.");return;}const s2=f.elements["start2-"+d].value,e2=f.elements["end2-"+d].value,periods=[{start:s,end:en,breaks:bs?[{start:bs,end:be}]:[]}];if((s2&&!e2)||(!s2&&e2)|| (s2&&s2>=e2)){toast("Verifique o segundo período.");return;}if(s2){if(s2<en){toast("O segundo período deve começar após o primeiro.");return;}periods.push({start:s2,end:e2,breaks:[]});}next[d]=periods;}state.companySchedule=next;persistDemoState();render();toast("Horário da empresa atualizado nesta demonstração.");}else if(e.target.id==="exceptionForm"){e.preventDefault();state.exceptions.push({date:e.target.elements.date.value,label:e.target.elements.label.value.trim()});persistDemoState();render();toast("Exceção adicionada.");}});
 document.addEventListener("change",e=>{if(e.target.matches('input[type="checkbox"][name^="open-"]'))e.target.closest(".schedule-edit-row").querySelectorAll('input[type="time"]').forEach(x=>x.disabled=!e.target.checked);});
 document.addEventListener("click",e=>{const remove=e.target.closest('[data-action="remove-exception"]');if(remove){state.exceptions.splice(Number(remove.dataset.index),1);persistDemoState();render();return;}const nav=e.target.closest("[data-view]");if(nav){state.view=nav.dataset.view;state.query="";render();document.getElementById("sidebar").classList.remove("open");return;}const action=e.target.closest("[data-action]")?.dataset.action;if(!action)return;if(action==="new-appointment"){if(firebaseMode)openFirebaseAppointmentModal();else modal();}else if(action==="week-prev"){state.weekOffset--;render();}else if(action==="week-next"){state.weekOffset++;render();}else if(action==="week-current"){state.weekOffset=0;render();}else if(action==="today"){state.weekOffset=0;state.view="calendar";render();}else if(action==="preview")toast("A página pública será disponibilizada após a implementação do backend.");});
-document.addEventListener("change",e=>{if(e.target.id==="calendarProfessional"){state.calendarProfessional=e.target.value;render();}});
+document.addEventListener("change",e=>{if(e.target.id==="brandingDepositToggle"){const box=document.getElementById("brandingDepositConfig");if(box)box.hidden=!e.target.checked;}if(e.target.id==="calendarProfessional"){state.calendarProfessional=e.target.value;render();}});
 document.addEventListener("input",e=>{if(e.target.id==="search"){state.query=e.target.value;const pos=e.target.selectionStart;render();const input=document.getElementById("search");input?.focus();input?.setSelectionRange(pos,pos);}});
 document.addEventListener("submit",e=>{if(e.target.id!=="professionalExceptionForm")return;e.preventDefault();const f=e.target,date=f.elements.date.value,endDate=f.elements.endDate.value||date,professional=f.elements.professional.value,label=f.elements.label.value.trim();if(endDate<date){toast("A data final deve ser igual ou posterior à inicial.");return;}if(state.professionalExceptions.some(x=>x.professional===professional&&date<=(x.endDate||x.date)&&endDate>=x.date)){toast("Já existe uma ausência sobreposta para este profissional.");return;}state.professionalExceptions.push({professional,date,endDate,label});persistDemoState();render();toast("Ausência adicionada à agenda.");});
 document.addEventListener("click",e=>{const b=e.target.closest('[data-action="remove-prof-exception"]');if(!b)return;state.professionalExceptions.splice(Number(b.dataset.index),1);persistDemoState();render();});
 document.getElementById("menuToggle").addEventListener("click",()=>document.getElementById("sidebar").classList.toggle("open"));
+
+function normalizeWhatsAppPhone(phone,market){
+ const raw=String(phone||"").trim();
+ const digits=raw.replace(/\D+/g,"");
+ if(digits.length<7)return "";
+ if(raw.startsWith("+"))return digits;
+ if(market==="br"&&(digits.length===10||digits.length===11))return "55"+digits;
+ if(market==="pl"&&digits.length===9)return "48"+digits;
+ return digits;
+}
 
 async function initPublicCustomerBooking(slug){
  document.body.classList.add("public-booking-mode");
@@ -1599,7 +1670,7 @@ async function initPublicCustomerBooking(slug){
  const topbar=document.querySelector(".topbar");if(topbar)topbar.style.display="none";
  const footer=document.querySelector(".footer");if(footer)footer.style.display="none";
 
- content.innerHTML=`<div class="panel settings-card" style="margin:40px auto;text-align:center;"><h2>A carregar empresa...</h2><p>A consultar dados de <b>${escapeHTML(slug)}</b>.</p></div>`;
+ content.innerHTML=`<div class="mb-stage"><div class="mb-shell"><div class="mb-sheet" style="text-align:center;padding:36px 24px;"><h2 style="margin:0 0 8px;font:800 18px Manrope;">${t("Carregando agenda...","Ładowanie kalendarza...","Loading booking page...")}</h2><p style="margin:0;font-size:13px;color:#64748b;"><b>${escapeHTML(slug)}</b></p></div></div></div>`;
 
  try{
   let adapter=firebaseWorkspaceAdapter;
@@ -1615,122 +1686,510 @@ async function initPublicCustomerBooking(slug){
   if(!adapter)throw new Error("Comunicação com o backend indisponível.");
   const pageData=await adapter.getPublicBookingPage({slug});
   const tenant=pageData.tenant,services=pageData.services||[],pros=pageData.professionals||[];
-  const selectedServiceId=services[0]?.id||"";
-  const selectedDate=isoDate(new Date(Date.now()+86400000));
-
   const branding=tenant.branding||{};
-  const primary=/^#[0-9a-fA-F]{6}$/.test(branding.primaryColor||"")?branding.primaryColor:"#4568e8";
-  const accent=/^#[0-9a-fA-F]{6}$/.test(branding.accentColor||"")?branding.accentColor:"#159b72";
-  const layout=["classic","editorial","minimal"].includes(branding.layout)?branding.layout:"classic";
+  const primary=/^#[0-9a-fA-F]{6}$/.test(branding.primaryColor||"")?branding.primaryColor:"#6366f1";
+  const accent=/^#[0-9a-fA-F]{6}$/.test(branding.accentColor||"")?branding.accentColor:"#14b8a6";
   const publicName=branding.name||tenant.name;
+  const publicBio=String(branding.bio||"").trim();
+  const publicDesc=String(branding.description||"").trim();
+  const publicLoc=String(branding.location||"").trim();
+  const publicPhone=String(branding.phone||"").trim();
+  const waPhoneDigits=normalizeWhatsAppPhone(publicPhone,tenant.market);
+  const whatsappConfirmEnabled=branding.whatsappConfirmEnabled!==false&&Boolean(waPhoneDigits);
+  const depositEnabled=branding.depositEnabled===true&&Number.isInteger(branding.depositPercent)&&branding.depositPercent>=5&&branding.depositPercent<=100;
+  const depositPercent=depositEnabled?branding.depositPercent:0;
+  const depositPixKey=String(branding.depositPixKey||"").trim();
+  const depositNote=String(branding.depositNote||"").trim();
+  const closedWeekdays=new Set(Array.isArray(tenant.closedWeekdays)?tenant.closedWeekdays:[0]);
+
   const pubLang=(I18N.isPl||tenant.market==="pl"||tenant.lang==="pl")?"pl":((tenant.market==="intl"||tenant.lang==="en"||I18N.isEn)?"en":"pt");
   const isPlPublic=pubLang==="pl";
   const isEnPublic=pubLang==="en";
   const pubLocale=isPlPublic?"pl-PL":isEnPublic?"en-GB":"pt-BR";
   const pubCurrency=tenant.currency||(isPlPublic?"PLN":isEnPublic?"USD":"BRL");
   const pubT=(ptStr,plStr,enStr)=>isPlPublic?plStr:isEnPublic?(enStr!==undefined?enStr:ptStr):ptStr;
+  const fmtMoney=(minor,cur)=>new Intl.NumberFormat(pubLocale,{style:"currency",currency:cur||pubCurrency}).format((Number(minor)||0)/100);
+  const logo=typeof branding.logoDataUrl==="string"&&/^data:image\/(png|jpeg|webp);base64,/.test(branding.logoDataUrl)?branding.logoDataUrl:"";
+  const nameInitials=publicName.split(/\s+/).filter(Boolean).map(w=>w[0]).slice(0,2).join("").toUpperCase()||"B";
+
   document.title=publicName+pubT(" — Agendamento Online | Bookei"," — Rezerwacja online | Bookei"," — Online Booking | Bookei");
   const metaDesc=document.querySelector('meta[name="description"]');
   if(metaDesc){
-   metaDesc.setAttribute("content",branding.description||pubT("Agende seu horário online em "+publicName+" com confirmação imediata pelo Bookei.","Umów wizytę online w "+publicName+" z natychmiastowym potwierdzeniem przez Bookei.","Book your appointment online at "+publicName+" with instant confirmation on Bookei."));
+   metaDesc.setAttribute("content",publicBio||publicDesc||pubT("Agende seu horário online em "+publicName+" com confirmação rápida pelo Bookei.","Umów wizytę online w "+publicName+" z szybkim potwierdzeniem przez Bookei.","Book your appointment online at "+publicName+" with Bookei."));
   }
+
   const intakeData=pageData.intake&&pageData.intake.enabled?pageData.intake:null;
   const intakeQuestions=intakeData&&Array.isArray(intakeData.questions)?intakeData.questions:[];
-  const intakeBlockHtml=intakeData?`<div style="margin-bottom:24px;padding-top:8px;border-top:1px solid var(--line);"><div class="panel-heading"><div><h2>${pubT("5. Ficha pré-consulta e consentimento","5. Ankieta przed wizytą i zgoda","5. Pre-visit intake & consent")}</h2><p>${pubT("Ajuda o profissional a se preparar para o seu atendimento.","Pomaga specjaliście przygotować się do Twojej wizyty.","Helps your practitioner prepare for your appointment.")}</p></div></div><div class="form-grid" style="gap:12px;">${intakeQuestions.map(q=>`<div class="form-field"><label>${escapeHTML(q.label)}${q.required?' *':''}</label><textarea name="intake_${escapeHTML(q.id)}" rows="2" maxlength="500" ${q.required?'required':''}></textarea></div>`).join("")}${intakeData.consentRequired?`<label style="display:flex;align-items:flex-start;gap:10px;font-size:12px;line-height:1.45;cursor:pointer;background:#f8f9fc;border:1px solid var(--line);border-radius:10px;padding:12px;"><input type="checkbox" name="intakeConsent" required style="margin-top:2px;"><span>${escapeHTML(intakeData.consentText||"")}</span></label>`:''}</div></div>`:"";
-  const logo=typeof branding.logoDataUrl==="string"&&/^data:image\/(png|jpeg|webp);base64,/.test(branding.logoDataUrl)?branding.logoDataUrl:"";
-  content.innerHTML=`<main class="public-site layout-${layout}" style="--site-primary:${primary};--site-accent:${accent};"><div class="site-wrap">
-   <nav class="site-nav"><div class="site-brand">${logo?'<img class="site-logo" src="'+escapeHTML(logo)+'" alt="Logo '+escapeHTML(publicName)+'">':'<span class="site-mark">'+escapeHTML(publicName.charAt(0).toUpperCase())+'</span>'}<span>${escapeHTML(publicName)}</span></div><span class="site-kicker">${pubT("Agendamento online","Rezerwacja online","Online booking")}</span></nav>
-   <section class="site-hero"><div><div class="site-kicker">${pubT("SEJA BEM-VINDO(A)","ZAPRASZAMY","WELCOME")}</div><h1>${escapeHTML(publicName)}</h1><p>${escapeHTML(branding.description||pubT("Agende seu próximo atendimento de forma simples, rápida e segura. Escolha o serviço, o profissional e o melhor horário para você.","Umów kolejną wizytę szybko, wygodnie i bezpiecznie. Wybierz usługę, specjalistę oraz najlepszy termin dla siebie.","Book your next appointment quickly and easily. Choose a service, specialist, and the time that works best for you."))}</p><a class="site-cta" href="#booking">${pubT("Agendar agora ↓","Umów wizytę ↓","Book now ↓")}</a><div class="site-meta">${branding.location?'<span>⌖ '+escapeHTML(branding.location)+'</span>':""}${branding.phone?'<span>'+pubT("WhatsApp: ","Tel.: ","Phone: ")+escapeHTML(branding.phone)+'</span>':""}</div></div><div class="site-hero-art">${logo?'<img src="'+escapeHTML(logo)+'" alt="" style="max-width:72%;max-height:160px;object-fit:contain;filter:drop-shadow(0 5px 15px #0002)">':escapeHTML(publicName.charAt(0).toUpperCase())}</div></section>
-   <section class="site-section"><h2>${pubT("Nossos serviços","Nasze usługi","Our services")}</h2><p>${pubT("Escolha o atendimento ideal para você.","Wybierz idealną usługę dla siebie.","Choose the service that fits you best.")}</p><div class="site-cards">${services.map(s=>'<article class="site-card"><strong>'+escapeHTML(s.name)+'</strong><small>'+s.durationMinutes+' '+pubT("minutos de atendimento","minut","minutes")+'</small><div class="site-price">'+new Intl.NumberFormat(pubLocale,{style:'currency',currency:s.currency||pubCurrency}).format(s.priceMinor/100)+'</div></article>').join("")||'<article class="site-card">'+pubT("Consulte nossos serviços disponíveis.","Sprawdź dostępne usługi.","Check our available services.")+'</article>'}</div></section>
-   ${pros.length?'<section class="site-section"><h2>'+pubT("Conheça nossa equipe","Poznaj nasz zespół","Meet our team")+'</h2><p>'+pubT("Profissionais preparados para atender você.","Specjaliści gotowi zadbać o Twoją wizytę.","Specialists ready to take care of your visit.")+'</p><div class="site-cards">'+pros.map(p=>'<article class="site-card"><strong>'+escapeHTML(p.name)+'</strong><small>'+pubT("Profissional","Specjalista","Specialist")+'</small></article>').join("")+'</div></section>':""}
-   <section class="site-booking" id="booking"><div class="panel" style="padding:24px 20px;margin-bottom:16px;"><div class="site-kicker">${pubT("RESERVE SEU HORÁRIO","ZAREZERWUJ TERMIN","BOOK AN APPOINTMENT")}</div><h2 style="font:800 26px Manrope;margin:8px 0 5px;">${pubT("Faça seu agendamento","Umów wizytę online","Book online")}</h2><p style="font-size:12px;color:#758196;margin:0;">${pubT("Selecione o serviço, profissional e horário disponíveis.","Wybierz usługę, specjalistę i dostępny termin.","Select an available service, specialist, and time slot.")}</p></div>
-   <form id="publicBookingForm" class="panel settings-card" style="max-width:100%;"><div class="panel-heading"><div><h2>${pubT("1. Selecione o serviço","1. Wybierz usługę","1. Select a service")}</h2><p>${pubT("Preço e duração do serviço","Cena i czas trwania usługi","Service price and duration")}</p></div></div><div class="form-grid" style="grid-template-columns:repeat(auto-fill, minmax(200px, 1fr));gap:10px;margin-bottom:24px;">${services.map(s=>`<label style="border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;align-items:center;gap:10px;cursor:pointer;background:#fff;"><input type="radio" name="publicService" value="${escapeHTML(s.id)}" ${s.id===selectedServiceId?'checked':''}><div><strong>${escapeHTML(s.name)}</strong><small style="display:block;color:#7d8798;">${s.durationMinutes} min · ${new Intl.NumberFormat(pubLocale,{style:'currency',currency:s.currency||pubCurrency}).format(s.priceMinor/100)}</small></div></label>`).join("")}</div><div class="panel-heading"><div><h2>${pubT("2. Profissional","2. Specjalista","2. Specialist")}</h2><p>${pubT("Escolha um profissional ou qualquer disponível","Wybierz konkretnego specjalistę lub dowolnego dostępnego","Choose a specialist or first available")}</p></div></div><div class="form-grid" style="grid-template-columns:repeat(auto-fill, minmax(160px, 1fr));gap:10px;margin-bottom:24px;"><label style="border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;align-items:center;gap:10px;cursor:pointer;background:#fff;"><input type="radio" name="publicPro" value="" checked><div><strong>${pubT("Qualquer profissional","Dowolny specjalista","Any specialist")}</strong><small style="display:block;color:#7d8798;">${pubT("Primeiro disponível","Pierwszy wolny termin","First available")}</small></div></label>${pros.map(p=>`<label style="border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;align-items:center;gap:10px;cursor:pointer;background:#fff;"><input type="radio" name="publicPro" value="${escapeHTML(p.id)}"><div><strong>${escapeHTML(p.name)}</strong></div></label>`).join("")}</div><div class="panel-heading"><div><h2>${pubT("3. Data e horário","3. Data i godzina","3. Date & time")}</h2><p>${pubT("Disponibilidade real da agenda","Aktualna dostępność w kalendarzu","Live calendar availability")}</p></div></div><div class="form-grid" style="grid-template-columns:1fr 1fr;gap:12px;margin-bottom:24px;"><div class="form-field"><label>${pubT("Data","Data","Date")}</label><input type="date" id="publicBookingDate" value="${selectedDate}" min="${isoDate(today)}" required></div><div class="form-field"><label>${pubT("Horário disponível","Dostępna godzina","Available time")}</label><select id="publicBookingSlotSelect" required><option value="">${pubT("A procurar horários...","Szukanie wolnych godzin...","Checking availability...")}</option></select></div></div><p id="publicSlotMsg" class="availability-message" style="margin-top:-14px;margin-bottom:20px;"></p><div class="panel-heading"><div><h2>${pubT("4. Seus dados","4. Twoje dane","4. Your details")}</h2><p>${pubT("Para confirmar sua reserva","Potrzebne do potwierdzenia wizyty","Used to confirm your appointment")}</p></div></div><div class="form-grid" style="gap:12px;margin-bottom:24px;"><div class="form-field"><label>${pubT("Nome completo","Imię i nazwisko","Full name")}</label><input name="clientName" required maxlength="100" placeholder="${pubT("Seu nome","Twoje imię i nazwisko","Your name")}"></div><div class="form-field"><label>${pubT("WhatsApp / Telefone","Telefon","Phone / WhatsApp")}</label><input name="clientPhone" type="tel" required maxlength="30" placeholder="${pubT("(11) 98888-7777","+48 600 123 456","+44 7700 900123")}"></div><div class="form-field"><label>${pubT("E-mail (opcional)","E-mail (opcjonalnie)","Email (optional)")}</label><input name="clientEmail" type="email" maxlength="254" placeholder="${pubT("voce@email.com","twoj@email.pl","you@example.com")}"></div><div class="form-field"><label>${pubT("Observações (opcional)","Uwagi (opcjonalnie)","Notes (optional)")}</label><input name="notes" maxlength="300" placeholder="${pubT("Alguma informação adicional","Dodatkowe informacje do wizyty","Any extra details for your visit")}"></div></div>${intakeBlockHtml}<div style="border-top:1px solid var(--line);padding-top:16px;display:flex;justify-content:flex-end;"><button class="primary-btn" type="submit" id="btnConfirmPublicBooking" style="padding:14px 28px;font-size:13px;">${pubT("Confirmar agendamento","Potwierdź rezerwację","Confirm booking")}</button></div></form>
-   <div id="publicWaitlistBox" class="panel settings-card" hidden style="max-width:100%;margin-top:16px;"><div class="panel-heading"><div><h2>${pubT("Entrar na lista de espera","Dołącz do listy oczekujących","Join the waitlist")}</h2><p>${pubT("Avisaremos por e-mail assim que um horário abrir nesta data.","Dam znać e-mailem, gdy w tym dniu zwolni się termin.","We will email you as soon as a slot opens up on this date.")}</p></div></div><form id="publicWaitlistForm" class="form-grid" style="gap:12px;"><div class="form-field"><label>${pubT("Nome completo","Imię i nazwisko","Full name")}</label><input name="waitlistName" required maxlength="100" placeholder="${pubT("Seu nome","Twoje imię i nazwisko","Your name")}"></div><div class="form-field"><label>${pubT("E-mail","E-mail","Email")}</label><input name="waitlistEmail" type="email" required maxlength="254" placeholder="${pubT("voce@email.com","twoj@email.pl","you@example.com")}"></div><div class="form-field"><label>${pubT("Telefone (opcional)","Telefon (opcjonalnie)","Phone (optional)")}</label><input name="waitlistPhone" type="tel" maxlength="30" placeholder="${pubT("(11) 98888-7777","+48 600 123 456","+44 7700 900123")}"></div><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;"><p id="publicWaitlistMsg" style="margin:0;font-size:12px;color:#5b677e;"></p><button class="secondary-btn" type="submit" id="btnJoinWaitlist">${pubT("Me avisar se abrir vaga","Powiadom o wolnym terminie","Notify me if a slot opens")}</button></div></form></div></section>
-   <footer style="text-align:center;color:#8b95a5;font-size:10px;margin-top:35px;">${pubT("Agendamento online seguro","Bezpieczna rezerwacja online","Secure online booking")} · ${escapeHTML(publicName)}</footer>
-  </div></main>`;
-  const form=document.getElementById("publicBookingForm"),dateEl=document.getElementById("publicBookingDate"),slotSelect=document.getElementById("publicBookingSlotSelect"),slotMsg=document.getElementById("publicSlotMsg"),submitBtn=document.getElementById("btnConfirmPublicBooking");
-  const waitlistBox=document.getElementById("publicWaitlistBox"),waitlistForm=document.getElementById("publicWaitlistForm"),waitlistMsg=document.getElementById("publicWaitlistMsg"),waitlistBtn=document.getElementById("btnJoinWaitlist");
 
-  async function refreshSlots(){
-   const sId=form.querySelector('input[name="publicService"]:checked')?.value;
-   const pId=form.querySelector('input[name="publicPro"]:checked')?.value||"";
-   const dVal=dateEl.value;
-   slotSelect.innerHTML='<option value="">'+pubT("A verificar...","Sprawdzanie...","Checking...")+'</option>';submitBtn.disabled=true;
-   if(waitlistBox)waitlistBox.hidden=true;
-   if(!sId||!dVal)return;
-   try{
-    const avail=await adapter.getPublicAvailability({slug,serviceId:sId,professionalId:pId,date:dVal});
-    const slots=avail?.slots||[];
-    if(slots.length){
-     slotSelect.innerHTML=slots.map(s=>`<option value="${escapeHTML(s.time)}" data-pro="${escapeHTML(s.professionalId||'')}">${escapeHTML(s.time)}</option>`).join("");
-     slotMsg.textContent=pubT(`${slots.length} horários disponíveis encontrados.`,`Znaleziono ${slots.length} wolnych terminów.`,`${slots.length} available time slot${slots.length===1?"":"s"} found.`);submitBtn.disabled=false;
-     if(waitlistBox)waitlistBox.hidden=true;
-    }else{
-     slotSelect.innerHTML='<option value="" disabled selected>'+pubT("Sem horários","Brak terminów","No slots")+'</option>';
-     slotMsg.textContent=pubT("Sem horários disponíveis para esta data. Escolha outro dia ou entre na lista de espera abaixo.","Brak wolnych godzin w tym dniu. Wybierz inny dzień lub dołącz do listy oczekujących poniżej.","No available times on this date. Pick another day or join the waitlist below.");submitBtn.disabled=true;
-     if(waitlistBox){waitlistBox.hidden=false;if(waitlistMsg)waitlistMsg.textContent="";}
-    }
-   }catch(err){slotMsg.textContent=err.message||pubT("Erro ao consultar disponibilidade.","Błąd sprawdzania dostępności.","Could not check availability.");}
+  // Find first open date starting today (or tomorrow)
+  const todayIso=isoDate(new Date());
+  let initialDate=todayIso;
+  for(let offset=0;offset<14;offset++){
+   const cand=addDays(todayIso,offset);
+   const wd=new Date(cand+"T12:00:00").getDay();
+   if(!closedWeekdays.has(wd)){initialDate=cand;break;}
+  }
+  const initDateObj=new Date(initialDate+"T12:00:00");
+
+  const mb={
+   mode:branding.defaultBookingFlow==="date"?"date":"pro",
+   step:1, // 1..4, 5=confirmed
+   aboutOpen:false,
+   proId:pros[0]?.id||"",
+   serviceId:services[0]?.id||"",
+   date:initialDate,
+   calYear:initDateObj.getFullYear(),
+   calMonth:initDateObj.getMonth(),
+   time:"",
+   slots:[],
+   slotsLoading:false,
+   slotsError:"",
+   serviceFitError:"",
+   serviceFitSlots:[],
+   waitlistOpen:false,
+   waitlistMsg:"",
+   clientName:"",
+   clientPhone:"",
+   clientEmail:"",
+   notes:"",
+   intakeValues:{},
+   intakeConsent:false,
+   submitError:"",
+   submitting:false,
+   confirmed:null
+  };
+
+  let availVersion=0;
+
+  function stepKind(){
+   if(mb.step===5)return "done";
+   return mb.mode==="pro"
+    ?["","pro","service","datetime","details"][mb.step]
+    :["","datetime","pro","service","details"][mb.step];
   }
 
-  waitlistForm?.addEventListener("submit",async e=>{
-   e.preventDefault();
-   const sId=form.querySelector('input[name="publicService"]:checked')?.value||"";
-   const pId=form.querySelector('input[name="publicPro"]:checked')?.value||"";
-   const dVal=dateEl.value;
-   if(waitlistBtn)waitlistBtn.disabled=true;
-   try{
-    await adapter.joinWaitlist({
-     slug,serviceId:sId,professionalId:pId,date:dVal,
-     clientName:waitlistForm.elements.waitlistName.value.trim(),
-     clientEmail:waitlistForm.elements.waitlistEmail.value.trim(),
-     clientPhone:waitlistForm.elements.waitlistPhone.value.trim(),
-     lang:pubLang
-    });
-    if(waitlistMsg)waitlistMsg.textContent=pubT("✓ Você está na lista de espera! Avisaremos por e-mail se um horário abrir.","✓ Jesteś na liście oczekujących! Damy znać e-mailem, gdy zwolni się termin.","✓ You are on the waitlist! We will email you if a slot opens up.");
-    waitlistForm.reset();
-   }catch(err){
-    if(waitlistMsg)waitlistMsg.textContent=err.message||pubT("Não foi possível entrar na lista de espera.","Nie udało się zapisać na listę oczekujących.","Could not join the waitlist.");
-   }finally{if(waitlistBtn)waitlistBtn.disabled=false;}
-  });
+  function selectedProObj(){return pros.find(p=>p.id===mb.proId)||pros[0]||null;}
+  function selectedSvcObj(){return services.find(s=>s.id===mb.serviceId)||services[0]||null;}
+  function selectedSlotObj(){return mb.slots.find(s=>s.time===mb.time)||null;}
 
-  form.querySelectorAll('input[name="publicService"], input[name="publicPro"]').forEach(el=>el.addEventListener("change",refreshSlots));
-  dateEl.addEventListener("change",refreshSlots);
-  refreshSlots();
-
-  form.addEventListener("submit",async e=>{
-   e.preventDefault();submitBtn.disabled=true;submitBtn.textContent=pubT("A confirmar agendamento...","Potwierdzanie rezerwacji...","Confirming booking...");
-   try{
-    const sId=form.querySelector('input[name="publicService"]:checked')?.value;
-    const opt=slotSelect.selectedOptions[0];
-    const timeVal=slotSelect.value;
-    const proId=opt?.dataset.pro||form.querySelector('input[name="publicPro"]:checked')?.value||"";
-    const startAtMs=toTzMs(dateEl.value,timeVal,tenant.timezone||(isPlPublic?"Europe/Warsaw":isEnPublic?"UTC":"America/Sao_Paulo"));
-    const clientName=form.elements.clientName.value.trim();
-    const clientPhone=form.elements.clientPhone.value.trim();
-    const clientEmail=form.elements.clientEmail.value.trim();
-    const notes=form.elements.notes.value.trim();
-    const intakeAnswers=intakeData?intakeQuestions.map(q=>({questionId:q.id,answer:String(form.elements["intake_"+q.id]?.value||"").trim()})).filter(a=>a.answer):undefined;
-    const consentAccepted=intakeData?(intakeData.consentRequired?Boolean(form.elements.intakeConsent?.checked):true):undefined;
-
-    const res=await adapter.createPublicAppointment({
-     slug,serviceId:sId,professionalId:proId,startAtMs,clientName,clientPhone,clientEmail,notes,intakeAnswers,consentAccepted
-    });
-
-    const chosenSvc=services.find(s=>s.id===sId);
-    const chosenPro=pros.find(p=>p.id===proId)||{name:pubT("Profissional disponível","Dostępny specjalista","Available specialist")};
-    const formattedDate=new Date(`${dateEl.value}T12:00:00`).toLocaleDateString(pubLocale,{weekday:"long",day:"2-digit",month:"long"});
-    const safeManageHref=(typeof res.manageUrl==="string"&&/^https?:\/\//.test(res.manageUrl))?res.manageUrl:"";
-    const manageBtnHtml=safeManageHref?`<a class="secondary-btn" style="text-decoration:none;padding:12px 20px;" href="${escapeHTML(safeManageHref)}">${pubT("Gerenciar ou cancelar","Zarządzaj lub odwołaj","Manage or cancel booking")}</a>`:"";
-
-    content.innerHTML=`<div style="max-width:540px;margin:40px auto;padding:0 16px;"><div class="panel" style="text-align:center;padding:36px 24px;"><div style="width:56px;height:56px;background:#edf8f3;color:#159b72;border-radius:50%;display:grid;place-items:center;font-size:28px;margin:0 auto 16px;">✓</div><h1 style="font:800 24px Manrope;margin:0 0 8px;">${pubT("Agendamento Confirmado!","Rezerwacja potwierdzona!","Booking Confirmed!")}</h1><p style="color:#7d8798;font-size:12px;margin:0 0 24px;">${pubT("O seu agendamento foi registado com sucesso no sistema.","Twoja wizyta została pomyślnie zapisana w kalendarzu.","Your appointment has been saved to the calendar.")}</p><div style="background:#f8f9fc;border:1px solid var(--line);border-radius:12px;padding:20px;text-align:left;display:grid;gap:10px;font-size:11px;margin-bottom:24px;"><div><strong>${pubT("Empresa:","Firma:","Business:")}</strong> <span>${escapeHTML(tenant.name)}</span></div><div><strong>${pubT("Serviço:","Usługa:","Service:")}</strong> <span>${escapeHTML(chosenSvc?.name||pubT('Serviço','Usługa','Service'))} (${chosenSvc?.durationMinutes||30} min)</span></div><div><strong>${pubT("Profissional:","Specjalista:","Specialist:")}</strong> <span>${escapeHTML(chosenPro.name)}</span></div><div><strong>${pubT("Data e Hora:","Data i godzina:","Date & time:")}</strong> <span>${escapeHTML(formattedDate)} ${pubT("às","o","at")} ${escapeHTML(timeVal)}</span></div><div><strong>${pubT("Cliente:","Klient:","Client:")}</strong> <span>${escapeHTML(clientName)} (${escapeHTML(clientPhone)})</span></div><div><strong>${pubT("Código da Reserva:","Kod rezerwacji:","Booking ID:")}</strong> <code>${escapeHTML(res.appointmentId)}</code></div></div><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">${manageBtnHtml}<a class="primary-btn" style="text-decoration:none;padding:12px 20px;" href="?s=${encodeURIComponent(slug)}">${pubT("Novo agendamento","Nowa rezerwacja","New booking")}</a></div></div></div>`;
-   }catch(err){
-    slotMsg.textContent=err.message||pubT("Não foi possível concluir o agendamento.","Nie udało się dokończyć rezerwacji.","Could not complete the booking.");
-    submitBtn.disabled=false;submitBtn.textContent=pubT("Confirmar agendamento","Potwierdź rezerwację","Confirm booking");
+  function availableProsForSlot(){
+   if(mb.mode!=="date")return pros;
+   const sl=selectedSlotObj();
+   if(sl&&Array.isArray(sl.availableProfessionalIds)&&sl.availableProfessionalIds.length){
+    const allowed=new Set(sl.availableProfessionalIds);
+    const filtered=pros.filter(p=>allowed.has(p.id));
+    if(filtered.length)return filtered;
    }
-  });
+   return pros;
+  }
+
+  async function loadAvailability(){
+   const ver=++availVersion;
+   mb.slotsLoading=true;
+   mb.slotsError="";
+   mb.slots=[];
+   mb.time="";
+   renderMobileBooking();
+   try{
+    const req={slug,date:mb.date};
+    if(mb.mode==="pro"){
+     if(mb.serviceId)req.serviceId=mb.serviceId;
+     if(mb.proId)req.professionalId=mb.proId;
+    }
+    const avail=await adapter.getPublicAvailability(req);
+    if(ver!==availVersion)return;
+    mb.slots=Array.isArray(avail?.slots)?avail.slots:[];
+    mb.slotsLoading=false;
+    if(mb.slots.length){
+     mb.time=mb.slots[0].time;
+     mb.waitlistOpen=false;
+     if(mb.mode==="date"){
+      const freePros=availableProsForSlot();
+      if(freePros.length&&!freePros.some(p=>p.id===mb.proId))mb.proId=freePros[0].id;
+     }
+    }
+   }catch(err){
+    if(ver!==availVersion)return;
+    mb.slotsLoading=false;
+    mb.slotsError=err.message||pubT("Erro ao consultar horários.","Błąd sprawdzania terminów.","Could not load available times.");
+   }
+   renderMobileBooking();
+  }
+
+  function buildWhatsAppUrl(conf){
+   if(!waPhoneDigits)return "";
+   const formattedDate=new Date(`${conf.date}T12:00:00`).toLocaleDateString(pubLocale,{weekday:"short",day:"2-digit",month:"2-digit",year:"numeric"});
+   const lines=[
+    pubT(`Olá, ${publicName}! Acabei de fazer uma reserva pelo Bookei:`,`Cześć ${publicName}! Właśnie dokonałem(am) rezerwacji przez Bookei:`,`Hi ${publicName}! I just booked an appointment via Bookei:`),
+    "",
+    `• ${pubT("Cliente","Klient","Client")}: ${conf.clientName}`,
+    `• ${pubT("Serviço","Usługa","Service")}: ${conf.serviceName} (${conf.durationMinutes} min${conf.priceMinor>0?" · "+fmtMoney(conf.priceMinor,conf.currency):""})`,
+    `• ${pubT("Profissional","Specjalista","Specialist")}: ${conf.proName}`,
+    `• ${pubT("Data e horário","Data i godzina","Date & time")}: ${formattedDate} ${pubT("às","o","at")} ${conf.time}`,
+    `• ${pubT("Código","Kod","Booking ID")}: ${conf.appointmentId}`
+   ];
+   if(conf.depositRequired&&conf.depositAmountMinor>0){
+    lines.push("");
+    lines.push(pubT(
+     `💰 Sinal de confirmação (${conf.depositPercent}%): ${fmtMoney(conf.depositAmountMinor,conf.currency)}. Estou enviando o comprovante para confirmar meu horário!`,
+     `💰 Zadatek (${conf.depositPercent}%): ${fmtMoney(conf.depositAmountMinor,conf.currency)}. Wysyłam potwierdzenie, aby zatwierdzić termin!`,
+     `💰 Booking deposit (${conf.depositPercent}%): ${fmtMoney(conf.depositAmountMinor,conf.currency)}. Sending confirmation to lock in my slot!`
+    ));
+   }else{
+    lines.push("");
+    lines.push(pubT("Pode confirmar minha reserva, por favor?","Proszę o potwierdzenie wizyty!","Please confirm my appointment!"));
+   }
+   return `https://wa.me/${waPhoneDigits}?text=${encodeURIComponent(lines.join("\n"))}`;
+  }
+
+  function renderCalendarGrid(){
+   const firstDay=new Date(mb.calYear,mb.calMonth,1);
+   const daysInMonth=new Date(mb.calYear,mb.calMonth+1,0).getDate();
+   const startOffset=(firstDay.getDay()+6)%7; // Monday=0
+   const monthTitle=firstDay.toLocaleDateString(pubLocale,{month:"long",year:"numeric"});
+   const weekdays=isPlPublic?["Pn","Wt","Śr","Cz","Pt","So","Nd"]:isEnPublic?["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]:["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"];
+   const nowObj=new Date();
+   const canPrevMonth=mb.calYear>nowObj.getFullYear()||(mb.calYear===nowObj.getFullYear()&&mb.calMonth>nowObj.getMonth());
+   let cells="";
+   for(let i=0;i<startOffset;i++)cells+='<span class="mb-cal-pad"></span>';
+   for(let d=1;d<=daysInMonth;d++){
+    const dStr=mb.calYear+"-"+String(mb.calMonth+1).padStart(2,"0")+"-"+String(d).padStart(2,"0");
+    const wd=new Date(mb.calYear,mb.calMonth,d).getDay();
+    const isPast=dStr<todayIso;
+    const isClosed=closedWeekdays.has(wd);
+    const isSelected=dStr===mb.date;
+    const disabled=isPast||isClosed;
+    cells+=`<button type="button" class="mb-cal-day${isSelected?" is-selected":""}${disabled?" is-disabled":""}" data-mb-date="${dStr}" ${disabled?"disabled":""}>${d}</button>`;
+   }
+   return `<div class="mb-cal-head">
+     <button type="button" class="mb-cal-nav" data-mb-month="-1" ${canPrevMonth?"":"disabled"} aria-label="${pubT("Mês anterior","Poprzedni miesiąc","Previous month")}">‹</button>
+     <strong>${escapeHTML(monthTitle.charAt(0).toUpperCase()+monthTitle.slice(1))}</strong>
+     <button type="button" class="mb-cal-nav" data-mb-month="1" aria-label="${pubT("Próximo mês","Następny miesiąc","Next month")}">›</button>
+    </div>
+    <div class="mb-cal-weekdays">${weekdays.map(w=>`<span>${w}</span>`).join("")}</div>
+    <div class="mb-cal-grid">${cells}</div>`;
+  }
+
+  function renderMobileBooking(){
+   const kind=stepKind();
+   const hasAbout=Boolean(publicDesc||publicLoc||publicPhone);
+   const optBadge=mb.mode==="pro"?pubT("OPÇÃO 1","OPCJA 1","OPTION 1"):pubT("OPÇÃO 2","OPCJA 2","OPTION 2");
+   const stepLabel=pubT(`PASSO ${mb.step} DE 4`,`KROK ${mb.step} Z 4`,`STEP ${mb.step} OF 4`);
+   const formattedShortDate=mb.date?mb.date.split("-").reverse().slice(0,2).join("/"):"";
+
+   let stepTitle="",stepSub="";
+   if(kind==="pro"){
+    stepTitle=pubT("Escolha o profissional","Wybierz specjalistę","Choose a professional");
+    stepSub=mb.mode==="date"
+     ?pubT(`Disponíveis em ${formattedShortDate} às ${mb.time}`,`Dostępni ${formattedShortDate} o ${mb.time}`,`Available on ${formattedShortDate} at ${mb.time}`)
+     :pubT("Selecione com quem deseja agendar","Zacznij od osoby, którą wybierasz","Start with the person you want");
+   }else if(kind==="service"){
+    stepTitle=pubT("Escolha o serviço","Wybierz usługę","Choose the service");
+    stepSub=pubT("Duração e valor transparentes","Przejrzysty czas trwania i cena","Clear duration and pricing");
+   }else if(kind==="datetime"){
+    stepTitle=pubT("Escolha a data e horário","Wybierz datę i godzinę","Choose an available date & time");
+    stepSub=pubT("Horários disponíveis em tempo real","Wolne terminy na żywo","Real-time calendar availability");
+   }else if(kind==="details"){
+    stepTitle=pubT("Seus dados para confirmar","Twoje dane kontaktowe","Add your name and mobile");
+    stepSub=pubT("Sem cadastro — confirme em segundos","Bez zakładania konta — w kilka sekund","No account needed — then tap Reserve");
+   }
+
+   const backBar=(mb.step>1&&mb.step<=4)
+    ?`<div class="mb-sheet-top"><button type="button" class="mb-back-btn" data-mb-back>← ${pubT("Voltar","Wstecz","Back")}</button><span class="mb-handle"></span><span style="width:52px;"></span></div>`
+    :`<div class="mb-sheet-top" style="justify-content:center;"><span class="mb-handle"></span></div>`;
+
+   let sheetHtml="";
+   if(!services.length||!pros.length){
+    sheetHtml=`${backBar}<div class="mb-empty"><strong>${pubT("Agenda em configuração","Kalendarz w konfiguracji","Booking page setup in progress")}</strong><p>${pubT("Esta empresa ainda está cadastrando seus serviços e profissionais.","Ta firma konfiguruje jeszcze swoje usługi i specjalistów.","This business is still adding its services and professionals.")}</p>${waPhoneDigits?`<a class="mb-wa-btn" href="https://wa.me/${waPhoneDigits}" target="_blank" rel="noopener">💬 ${pubT("Falar no WhatsApp","Napisz na WhatsApp","Chat on WhatsApp")}</a>`:""}</div>`;
+   }else if(kind==="pro"){
+    const list=availableProsForSlot();
+    if(list.length&&!list.some(p=>p.id===mb.proId))mb.proId=list[0].id;
+    sheetHtml=`${backBar}<div class="mb-cards">${list.map(p=>{
+     const sel=p.id===mb.proId;
+     const ini=p.name.split(/\s+/).filter(Boolean).map(x=>x[0]).slice(0,2).join("").toUpperCase()||"P";
+     return `<button type="button" class="mb-choice-card${sel?" is-selected-accent":""}" data-mb-pro="${escapeHTML(p.id)}">
+      <span class="mb-pro-avatar" style="background:${escapeHTML(p.color||primary)};">${escapeHTML(ini)}</span>
+      <span class="mb-choice-copy"><strong>${escapeHTML(p.name)}</strong>${p.bio?`<small>${escapeHTML(p.bio)}</small>`:`<small>${pubT("Profissional disponível","Dostępny specjalista","Available specialist")}</small>`}</span>
+      <span class="mb-check${sel?" is-checked-accent":""}">✓</span>
+     </button>`;
+    }).join("")}</div>
+    <div class="mb-sheet-cta"><button type="button" class="mb-primary-btn" data-mb-next>${pubT("Continuar →","Dalej →","Continue →")}</button></div>`;
+   }else if(kind==="service"){
+    sheetHtml=`${backBar}<div class="mb-cards">${services.map(s=>{
+     const sel=s.id===mb.serviceId;
+     const depAmt=depositEnabled&&s.priceMinor>0?Math.round(s.priceMinor*depositPercent/100):0;
+     return `<button type="button" class="mb-choice-card${sel?" is-selected-primary":""}" data-mb-service="${escapeHTML(s.id)}">
+      <span class="mb-svc-icon${sel?" is-selected":""}">✦</span>
+      <span class="mb-choice-copy">
+       <strong>${escapeHTML(s.name)}</strong>
+       <small>${s.durationMinutes} min · <b>${escapeHTML(fmtMoney(s.priceMinor,s.currency))}</b>${depAmt>0?` <span class="mb-dep-chip">${pubT("Sinal","Zadatek","Deposit")} ${depositPercent}%: ${escapeHTML(fmtMoney(depAmt,s.currency))}</span>`:""}</small>
+      </span>
+      <span class="mb-check${sel?" is-checked-primary":""}">✓</span>
+     </button>`;
+    }).join("")}</div>
+    ${mb.serviceFitError?`<div class="mb-warn-box"><strong>${escapeHTML(mb.serviceFitError)}</strong>${mb.serviceFitSlots.length?`<div class="mb-slots-grid" style="margin-top:8px;">${mb.serviceFitSlots.map(sl=>`<button type="button" class="mb-slot-pill" data-mb-fix-time="${escapeHTML(sl.time)}">${escapeHTML(sl.time)}</button>`).join("")}</div>`:""}</div>`:""}
+    <div class="mb-sheet-cta"><button type="button" class="mb-primary-btn" data-mb-next>${pubT("Continuar →","Dalej →","Continue →")}</button></div>`;
+   }else if(kind==="datetime"){
+    let slotsHtml="";
+    if(mb.slotsLoading){
+     slotsHtml=`<p class="mb-slots-msg">${pubT("Buscando horários livres...","Szukanie wolnych terminów...","Checking available times...")}</p>`;
+    }else if(mb.slotsError){
+     slotsHtml=`<p class="mb-slots-msg is-err">${escapeHTML(mb.slotsError)}</p>`;
+    }else if(mb.slots.length){
+     slotsHtml=`<div class="mb-slots-head"><span>${pubT("Horários livres","Wolne godziny","Available times")}</span><small>${mb.slots.length} ${pubT("opções","terminów","slots")}</small></div>
+      <div class="mb-slots-grid">${mb.slots.map(sl=>{
+       const sel=sl.time===mb.time;
+       const cnt=Array.isArray(sl.availableProfessionalIds)?sl.availableProfessionalIds.length:1;
+       return `<button type="button" class="mb-slot-pill${sel?" is-selected":""}" data-mb-time="${escapeHTML(sl.time)}"><span>${escapeHTML(sl.time)}</span>${mb.mode==="date"?`<small>${cnt} ${cnt===1?pubT("prof.","spec.","pro"):pubT("profs.","spec.","pros")}</small>`:""}</button>`;
+      }).join("")}</div>`;
+    }else{
+     slotsHtml=`<div class="mb-empty-slots">
+       <p>${pubT("Sem horários disponíveis nesta data. Escolha outro dia ou entre na lista de espera.","Brak wolnych godzin w tym dniu. Wybierz inny dzień lub dołącz do listy oczekujących.","No available slots on this date. Pick another day or join the waitlist.")}</p>
+       <button type="button" class="mb-ghost-btn" data-mb-toggle-waitlist>${pubT("Entrar na lista de espera","Dołącz do listy oczekujących","Join waitlist")}</button>
+       ${mb.waitlistOpen?`<form id="mbWaitlistForm" class="mb-waitlist-form">
+        <input name="waitlistName" required maxlength="100" placeholder="${pubT("Seu nome","Twoje imię","Your name")}">
+        <input name="waitlistEmail" type="email" required maxlength="254" placeholder="${pubT("Seu e-mail","Twój e-mail","Your email")}">
+        <input name="waitlistPhone" type="tel" maxlength="30" placeholder="${pubT("WhatsApp (opcional)","Telefon (opcjonalnie)","Mobile (optional)")}">
+        <button type="submit" class="mb-primary-btn" style="padding:10px;">${pubT("Me avisar se abrir vaga","Powiadom o wolnym terminie","Notify me")}</button>
+        ${mb.waitlistMsg?`<small class="mb-waitlist-msg">${escapeHTML(mb.waitlistMsg)}</small>`:""}
+       </form>`:""}
+      </div>`;
+    }
+    sheetHtml=`${backBar}${renderCalendarGrid()}<div class="mb-slots-wrap">${slotsHtml}</div>
+    <div class="mb-sheet-cta"><button type="button" class="mb-primary-btn" data-mb-next ${mb.time&&!mb.slotsLoading?"":"disabled"}>${pubT("Continuar →","Dalej →","Continue →")}</button></div>`;
+   }else if(kind==="details"){
+    const pro=selectedProObj(),svc=selectedSvcObj();
+    const depRequiredNow=depositEnabled&&svc&&svc.priceMinor>0;
+    const depMinor=depRequiredNow?Math.round(svc.priceMinor*depositPercent/100):0;
+    const remMinor=depRequiredNow?(svc.priceMinor-depMinor):0;
+    const intakeHtml=intakeData?`<div class="mb-intake-box"><strong>${pubT("Ficha pré-consulta","Ankieta przed wizytą","Pre-visit intake")}</strong>${intakeQuestions.map(q=>`<label class="mb-field"><span>${escapeHTML(q.label)}${q.required?" *":""}</span><textarea name="intake_${escapeHTML(q.id)}" rows="2" maxlength="500" ${q.required?"required":""}>${escapeHTML(mb.intakeValues[q.id]||"")}</textarea></label>`).join("")}${intakeData.consentRequired?`<label class="mb-consent"><input type="checkbox" name="intakeConsent" ${mb.intakeConsent?"checked":""} required><span>${escapeHTML(intakeData.consentText||"")}</span></label>`:""}</div>`:"";
+    sheetHtml=`${backBar}<form id="mbConfirmForm" class="mb-details-form">
+     <div class="mb-summary-pill">
+      <div class="mb-summary-top"><strong>${escapeHTML(svc?.name||"")}</strong><span>${escapeHTML(fmtMoney(svc?.priceMinor||0,svc?.currency))}</span></div>
+      <small>👤 ${escapeHTML(pro?.name||"")} · 📅 ${escapeHTML(formattedShortDate)} · 🕒 ${escapeHTML(mb.time)}</small>
+     </div>
+     ${depRequiredNow?`<div class="mb-deposit-card">
+      <div class="mb-deposit-head"><strong>${pubT(`Sinal de confirmação (${depositPercent}%)`,`Zadatek potwierdzający (${depositPercent}%)`,`Booking deposit (${depositPercent}%)`)}</strong><span>${escapeHTML(fmtMoney(depMinor,svc.currency))}</span></div>
+      <div class="mb-deposit-rows">
+       <div><span>${pubT("Total do serviço","Cena usługi","Service total")}</span><span>${escapeHTML(fmtMoney(svc.priceMinor,svc.currency))}</span></div>
+       <div><span>${pubT("Restante no atendimento","Pozostało na wizycie","Remaining at visit")}</span><span>${escapeHTML(fmtMoney(remMinor,svc.currency))}</span></div>
+      </div>
+      ${depositPixKey?`<div class="mb-pix-row"><code>${escapeHTML(depositPixKey)}</code><button type="button" data-mb-copy="${escapeHTML(depositPixKey)}">${pubT("Copiar","Kopiuj","Copy")}</button></div>`:""}
+      ${depositNote?`<small class="mb-deposit-note">${escapeHTML(depositNote)}</small>`:`<small class="mb-deposit-note">${pubT("Sua reserva ficará garantida assim que você enviar o comprovante no WhatsApp.","Twoja wizyta zostanie potwierdzona po wysłaniu potwierdzenia zadatku.","Your slot will be confirmed once you share your deposit receipt.")}</small>`}
+     </div>`:""}
+     <label class="mb-field"><span>${pubT("Seu nome","Imię i nazwisko","Your name")} *</span><input name="clientName" required maxlength="100" value="${escapeHTML(mb.clientName)}" placeholder="${pubT("Ex.: Ana Silva","np. Anna Kowalska","e.g. Ana Silva")}"></label>
+     <label class="mb-field"><span>${pubT("WhatsApp / celular","Telefon / WhatsApp","Mobile number")} *</span><input name="clientPhone" type="tel" required maxlength="30" value="${escapeHTML(mb.clientPhone)}" placeholder="${pubT("+55 12 99999-9999","+48 600 000 000","+47 400 00 000")}"></label>
+     <label class="mb-field"><span>${pubT("E-mail (opcional)","E-mail (opcjonalnie)","Email (optional)")}</span><input name="clientEmail" type="email" maxlength="254" value="${escapeHTML(mb.clientEmail)}" placeholder="${pubT("voce@email.com","twoj@email.pl","you@example.com")}"></label>
+     <label class="mb-field"><span>${pubT("Observação (opcional)","Uwagi (opcjonalnie)","Notes (optional)")}</span><input name="notes" maxlength="300" value="${escapeHTML(mb.notes)}" placeholder="${pubT("Alguma preferência?","Dodatkowe uwagi?","Any preferences?")}"></label>
+     ${intakeHtml}
+     ${mb.submitError?`<p class="mb-slots-msg is-err">${escapeHTML(mb.submitError)}</p>`:""}
+     <div class="mb-sheet-cta"><button type="submit" class="mb-reserve-btn" ${mb.submitting?"disabled":""}>${mb.submitting?pubT("Confirmando...","Potwierdzanie...","Booking..."):(depRequiredNow?pubT(`Pré-reservar (Sinal ${depositPercent}%)`,`Zarezerwuj (Zadatek ${depositPercent}%)`,`Reserve (${depositPercent}% Deposit)`):pubT("Reservar agora","Zarezerwuj termin","Reserve"))}</button></div>
+    </form>`;
+   }else{
+    const c=mb.confirmed;
+    const waUrl=whatsappConfirmEnabled?buildWhatsAppUrl(c):"";
+    const formattedDate=new Date(`${c.date}T12:00:00`).toLocaleDateString(pubLocale,{weekday:"long",day:"2-digit",month:"long"});
+    const safeManageHref=(typeof c.manageUrl==="string"&&/^https?:\/\//.test(c.manageUrl))?c.manageUrl:"";
+    sheetHtml=`<div class="mb-done">
+     <div class="mb-done-icon${c.depositRequired?" is-pending":""}">${c.depositRequired?"⏳":"✓"}</div>
+     <h3>${c.depositRequired?pubT("Pré-reserva registrada!","Wstępna rezerwacja zapisana!","Pre-booking saved!"):pubT("Agendamento confirmado!","Rezerwacja potwierdzona!","Booking confirmed!")}</h3>
+     <p>${c.depositRequired
+      ?pubT(`Para confirmar definitivamente, realize o sinal de ${c.depositPercent}% (${fmtMoney(c.depositAmountMinor,c.currency)}) e envie no WhatsApp.`,`Aby potwierdzić wizytę, wpłać zadatek ${c.depositPercent}% (${fmtMoney(c.depositAmountMinor,c.currency)}) i wyślij potwierdzenie.`,`To lock in your slot, send the ${c.depositPercent}% deposit (${fmtMoney(c.depositAmountMinor,c.currency)}) and confirm via WhatsApp.`)
+      :pubT("Seu horário está reservado. Confirme no WhatsApp para agilizar seu atendimento!","Twój termin jest zapisany. Możesz od razu potwierdzić wizytę przez WhatsApp!","Your slot is booked. Tap below to confirm directly on WhatsApp!")}</p>
+     ${c.depositRequired&&depositPixKey?`<div class="mb-pix-row" style="width:100%;margin-bottom:14px;"><code>${escapeHTML(depositPixKey)}</code><button type="button" data-mb-copy="${escapeHTML(depositPixKey)}">${pubT("Copiar chave","Kopiuj","Copy")}</button></div>`:""}
+     <div class="mb-done-summary">
+      <div><span>${pubT("Empresa","Firma","Business")}</span><strong>${escapeHTML(publicName)}</strong></div>
+      <div><span>${pubT("Serviço","Usługa","Service")}</span><strong>${escapeHTML(c.serviceName)} (${c.durationMinutes} min)</strong></div>
+      <div><span>${pubT("Profissional","Specjalista","Specialist")}</span><strong>${escapeHTML(c.proName)}</strong></div>
+      <div><span>${pubT("Data e hora","Data i godzina","Date & time")}</span><strong>${escapeHTML(formattedDate)} · ${escapeHTML(c.time)}</strong></div>
+      <div><span>${pubT("Cliente","Klient","Client")}</span><strong>${escapeHTML(c.clientName)}</strong></div>
+      ${c.depositRequired?`<div><span>${pubT(`Sinal (${c.depositPercent}%)`,`Zadatek (${c.depositPercent}%)`,`Deposit (${c.depositPercent}%)`)}</span><strong style="color:#b45309;">${escapeHTML(fmtMoney(c.depositAmountMinor,c.currency))}</strong></div>`:""}
+      <div><span>${pubT("Código","Kod","ID")}</span><code>${escapeHTML(c.appointmentId)}</code></div>
+     </div>
+     <div class="mb-done-actions">
+      ${waUrl?`<a class="mb-wa-btn" href="${escapeHTML(waUrl)}" target="_blank" rel="noopener">💬 ${c.depositRequired?pubT("Enviar comprovante no WhatsApp","Wyślij potwierdzenie na WhatsApp","Send receipt on WhatsApp"):pubT("Confirmar reserva no WhatsApp","Potwierdź wizytę na WhatsApp","Confirm via WhatsApp")}</a>`:""}
+      ${safeManageHref?`<a class="mb-ghost-btn" style="text-decoration:none;text-align:center;" href="${escapeHTML(safeManageHref)}">${pubT("Gerenciar ou cancelar","Zarządzaj lub odwołaj","Manage or cancel")}</a>`:""}
+      <button type="button" class="mb-primary-btn" data-mb-restart>${pubT("Fazer outro agendamento","Nowa rezerwacja","Book another appointment")}</button>
+     </div>
+    </div>`;
+   }
+
+   const dotsHtml=mb.step<=4
+    ?`<div class="mb-dots">${[1,2,3,4].map(n=>`<span class="mb-dot${n===mb.step?" is-active":n<mb.step?" is-done":""}"></span>`).join("")}</div>`
+    :"";
+
+   content.innerHTML=`<main class="mb-stage" style="--mb-primary:${primary};--mb-accent:${accent};">
+    <div class="mb-shell">
+     <header class="mb-profile">
+      ${logo?`<div class="mb-logo-wrap"><img src="${escapeHTML(logo)}" alt="Logo ${escapeHTML(publicName)}"></div>`:`<div class="mb-logo-fallback">${escapeHTML(nameInitials)}</div>`}
+      <h1>${escapeHTML(publicName)}</h1>
+      ${publicBio?`<p class="mb-bio">${escapeHTML(publicBio)}</p>`:""}
+      ${hasAbout?`<div class="mb-about-wrap">
+       <button type="button" class="mb-about-toggle" data-mb-toggle-about>ⓘ ${mb.aboutOpen?pubT("Ocultar informações","Ukryj informacje","Hide details"):pubT("Sobre a empresa","O firmie","About us")} <span>${mb.aboutOpen?"▲":"▼"}</span></button>
+       ${mb.aboutOpen?`<div class="mb-about-panel">${publicDesc?`<p>${escapeHTML(publicDesc)}</p>`:""}<div class="mb-about-meta">${publicLoc?`<span>📍 ${escapeHTML(publicLoc)}</span>`:""}${publicPhone?`<span>💬 ${escapeHTML(publicPhone)}</span>`:""}</div></div>`:""}
+      </div>`:""}
+     </header>
+     ${mb.step<=4?`<div class="mb-flow-switch">
+      <button type="button" class="mb-flow-btn${mb.mode==="pro"?" is-active-pro":""}" data-mb-mode="pro"><span>1</span> ${pubT("Por profissional","Według specjalisty","Professional first")}</button>
+      <button type="button" class="mb-flow-btn${mb.mode==="date"?" is-active-date":""}" data-mb-mode="date"><span>2</span> ${pubT("Por data e hora","Według terminu","Date & time first")}</button>
+     </div>
+     <div class="mb-step-head">
+      <span class="mb-step-kicker${mb.mode==="date"?" is-date":""}">${optBadge} · ${stepLabel}</span>
+      <h2>${escapeHTML(stepTitle)}</h2>
+      <p>${escapeHTML(stepSub)}</p>
+     </div>`:""}
+     <section class="mb-sheet">${sheetHtml}</section>
+     <footer class="mb-foot">${dotsHtml}<div class="mb-brand-foot"><i></i> bookei.app.br</div></footer>
+    </div>
+   </main>`;
+
+   // Bind interactive listeners
+   content.querySelector("[data-mb-toggle-about]")?.addEventListener("click",()=>{mb.aboutOpen=!mb.aboutOpen;renderMobileBooking();});
+   content.querySelectorAll("[data-mb-mode]").forEach(btn=>btn.addEventListener("click",()=>{
+    const nextMode=btn.dataset.mbMode;
+    if(nextMode===mb.mode&&mb.step===1)return;
+    mb.mode=nextMode;mb.step=1;mb.serviceFitError="";mb.serviceFitSlots=[];
+    renderMobileBooking();
+    if(mb.mode==="date")loadAvailability();
+   }));
+   content.querySelector("[data-mb-back]")?.addEventListener("click",()=>{
+    mb.step=Math.max(1,mb.step-1);mb.submitError="";mb.serviceFitError="";mb.serviceFitSlots=[];
+    renderMobileBooking();
+    if(stepKind()==="datetime"&&!mb.slots.length)loadAvailability();
+   });
+   content.querySelectorAll("[data-mb-pro]").forEach(btn=>btn.addEventListener("click",()=>{mb.proId=btn.dataset.mbPro;renderMobileBooking();}));
+   content.querySelectorAll("[data-mb-service]").forEach(btn=>btn.addEventListener("click",()=>{mb.serviceId=btn.dataset.mbService;mb.serviceFitError="";mb.serviceFitSlots=[];renderMobileBooking();}));
+   content.querySelectorAll("[data-mb-month]").forEach(btn=>btn.addEventListener("click",()=>{
+    const delta=Number(btn.dataset.mbMonth||0);
+    const d=new Date(mb.calYear,mb.calMonth+delta,1);
+    mb.calYear=d.getFullYear();mb.calMonth=d.getMonth();
+    renderMobileBooking();
+   }));
+   content.querySelectorAll("[data-mb-date]").forEach(btn=>btn.addEventListener("click",()=>{
+    mb.date=btn.dataset.mbDate;mb.waitlistOpen=false;mb.waitlistMsg="";
+    loadAvailability();
+   }));
+   content.querySelectorAll("[data-mb-time]").forEach(btn=>btn.addEventListener("click",()=>{
+    mb.time=btn.dataset.mbTime;
+    if(mb.mode==="date"){
+     const freePros=availableProsForSlot();
+     if(freePros.length&&!freePros.some(p=>p.id===mb.proId))mb.proId=freePros[0].id;
+    }
+    renderMobileBooking();
+   }));
+   content.querySelectorAll("[data-mb-fix-time]").forEach(btn=>btn.addEventListener("click",()=>{
+    mb.time=btn.dataset.mbFixTime;mb.serviceFitError="";mb.serviceFitSlots=[];mb.step=4;
+    renderMobileBooking();
+   }));
+   content.querySelector("[data-mb-toggle-waitlist]")?.addEventListener("click",()=>{mb.waitlistOpen=!mb.waitlistOpen;renderMobileBooking();});
+   content.querySelectorAll("[data-mb-copy]").forEach(btn=>btn.addEventListener("click",()=>{
+    navigator.clipboard.writeText(btn.dataset.mbCopy||"");
+    toast(pubT("Copiado!","Skopiowano!","Copied!"));
+   }));
+   content.querySelector("[data-mb-restart]")?.addEventListener("click",()=>{
+    mb.step=1;mb.confirmed=null;mb.submitError="";mb.serviceFitError="";
+    renderMobileBooking();
+    if(mb.mode==="date")loadAvailability();
+   });
+   content.querySelector("[data-mb-next]")?.addEventListener("click",async()=>{
+    const cur=stepKind();
+    if(cur==="service"&&mb.mode==="date"){
+     // Verify selected service fits at chosen date + time + professional
+     const nextBtn=content.querySelector("[data-mb-next]");
+     if(nextBtn){nextBtn.disabled=true;nextBtn.textContent=pubT("Verificando horário...","Sprawdzanie terminu...","Checking slot...");}
+     try{
+      const check=await adapter.getPublicAvailability({slug,serviceId:mb.serviceId,professionalId:mb.proId,date:mb.date});
+      const validSlots=Array.isArray(check?.slots)?check.slots:[];
+      if(!validSlots.some(sl=>sl.time===mb.time)){
+       mb.serviceFitError=validSlots.length
+        ?pubT(`Este serviço precisa de mais tempo. Escolha outro horário livre em ${formattedShortDate}:`,`Ta usługa wymaga więcej czasu. Wybierz inną wolną godzinę ${formattedShortDate}:`, `This service needs more time. Pick another available slot on ${formattedShortDate}:`)
+        :pubT("Este serviço não cabe nos horários livres desta data. Volte e escolha outra data.","Ta usługa nie mieści się w wolnych godzinach tego dnia. Wybierz inną datę.","This service doesn't fit on this date. Go back and pick another date.");
+       mb.serviceFitSlots=validSlots.slice(0,6);
+       renderMobileBooking();
+       return;
+      }
+     }catch{}
+    }
+    mb.step=Math.min(4,mb.step+1);
+    renderMobileBooking();
+    if(stepKind()==="datetime")loadAvailability();
+   });
+
+   content.querySelector("#mbWaitlistForm")?.addEventListener("submit",async e=>{
+    e.preventDefault();
+    const wf=e.target;
+    const btn=wf.querySelector('[type="submit"]');
+    if(btn)btn.disabled=true;
+    try{
+     await adapter.joinWaitlist({
+      slug,serviceId:mb.serviceId||services[0]?.id||"",professionalId:mb.proId||"",date:mb.date,
+      clientName:wf.elements.waitlistName.value.trim(),
+      clientEmail:wf.elements.waitlistEmail.value.trim(),
+      clientPhone:wf.elements.waitlistPhone.value.trim(),
+      lang:pubLang
+     });
+     mb.waitlistMsg=pubT("✓ Você está na lista de espera! Avisaremos por e-mail se abrir vaga.","✓ Jesteś na liście oczekujących! Damy znać e-mailem.","✓ You are on the waitlist! We will email you if a slot opens.");
+    }catch(err){
+     mb.waitlistMsg=err.message||pubT("Não foi possível entrar na lista de espera.","Nie udało się zapisać na listę oczekujących.","Could not join the waitlist.");
+    }
+    renderMobileBooking();
+   });
+
+   content.querySelector("#mbConfirmForm")?.addEventListener("submit",async e=>{
+    e.preventDefault();
+    const cf=e.target;
+    mb.clientName=cf.elements.clientName.value.trim();
+    mb.clientPhone=cf.elements.clientPhone.value.trim();
+    mb.clientEmail=cf.elements.clientEmail.value.trim();
+    mb.notes=cf.elements.notes.value.trim();
+    if(intakeData){
+     intakeQuestions.forEach(q=>{mb.intakeValues[q.id]=String(cf.elements["intake_"+q.id]?.value||"").trim();});
+     mb.intakeConsent=Boolean(cf.elements.intakeConsent?.checked);
+    }
+    mb.submitError="";mb.submitting=true;
+    renderMobileBooking();
+    try{
+     const svc=selectedSvcObj(),pro=selectedProObj();
+     const startAtMs=toTzMs(mb.date,mb.time,tenant.timezone||(isPlPublic?"Europe/Warsaw":isEnPublic?"UTC":"America/Sao_Paulo"));
+     const intakeAnswers=intakeData?intakeQuestions.map(q=>({questionId:q.id,answer:mb.intakeValues[q.id]||""})).filter(a=>a.answer):undefined;
+     const consentAccepted=intakeData?(intakeData.consentRequired?mb.intakeConsent:true):undefined;
+     const res=await adapter.createPublicAppointment({
+      slug,serviceId:svc.id,professionalId:pro?.id||"",startAtMs,
+      clientName:mb.clientName,clientPhone:mb.clientPhone,clientEmail:mb.clientEmail,notes:mb.notes,
+      intakeAnswers,consentAccepted
+     });
+     mb.confirmed={
+      appointmentId:res.appointmentId,
+      status:res.status||"confirmed",
+      depositRequired:res.depositRequired===true,
+      depositPercent:res.depositPercent||0,
+      depositAmountMinor:res.depositAmountMinor||0,
+      manageUrl:res.manageUrl||"",
+      serviceName:svc.name,
+      durationMinutes:svc.durationMinutes||30,
+      priceMinor:svc.priceMinor||0,
+      currency:svc.currency||pubCurrency,
+      proName:pro?.name||pubT("Profissional disponível","Dostępny specjalista","Available specialist"),
+      date:mb.date,
+      time:mb.time,
+      clientName:mb.clientName,
+      clientPhone:mb.clientPhone
+     };
+     mb.submitting=false;
+     mb.step=5;
+     renderMobileBooking();
+    }catch(err){
+     mb.submitting=false;
+     mb.submitError=err.message||pubT("Não foi possível concluir o agendamento.","Nie udało się dokończyć rezerwacji.","Could not complete the booking.");
+     renderMobileBooking();
+    }
+   });
+  }
+
+  renderMobileBooking();
+  if(mb.mode==="date")loadAvailability();
  }catch(err){
-  content.innerHTML=`<div class="panel settings-card" style="margin:40px auto;text-align:center;"><h2>${t("Página não disponível","Strona niedostępna")}</h2><p>${escapeHTML(err.message||t("Empresa não encontrada.","Nie znaleziono firmy."))}</p><a class="secondary-btn" href="./">${t("Voltar ao início","Powrót na stronę główną")}</a></div>`;
+  content.innerHTML=`<div class="mb-stage"><div class="mb-shell"><div class="mb-sheet" style="text-align:center;padding:36px 24px;"><h2 style="margin:0 0 8px;">${t("Página não disponível","Strona niedostępna","Page unavailable")}</h2><p style="color:#64748b;font-size:13px;margin:0 0 18px;">${escapeHTML(err.message||t("Empresa não encontrada.","Nie znaleziono firmy.","Business not found."))}</p><a class="mb-primary-btn" style="display:inline-block;text-decoration:none;width:auto;padding:10px 20px;" href="./">${t("Voltar ao início","Powrót na stronę główną","Back home")}</a></div></div></div>`;
  }
 }
 
