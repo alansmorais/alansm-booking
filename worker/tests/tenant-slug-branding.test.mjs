@@ -95,12 +95,31 @@ test("onboarding: updateTenantBranding saves branding without double-decoding Fi
       { sub: "uid-1", __idToken: "id-tok" },
       {
         tenantId: "t-1",
-        branding: { name: "Admin Bookei", location: "Gaj, Poland", phone: "+5512982084602", primaryColor: "#4568e8", accentColor: "#159b72", layout: "classic" }
+        branding: {
+          name: "Admin Bookei",
+          bio: "Estética e bem-estar",
+          location: "Gaj, Poland",
+          phone: "+5512982084602",
+          primaryColor: "#6366f1",
+          accentColor: "#14b8a6",
+          layout: "classic",
+          defaultBookingFlow: "date",
+          whatsappConfirmEnabled: true,
+          depositEnabled: true,
+          depositPercent: 30,
+          depositPixKey: "34776327880",
+          depositNote: "Envie o comprovante no WhatsApp"
+        }
       },
       env
     );
     assert.equal(res.ok, true);
     assert.equal(res.branding.name, "Admin Bookei");
+    assert.equal(res.branding.bio, "Estética e bem-estar");
+    assert.equal(res.branding.defaultBookingFlow, "date");
+    assert.equal(res.branding.depositEnabled, true);
+    assert.equal(res.branding.depositPercent, 30);
+    assert.equal(res.branding.depositPixKey, "34776327880");
     assert.ok(commitBody && commitBody.writes.length === 2);
   } finally {
     globalThis.fetch = origFetch;

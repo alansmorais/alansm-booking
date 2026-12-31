@@ -160,7 +160,7 @@
           notes: normalizedNotes, status
         });
       },
-      async saveCatalogItem({ tenantId, kind, itemId = "", name, durationMinutes, priceMinor, currency, color, status = "active" } = {}) {
+      async saveCatalogItem({ tenantId, kind, itemId = "", name, bio, durationMinutes, priceMinor, currency, color, status = "active" } = {}) {
         const id = await requireSelectedTenant(tenantId);
         if (!["service", "professional"].includes(kind)) throw new Error("Tipo de cadastro inválido.");
         if (!["active", "inactive"].includes(status)) throw new Error("Estado do cadastro inválido.");
@@ -175,9 +175,14 @@
           }
           Object.assign(payload, { durationMinutes, priceMinor, currency: String(currency).toUpperCase() });
         }
-        if (kind === "professional" && color !== undefined) {
-          if (!/^#[0-9a-fA-F]{6}$/.test(String(color))) throw new Error("Cor inválida.");
-          payload.color = String(color);
+        if (kind === "professional") {
+          if (color !== undefined) {
+            if (!/^#[0-9a-fA-F]{6}$/.test(String(color))) throw new Error("Cor inválida.");
+            payload.color = String(color);
+          }
+          if (bio !== undefined) {
+            payload.bio = String(bio || "").trim().slice(0, 120);
+          }
         }
         return invoke("saveCatalogItem", payload);
       },
@@ -327,9 +332,9 @@
         if (!slug) throw new Error("Endereço da empresa obrigatório.");
         return invoke("getPublicBookingPage", { slug });
       },
-      async getPublicAvailability({ slug, serviceId, professionalId = "", date } = {}) {
-        if (!slug || !serviceId || !date) throw new Error("Dados da consulta incompletos.");
-        return invoke("getPublicAvailability", { slug, serviceId, professionalId, date });
+      async getPublicAvailability({ slug, serviceId = "", professionalId = "", date } = {}) {
+        if (!slug || !date) throw new Error("Dados da consulta incompletos.");
+        return invoke("getPublicAvailability", { slug, ...(serviceId ? { serviceId } : {}), professionalId, date });
       },
       async createPublicAppointment({ slug, serviceId, professionalId = "", startAtMs, clientName, clientPhone, clientEmail = "", notes = "", intakeAnswers, consentAccepted, idempotencyKey } = {}) {
         if (!slug || !serviceId || !startAtMs || !clientName || !clientPhone) {

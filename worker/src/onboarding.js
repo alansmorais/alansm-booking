@@ -262,16 +262,29 @@ export async function updateTenantBranding(claims, input, env) {
   const tenantId = text(input?.tenantId, 128);
   const source = input?.branding && typeof input.branding === "object" ? input.branding : {};
   const name = text(source.name, 80);
+  const bio = text(source.bio, 120);
   const description = text(source.description, 400);
   const location = text(source.location, 160);
   const phone = text(source.phone, 40);
   const logoDataUrl = typeof source.logoDataUrl === "string" && source.logoDataUrl.length <= 240000 ? source.logoDataUrl : "";
-  const primaryColor = text(source.primaryColor, 7);
-  const accentColor = text(source.accentColor, 7);
+  const primaryColor = text(source.primaryColor, 7) || "#6366f1";
+  const accentColor = text(source.accentColor, 7) || "#14b8a6";
   const layout = ["classic", "editorial", "minimal"].includes(source.layout) ? source.layout : "classic";
+  const defaultBookingFlow = source.defaultBookingFlow === "date" ? "date" : "pro";
+  const whatsappConfirmEnabled = source.whatsappConfirmEnabled !== false;
+  const depositEnabled = source.depositEnabled === true;
+  const rawDepositPct = Number(source.depositPercent);
+  const depositPercent = depositEnabled
+    ? (Number.isInteger(rawDepositPct) ? rawDepositPct : Math.round(rawDepositPct))
+    : 0;
+  const depositPixKey = text(source.depositPixKey, 120);
+  const depositNote = text(source.depositNote, 240);
   if (!tenantId || tenantId.includes("/") || (source.logoDataUrl && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(logoDataUrl)) ||
       !/^#[0-9a-fA-F]{6}$/.test(primaryColor) || !/^#[0-9a-fA-F]{6}$/.test(accentColor)) {
     throw fail("invalid-argument", "Confira o logotipo e as cores escolhidas.");
+  }
+  if (depositEnabled && (!Number.isInteger(depositPercent) || depositPercent < 5 || depositPercent > 100)) {
+    throw fail("invalid-argument", "O percentual do sinal para confirmação deve ser entre 5% e 100%.");
   }
   if (source.logoDataUrl && logoDataUrl.length > 240000) throw fail("invalid-argument", "O logotipo deve ter no máximo 180 KB.");
   const user = await lookupFirebaseUser(claims, env);
@@ -288,11 +301,16 @@ export async function updateTenantBranding(claims, input, env) {
         member.status !== "active" || !["owner", "admin"].includes(member.role)) {
       throw fail("permission-denied", "Apenas o proprietário ou administrador pode personalizar a página.", 403);
     }
-    const branding = { name, description, location, phone, logoDataUrl, primaryColor, accentColor, layout };
+    const branding = {
+      name, bio, description, location, phone, logoDataUrl,
+      primaryColor, accentColor, layout,
+      defaultBookingFlow, whatsappConfirmEnabled,
+      depositEnabled, depositPercent, depositPixKey, depositNote
+    };
     tx.transform("tenants/" + tenantId, { publicBranding: branding, updatedBy: claims.sub }, ["updatedAt"], { merge: true });
     tx.transform("tenants/" + tenantId + "/auditLog/" + crypto.randomUUID().replace(/-/g, ""), {
       tenantId, actorUid: claims.sub, action: "tenant.public_branding_updated",
-      resourceType: "tenant", resourceId: tenantId, layout, hasLogo: Boolean(logoDataUrl)
+      resourceType: "tenant", resourceId: tenantId, layout, hasLogo: Boolean(logoDataUrl), depositEnabled, depositPercent
     }, ["createdAt"]);
     await tx.commit();
     return { ok: true, branding };

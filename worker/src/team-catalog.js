@@ -105,7 +105,11 @@ export async function saveCatalogItem(claims,input,env){
   if(kind==="professional"&&status==="active"&&fields(old).status!=="active"){const [tenantSnap,activePros]=await Promise.all([tx.get("tenants/"+tenantId),tx.query({from:[{collectionId:"professionals"}],where:{fieldFilter:{field:{fieldPath:"status"},op:"EQUAL",value:{stringValue:"active"}}},limit:100},"tenants/"+tenantId)]);const limit=professionalLimit(fields(tenantSnap));if(limit!==null&&activePros.length>=limit)throw fail("failed-precondition","Plan limit reached: your plan allows up to "+limit+" active professional"+(limit===1?"":"s")+". Upgrade your plan to add more.",412);}
    const prev=fields(old),data={tenantId,name:name||clean(prev.name,100),status,updatedBy:claims.sub};
   if(kind==="service"&&status==="active")Object.assign(data,{durationMinutes:input.durationMinutes,priceMinor:input.priceMinor,currency:clean(input.currency,3).toUpperCase()});
-  if(kind==="professional"&&input.color!==undefined)data.color=String(input.color);
+  if(kind==="professional"){
+   if(input.color!==undefined)data.color=String(input.color);
+   if(input.bio!==undefined)data.bio=clean(input.bio,120);
+   else if(prev.bio)data.bio=clean(prev.bio,120);
+  }
   tx.transform(path,data,old.exists?["updatedAt"]:["createdAt","updatedAt"]);
   tx.transform("tenants/"+tenantId+"/auditLog/"+auditId(),{tenantId,actorUid:claims.sub,action:kind+"."+(old.exists?(status==="inactive"?"deactivated":"updated"):"created"),resourceType:kind,resourceId:id},["createdAt"]);
   return {ok:true,kind,itemId:id,status};

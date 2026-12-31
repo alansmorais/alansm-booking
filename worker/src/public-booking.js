@@ -25,18 +25,32 @@ async function tenantBySlug(tx,slug){const slugDoc=await tx.get("tenantSlugs/"+s
 export async function getPublicBookingPage(input,env){
  const slug=slugify(clean(input?.slug,80));if(slug.length<3||reserved.has(slug))throw fail("invalid-argument","Endereço público inválido.");
  return readTx(env,async tx=>{const {tenantId,tenant}=await tenantBySlug(tx,slug),parent="tenants/"+tenantId;
- const [pros,services]=await Promise.all([tx.query({from:[{collectionId:"professionals"}],where:eq("status","active"),limit:100},parent),tx.query({from:[{collectionId:"services"}],where:eq("status","active"),limit:200},parent)]);
+ const [pros,services,companyDoc]=await Promise.all([
+  tx.query({from:[{collectionId:"professionals"}],where:eq("status","active"),limit:100},parent),
+  tx.query({from:[{collectionId:"services"}],where:eq("status","active"),limit:200},parent),
+  tx.get(parent+"/scheduleSettings/company").catch(()=>({exists:false,fields:{}}))
+ ]);
+ const defaults={0:[],1:[{start:"09:00",end:"18:00"}],2:[{start:"09:00",end:"18:00"}],3:[{start:"09:00",end:"18:00"}],4:[{start:"09:00",end:"18:00"}],5:[{start:"09:00",end:"18:00"}],6:[{start:"09:00",end:"14:00"}]};
+ const companyDays=f(companyDoc).days||defaults;
+ const closedWeekdays=[0,1,2,3,4,5,6].filter(d=>!Array.isArray(companyDays[String(d)])||!companyDays[String(d)].length);
  const intakeCfg=normalizeIntakeConfig(tenant.intakeConfig);
- return{ok:true,tenant:{tenantId,name:clean(tenant.name,80),slug,market:inferTenantMarket(tenant),lang:tenantLang(tenant),timezone:clean(tenant.timezone||"America/Sao_Paulo",80),currency:clean(tenant.currency||"BRL",3),branding:tenant.publicBranding&&typeof tenant.publicBranding==="object"?tenant.publicBranding:{}},professionals:pros.map(d=>({id:d.id,name:clean(d.fields.name||d.fields.displayName,100),color:typeof d.fields.color==="string"?clean(d.fields.color,20):"#336699"})),services:services.map(d=>({id:d.id,name:clean(d.fields.name||d.fields.title,100),durationMinutes:Number.isInteger(d.fields.durationMinutes)?d.fields.durationMinutes:30,priceMinor:Number.isSafeInteger(d.fields.priceMinor)?d.fields.priceMinor:0,currency:/^[A-Z]{3}$/.test(d.fields.currency||"")?d.fields.currency:(clean(tenant.currency||"BRL",3))})),intake:intakeCfg.enabled?intakeCfg:{enabled:false}};});
+ return{ok:true,tenant:{tenantId,name:clean(tenant.name,80),slug,market:inferTenantMarket(tenant),lang:tenantLang(tenant),timezone:clean(tenant.timezone||"America/Sao_Paulo",80),currency:clean(tenant.currency||"BRL",3),closedWeekdays,branding:tenant.publicBranding&&typeof tenant.publicBranding==="object"?tenant.publicBranding:{}},professionals:pros.map(d=>({id:d.id,name:clean(d.fields.name||d.fields.displayName,100),bio:clean(d.fields.bio||"",120),color:typeof d.fields.color==="string"?clean(d.fields.color,20):"#6366f1"})),services:services.map(d=>({id:d.id,name:clean(d.fields.name||d.fields.title,100),durationMinutes:Number.isInteger(d.fields.durationMinutes)?d.fields.durationMinutes:30,priceMinor:Number.isSafeInteger(d.fields.priceMinor)?d.fields.priceMinor:0,currency:/^[A-Z]{3}$/.test(d.fields.currency||"")?d.fields.currency:(clean(tenant.currency||"BRL",3))})),intake:intakeCfg.enabled?intakeCfg:{enabled:false}};});
 }
 export async function getPublicAvailability(input,env){
  const slug=slugify(clean(input?.slug,80)),serviceId=clean(input?.serviceId,128),professionalId=clean(input?.professionalId,128),date=input?.date;
- if(slug.length<3||!validId(serviceId)||!dateOK(date))throw fail("invalid-argument","Parâmetros de consulta inválidos.");
+ if(slug.length<3||(serviceId&&!validId(serviceId))||!dateOK(date))throw fail("invalid-argument","Parâmetros de consulta inválidos.");
  return readTx(env,async tx=>{
   const {tenantId,tenant}=await tenantBySlug(tx,slug),parent="tenants/"+tenantId,timezone=clean(tenant.timezone||"America/Sao_Paulo",80);
   try{new Intl.DateTimeFormat("en-US",{timeZone:timezone});}catch{throw fail("failed-precondition","Fuso horário da empresa inválido.",412);}
-  const service=await tx.get(parent+"/services/"+serviceId);if(!service.exists||f(service).status!=="active")throw fail("not-found","Serviço não disponível.",404);
-  const duration=Number(f(service).durationMinutes)||30;
+  let duration=30;
+  if(serviceId){
+   const service=await tx.get(parent+"/services/"+serviceId);if(!service.exists||f(service).status!=="active")throw fail("not-found","Serviço não disponível.",404);
+   duration=Number(f(service).durationMinutes)||30;
+  }else{
+   const svcs=await tx.query({from:[{collectionId:"services"}],where:eq("status","active"),limit:50},parent);
+   const durations=svcs.map(d=>Number(d.fields?.durationMinutes)).filter(n=>Number.isInteger(n)&&n>=5);
+   if(durations.length)duration=Math.min(...durations);
+  }
   let pros=[];
   if(professionalId){const p=await tx.get(parent+"/professionals/"+professionalId);if(!p.exists||f(p).status!=="active")throw fail("not-found","Profissional não disponível.",404);pros=[{id:professionalId,name:clean(f(p).name,100)}];}
   else pros=(await tx.query({from:[{collectionId:"professionals"}],where:eq("status","active"),limit:50},parent)).map(d=>({id:d.id,name:clean(d.fields.name,100)}));
@@ -56,12 +70,12 @@ export async function getPublicAvailability(input,env){
   let min=1440,max=0;for(const p of companyPeriods){const a=minutes(p.start),b=minutes(p.end);if(a!==null)min=Math.min(min,a);if(b!==null)max=Math.max(max,b);}
   const now=localParts(new Date(),timezone),slots=[];
   for(let m=min;m+duration<=max;m+=30){const end=m+duration;if(!covers(companyPeriods,m,end)||date===now.date&&m<=now.minute+15)continue;
-   let chosen=null;
+   const freeProIds=[];
    for(const p of proStates){if(p.absent||!covers(p.periods,m,end))continue;
     const blocked=blocks.some(d=>{const b=d.fields||{};if(b.professionalId&&b.professionalId!==p.id)return false;const a=minutes(b.start),z=minutes(b.end);return a!==null&&z!==null&&a<z&&m<z&&a<end;});if(blocked)continue;
-    const overlap=active.some(a=>{if(a.professionalId!==p.id)return false;const s=localParts(new Date(a.startAt),timezone),e=localParts(new Date(a.endAt),timezone);return m<e.minute&&s.minute<end;});if(!overlap){chosen=p.id;break;}
+    const overlap=active.some(a=>{if(a.professionalId!==p.id)return false;const s=localParts(new Date(a.startAt),timezone),e=localParts(new Date(a.endAt),timezone);return m<e.minute&&s.minute<end;});if(!overlap){freeProIds.push(p.id);}
    }
-   if(chosen)slots.push({time:String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0"),available:true,professionalId:chosen});
+   if(freeProIds.length)slots.push({time:String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0"),available:true,professionalId:freeProIds[0],availableProfessionalIds:freeProIds});
   }
   return{ok:true,date,slots};
  });
@@ -134,18 +148,23 @@ export async function createPublicAppointment(input,env,ctx){
    }
    if(input?.consentAccepted===true)consentAcceptedAt=new Date().toISOString();
   }
+  const brandingCfg=tenant.publicBranding&&typeof tenant.publicBranding==="object"?tenant.publicBranding:{};
+  const depositPct=Number.isInteger(brandingCfg.depositPercent)?brandingCfg.depositPercent:0;
+  const depositRequired=brandingCfg.depositEnabled===true&&depositPct>=5&&depositPct<=100&&priceMinor>0;
+  const depositAmountMinor=depositRequired?Math.round(priceMinor*depositPct/100):0;
+  const initialStatus=depositRequired?"pending":"confirmed";
   const clientId=clients.length?clients[0].id:crypto.randomUUID().replace(/-/g,""),appointmentId=crypto.randomUUID().replace(/-/g,""),audit=auditId();
   guardPaths.forEach((path,index)=>{const revision=guards[index].fields?.revision;tx.transform(path,{professionalId:chosen,utcDay:firstDay+index,revision:Number.isSafeInteger(revision)?revision+1:1},["updatedAt"]);});
   const intakeClientMeta=intakeCfg.enabled?{lastIntakeAt:new Date().toISOString(),...(consentAcceptedAt?{lastConsentAt:consentAcceptedAt}:{})}:{};
   if(!clients.length)tx.transform(parent+"/clients/"+clientId,{tenantId,name:clientName,phone:clientPhone,email:clientEmail,status:"active",origin:"public_booking",...intakeClientMeta},["createdAt","updatedAt"]);
   else if(intakeCfg.enabled)tx.transform(parent+"/clients/"+clientId,intakeClientMeta,["updatedAt"],{merge:true});
-  tx.transform(parent+"/appointments/"+appointmentId,{tenantId,professionalId:chosen,serviceId,clientId,clientName,clientPhone,clientEmail:clientEmail||null,startAt:start,endAt:end,status:"confirmed",origin:"public_online",priceMinor,currency,notes,...(intakeCfg.enabled?{intakeAnswers,consentAcceptedAt}:{})},["createdAt","updatedAt"]);
+  tx.transform(parent+"/appointments/"+appointmentId,{tenantId,professionalId:chosen,serviceId,clientId,clientName,clientPhone,clientEmail:clientEmail||null,startAt:start,endAt:end,status:initialStatus,origin:"public_online",priceMinor,currency,notes,depositRequired,depositPercent:depositRequired?depositPct:0,depositAmountMinor,depositStatus:depositRequired?"pending":"none",...(intakeCfg.enabled?{intakeAnswers,consentAcceptedAt}:{})},["createdAt","updatedAt"]);
   tx.transform(idemPath,{requestHash,appointmentId},["createdAt"]);
-  tx.transform(parent+"/auditLog/"+audit,{tenantId,actorUid:"public",action:"appointment.created_public",resourceType:"appointment",resourceId:appointmentId},["createdAt"]);
+  tx.transform(parent+"/auditLog/"+audit,{tenantId,actorUid:"public",action:"appointment.created_public",resourceType:"appointment",resourceId:appointmentId,depositRequired,depositPercent:depositRequired?depositPct:0},["createdAt"]);
   await tx.commit();
    const manageUrl=await buildManageUrl(env,inferTenantMarket(tenant),tenantId,appointmentId);
    const followUp=sendBookingConfirmation(env,tenantId,appointmentId).catch(e=>console.error("confirmation failed",e?.message));
    if(ctx?.waitUntil)ctx.waitUntil(followUp);else await followUp;
-   return{ok:true,appointmentId,replayed:false,...(manageUrl?{manageUrl}:{})};
+   return{ok:true,appointmentId,status:initialStatus,depositRequired,depositPercent:depositRequired?depositPct:0,depositAmountMinor,replayed:false,...(manageUrl?{manageUrl}:{})};
  }catch(e){await tx.rollback();throw e;}
 }

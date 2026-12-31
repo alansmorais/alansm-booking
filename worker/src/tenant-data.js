@@ -37,7 +37,7 @@ export async function getTenantCatalog(claims,input,env){
    tx.query({from:[{collectionId:"professionals"}],where:filter("status","EQUAL",{stringValue:"active"}),limit:100}, "tenants/"+tenantId),
    tx.query({from:[{collectionId:"services"}],where:filter("status","EQUAL",{stringValue:"active"}),limit:200}, "tenants/"+tenantId)
   ]);
-  return {ok:true,professionals:professionals.map(d=>({id:d.id,name:clean(d.fields.name||d.fields.displayName,100),status:"active",...(typeof d.fields.color==="string"?{color:clean(d.fields.color,20)}:{})})),services:services.map(d=>({id:d.id,name:clean(d.fields.name||d.fields.title,100),status:"active",durationMinutes:Number.isInteger(d.fields.durationMinutes)?d.fields.durationMinutes:null,priceMinor:Number.isSafeInteger(d.fields.priceMinor)?d.fields.priceMinor:null,currency:/^[A-Z]{3}$/.test(d.fields.currency||"")?d.fields.currency:null}))};
+  return {ok:true,professionals:professionals.map(d=>({id:d.id,name:clean(d.fields.name||d.fields.displayName,100),bio:clean(d.fields.bio||"",120),status:"active",...(typeof d.fields.color==="string"?{color:clean(d.fields.color,20)}:{})})),services:services.map(d=>({id:d.id,name:clean(d.fields.name||d.fields.title,100),status:"active",durationMinutes:Number.isInteger(d.fields.durationMinutes)?d.fields.durationMinutes:null,priceMinor:Number.isSafeInteger(d.fields.priceMinor)?d.fields.priceMinor:null,currency:/^[A-Z]{3}$/.test(d.fields.currency||"")?d.fields.currency:null}))};
  });
 }
 export async function getAgendaAppointments(claims,input,env){
@@ -57,7 +57,7 @@ export async function getAgendaAppointments(claims,input,env){
     return (label&&answer)?[{questionId:clean(a?.questionId,24),label,answer}]:[];
    }):[];
    const consentAcceptedAt=typeof v.consentAcceptedAt==="string"?v.consentAcceptedAt:null;
-   return [{id:d.id,professionalId:clean(v.professionalId,128),serviceId:clean(v.serviceId,128),clientId:clean(v.clientId,128),clientName:clean(v.clientName,100),notes:typeof v.notes==="string"?v.notes.trim().slice(0,1000):"",intakeAnswers,consentAcceptedAt,startAtMs:start,endAtMs:end,status:clean(v.status,24),priceMinor:Number.isSafeInteger(v.priceMinor)?v.priceMinor:null,currency:/^[A-Z]{3}$/.test(v.currency||"")?v.currency:null}];
+   return [{id:d.id,professionalId:clean(v.professionalId,128),serviceId:clean(v.serviceId,128),clientId:clean(v.clientId,128),clientName:clean(v.clientName,100),notes:typeof v.notes==="string"?v.notes.trim().slice(0,1000):"",intakeAnswers,consentAcceptedAt,startAtMs:start,endAtMs:end,status:clean(v.status,24),priceMinor:Number.isSafeInteger(v.priceMinor)?v.priceMinor:null,currency:/^[A-Z]{3}$/.test(v.currency||"")?v.currency:null,depositRequired:v.depositRequired===true,depositPercent:Number.isInteger(v.depositPercent)?v.depositPercent:0,depositAmountMinor:Number.isSafeInteger(v.depositAmountMinor)?v.depositAmountMinor:0}];
   });
   return {ok:true,appointments,truncated:docs.length===500};
  });
